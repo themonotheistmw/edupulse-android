@@ -31,6 +31,19 @@
       body { background: #ffffff; }
       #printArea { display: block !important; box-shadow: none !important; border: none !important; }
     }
+
+    /* Offline-safe fallback styles if CDN is unavailable */
+    * { box-sizing: border-box; }
+    .hidden { display: none !important; }
+    .flex { display: flex; }
+    .grid { display: grid; }
+    .bg-white { background-color: #ffffff; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-3xl { border-radius: 1.5rem; }
+    .border { border: 1px solid #e2e8f0; }
+    button { cursor: pointer; }
+    input, select, textarea { font-family: inherit; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -82,16 +95,7 @@
         </button>
       </form>
 
-      <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 text-xs text-slate-600 space-y-2">
-        <p class="font-bold text-slate-800">Quick Fill (Default PINs — editable in Settings):</p>
-        <div class="flex flex-wrap gap-1.5">
-          <button type="button" class="quick-login-btn px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold" data-role="superadmin" data-code="">Founder / Super Admin (9999)</button>
-          <button type="button" class="quick-login-btn px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 text-slate-700 font-medium" data-role="admin" data-code="ABMT-01">ABMT-01 Admin (1234)</button>
-          <button type="button" class="quick-login-btn px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 text-slate-700 font-medium" data-role="admin" data-code="ALNOOR-02">ALNOOR-02 Admin (1234)</button>
-          <button type="button" class="quick-login-btn px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 text-slate-700 font-medium" data-role="teacher" data-code="ABMT-01">Teacher (2222)</button>
-          <button type="button" class="quick-login-btn px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 text-slate-700 font-medium" data-role="parent" data-code="ABMT-01">Parent ABMT-101 (0000)</button>
-        </div>
-      </div>
+      <p class="text-center text-[11px] text-slate-400">EduPulse v1.1.0 • Cloud Synced • by Monotheist MW</p>
     </div>
   </section>
 
@@ -717,7 +721,7 @@
         }
       };
 
-      const DEFAULT_CLOUD_CFG = { provider: 'local', firebaseUrl: '', firebaseAuth: '', supabaseUrl: '', supabaseKey: '' };
+      const DEFAULT_CLOUD_CFG = { provider: 'firebase', firebaseUrl: 'https://edupulse-mw-default-rtdb.asia-southeast1.firebasedatabase.app', firebaseAuth: '', supabaseUrl: '', supabaseKey: '' };
 
       let platform = loadLocal(STORAGE_KEY, DEFAULT_PLATFORM);
       let cloudCfg = loadLocal(CLOUD_CFG_KEY, DEFAULT_CLOUD_CFG);
@@ -818,6 +822,32 @@
           dot.className = 'w-2 h-2 rounded-full bg-amber-500';
           label.textContent = 'Local Mode';
           if (saLbl) saLbl.textContent = 'Local Mode';
+        }
+      }
+
+      async function syncModule(subPath, payload, silent) {
+        saveLocal();
+        if (cloudCfg.provider !== 'firebase' || !cloudCfg.firebaseUrl) {
+          return pushToCloud(silent);
+        }
+        const schoolCode = activeSession.schoolCode;
+        if (!schoolCode) return pushToCloud(silent);
+        try {
+          const base = cloudCfg.firebaseUrl.replace(/\/+$/, '');
+          if (!base.startsWith('https://')) throw new Error('Invalid Firebase URL');
+          const authQ = cloudCfg.firebaseAuth ? `?auth=${encodeURIComponent(cloudCfg.firebaseAuth)}` : '';
+          const path = `/schools_platform_v1/schools/${encodeURIComponent(schoolCode)}/${subPath}.json`;
+          const res = await fetch(`${base}${path}${authQ}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          if (!silent) showToast(`Synced ${schoolCode} to Firebase!`, 'success');
+          return true;
+        } catch (err) {
+          showToast(`Sync failed (${err.message}). Saved locally.`, 'error');
+          return false;
         }
       }
 
@@ -1558,7 +1588,7 @@
         document.getElementById('formAddTimetable').addEventListener('submit', (e) => {
           e.preventDefault(); const sc = currentSchool(); if (!sc) return;
           sc.timetable.push({ id: `tt_${Date.now()}`, teacher: document.getElementById('ttTeacherInput').value.trim(), className: document.getElementById('ttClassSelect').value, subject: document.getElementById('ttSubjectSelect').value });
-          document.getElementById('ttTeacherInput').value = ''; pushToCloud(true); renderTimetable(); showToast('Timetable assigned!', 'success');
+          document.getElementById('ttTeacherInput').value = ''; syncModule('timetable', sc.timetable, true); renderTimetable(); showToast('Timetable assigned!', 'success');
         });
         document.getElementById('timetableTableBody').addEventListener('click', (e) => {
           const btn = e.target.closest('.btn-del-tt'); const sc = currentSchool(); if (!btn || !sc) return;
@@ -1607,7 +1637,7 @@
           function savePunch(loc) {
             sc.staffCheckins = (sc.staffCheckins || []).filter((c) => !(c.date === TODAY && c.teacher === teacher));
             sc.staffCheckins.push({ id: `sc_${Date.now()}`, date: TODAY, teacher, time: timeStr, location: loc });
-            pushToCloud(true); renderTeacherCheckInStatus(); showToast(`Punched in at ${timeStr}!`, 'success');
+            syncModule('staffCheckins', sc.staffCheckins, true); renderTeacherCheckInStatus(); showToast(`Punched in at ${timeStr}!`, 'success');
           }
           if (navigator.geolocation) {
             navigator.geolocation.getCurrentPosition((pos) => savePunch(`GPS ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`), () => savePunch('Campus Check-In'), { timeout: 4000 });
@@ -1630,7 +1660,7 @@
           sc.students.filter((s) => s.className === cls).forEach((s) => { sc.attendance[date][s.id] = 'P'; });
           renderAttendanceList(); showToast(`Marked Class ${cls} Present.`, 'info');
         });
-        document.getElementById('btnSaveAttendance').addEventListener('click', () => pushToCloud(false));
+        document.getElementById('btnSaveAttendance').addEventListener('click', () => { const sc = currentSchool(); const dt = document.getElementById('attDateInput').value || TODAY; if (sc) syncModule('attendance/' + encodeURIComponent(dt), sc.attendance[dt] || {}, false); });
         document.getElementById('btnCopyAbsenteeAlerts').addEventListener('click', () => {
           const sc = currentSchool(); if (!sc) return;
           const cls = document.getElementById('attClassSelect').value; const date = document.getElementById('attDateInput').value || TODAY;
@@ -1650,11 +1680,11 @@
           if (!classwork && !homework) { showToast('Enter Classwork or Homework.', 'error'); return; }
           sc.diaries.push({ id: `d_${Date.now()}`, date, className, subject, classwork: classwork || '—', homework: homework || '—' });
           document.getElementById('diaryClassworkInput').value = ''; document.getElementById('diaryHomeworkInput').value = '';
-          pushToCloud(true); renderDiaryPreview(); showToast(`Saved ${subject} diary!`, 'success');
+          syncModule('diaries', sc.diaries, true); renderDiaryPreview(); showToast(`Saved ${subject} diary!`, 'success');
         });
         document.getElementById('diaryEntriesList').addEventListener('click', (e) => {
           const btn = e.target.closest('.btn-del-diary'); const sc = currentSchool(); if (!btn || !sc) return;
-          sc.diaries = sc.diaries.filter((d) => d.id !== btn.getAttribute('data-id')); pushToCloud(true); renderDiaryPreview();
+          sc.diaries = sc.diaries.filter((d) => d.id !== btn.getAttribute('data-id')); syncModule('diaries', sc.diaries, true); renderDiaryPreview();
         });
         document.getElementById('btnCopyDiaryText').addEventListener('click', () => {
           const sc = currentSchool(); if (!sc) return;
@@ -1674,19 +1704,21 @@
           if (!stuId) return;
           const rec = {};
           document.querySelectorAll('.mark-input').forEach((inp) => { const v = parseFloat(inp.value); if (!isNaN(v)) rec[inp.getAttribute('data-subject')] = Math.min(100, Math.max(0, v)); });
-          sc.marks[`${stuId}__${term}`] = rec; pushToCloud(false);
+          sc.marks[`${stuId}__${term}`] = rec; syncModule('marks/' + encodeURIComponent(`${stuId}__${term}`), rec, false);
         });
         document.getElementById('btnPreviewMarksCard').addEventListener('click', openMarksCardModal);
 
         document.getElementById('parentDiaryList').addEventListener('change', (e) => {
           const cb = e.target.closest('.parent-hw-check'); const sc = currentSchool(); if (!cb || !sc) return;
           if (!sc.homeworkDone) sc.homeworkDone = {};
-          sc.homeworkDone[cb.getAttribute('data-hwkey')] = cb.checked; pushToCloud(true); renderParentPortal();
+          sc.homeworkDone[cb.getAttribute('data-hwkey')] = cb.checked; syncModule('homeworkDone/' + encodeURIComponent(cb.getAttribute('data-hwkey')), cb.checked, true); renderParentPortal();
         });
       }
 
       populateStaticDropdowns();
       bindEvents();
+      updateCloudBadge();
+      pullFromCloud(true);
       if (typeof lucide !== 'undefined') lucide.createIcons();
     })();
   </script>
