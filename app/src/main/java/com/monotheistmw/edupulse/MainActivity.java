@@ -23,6 +23,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import androidx.core.content.FileProvider;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -148,6 +149,37 @@ public class MainActivity extends Activity {
                     Toast.makeText(MainActivity.this, "Saved to Downloads: " + filename, Toast.LENGTH_LONG).show();
                 } catch (Exception e) {
                     Toast.makeText(MainActivity.this, "Save failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+
+        @JavascriptInterface
+        public void shareImageToWhatsApp(String filename, String base64Data, String caption) {
+            runOnUiThread(() -> {
+                try {
+                    byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
+                    File sharedDir = new File(getCacheDir(), "shared");
+                    if (!sharedDir.exists()) sharedDir.mkdirs();
+                    File outFile = new File(sharedDir, filename);
+                    try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                        fos.write(bytes);
+                    }
+                    Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", outFile);
+                    Intent intent = new Intent(Intent.ACTION_SEND);
+                    intent.setType("image/png");
+                    intent.putExtra(Intent.EXTRA_STREAM, uri);
+                    intent.putExtra(Intent.EXTRA_TEXT, caption);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    intent.setPackage("com.whatsapp");
+                    try {
+                        startActivity(intent);
+                    } catch (Exception ex) {
+                        intent.setPackage(null);
+                        startActivity(Intent.createChooser(intent, "Share Daily Diary PNG"));
+                    }
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Share failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             });
         }

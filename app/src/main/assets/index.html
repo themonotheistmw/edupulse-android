@@ -95,7 +95,7 @@
         </button>
       </form>
 
-      <p class="text-center text-[11px] text-slate-400">EduPulse v1.1.0 • Cloud Synced • by Monotheist MW</p>
+      <p class="text-center text-[11px] text-slate-400">EduPulse v1.3.0 • Cloud Synced • by Monotheist MW</p>
     </div>
   </section>
 
@@ -154,6 +154,12 @@
 
       <!-- ===================== SUPER ADMIN (FOUNDER) PORTAL ===================== -->
       <section id="portalSuperAdmin" class="hidden space-y-6">
+        <div class="flex items-center gap-5 border-b border-slate-200 overflow-x-auto no-print">
+          <button type="button" class="sa-subtab pb-3 text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap subtab-active" data-subtab="schools">Schools Overview</button>
+          <button type="button" class="sa-subtab pb-3 text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap" data-subtab="teachers">Teachers &amp; Classes</button>
+          <button type="button" class="sa-subtab pb-3 text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap" data-subtab="pins">PINs &amp; Access Directory</button>
+        </div>
+        <div id="saTabSchools" class="space-y-6">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
             <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Registered Schools</span>
@@ -214,6 +220,80 @@
               </thead>
               <tbody id="superAdminSchoolsBody" class="divide-y divide-slate-100 text-sm"></tbody>
             </table>
+          </div>
+        </div>
+        </div>
+
+        <!-- Founder: Teachers & Class Assignment Manager -->
+        <div id="saTabTeachers" class="hidden space-y-5">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Manage Teachers, Classes &amp; PINs</h2>
+                <p class="text-xs text-slate-500">Add, edit, or remove teachers and assign classes for any school</p>
+              </div>
+              <select id="saTeacherSchoolSelect" class="px-3.5 py-2 text-sm font-semibold border border-slate-200 rounded-xl bg-white"></select>
+            </div>
+            <form id="formSaAddTeacher" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <input type="text" id="saNewTeacherName" required placeholder="Teacher Full Name" class="px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+              <select id="saNewTeacherClass" class="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"></select>
+              <input type="text" id="saNewTeacherSubject" required placeholder="Subject (e.g., C2 • Math)" class="px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+              <input type="text" id="saNewTeacherPin" placeholder="Teacher PIN (e.g., 2222)" class="px-3 py-2 text-sm font-mono border border-slate-200 rounded-xl" />
+              <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">+ Add / Assign</button>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase">
+                    <th class="py-3 px-4">Teacher Name</th>
+                    <th class="py-3 px-4">Assigned Class</th>
+                    <th class="py-3 px-4">Subject / Period</th>
+                    <th class="py-3 px-4">Access PIN</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="saTeachersTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Founder: Unified PINs & Access Directory -->
+        <div id="saTabPins" class="hidden space-y-4">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3 flex-1">
+              <input type="text" id="saPinSearchInput" placeholder="Search by name, admission no, role, or PIN..." class="flex-1 min-w-[200px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <select id="saPinSchoolFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"></select>
+              <select id="saPinRoleFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+                <option value="ALL">All Roles</option>
+                <option value="Founder">Founder</option>
+                <option value="Principal">Principal / Admin</option>
+                <option value="Teacher">Teacher</option>
+                <option value="Parent">Parent / Student</option>
+              </select>
+            </div>
+            <span id="saPinCountBadge" class="text-xs font-semibold text-slate-600">0 accounts</span>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase">
+                    <th class="py-3 px-4">Name / Account</th>
+                    <th class="py-3 px-4">Role</th>
+                    <th class="py-3 px-4">School</th>
+                    <th class="py-3 px-4">Class / Info</th>
+                    <th class="py-3 px-4">Current PIN</th>
+                    <th class="py-3 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="saPinsTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -336,15 +416,18 @@
                 <option value="ALL">All Statuses</option><option value="Paid">Paid</option><option value="Pending">Pending</option>
               </select>
             </div>
-            <div class="text-xs sm:text-sm font-semibold text-slate-700" id="feeLedgerSummary">Showing 0 records</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btnOpenBulkClassFee" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">Set Class Fee</button>
+              <div class="text-xs sm:text-sm font-semibold text-slate-700" id="feeLedgerSummary">Showing 0 records</div>
+            </div>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
                 <thead>
                   <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase">
-                    <th class="py-3 px-4">Student</th><th class="py-3 px-4">Class</th><th class="py-3 px-4">Month</th>
-                    <th class="py-3 px-4">Amount</th><th class="py-3 px-4">Status</th><th class="py-3 px-4">Receipt No</th><th class="py-3 px-4 text-right">Actions</th>
+                    <th class="py-3 px-4">Student</th><th class="py-3 px-4">Class</th><th class="py-3 px-4">Monthly</th>
+                    <th class="py-3 px-4">Balance</th><th class="py-3 px-4">Total Due</th><th class="py-3 px-4">Status</th><th class="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="feeTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
@@ -435,7 +518,8 @@
                   <div><h2 class="text-base font-bold text-slate-900">Compiled Daily Diary</h2><p id="diaryPreviewSubtitle" class="text-xs text-slate-500">All subjects for selected class &amp; date</p></div>
                   <div class="flex items-center gap-2">
                     <button type="button" id="btnCopyDiaryText" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700"><i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy Text</button>
-                    <button type="button" id="btnDownloadDiaryPng" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"><i data-lucide="download" class="w-3.5 h-3.5"></i>Download PNG</button>
+                    <button type="button" id="btnDownloadDiaryPng" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700"><i data-lucide="download" class="w-3.5 h-3.5"></i>Save PNG</button>
+                    <button type="button" id="btnShareDiaryWhatsApp" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"><i data-lucide="share-2" class="w-3.5 h-3.5"></i>Share PNG on WhatsApp</button>
                   </div>
                 </div>
                 <div id="diaryEntriesList" class="divide-y divide-slate-100 mt-3"></div>
@@ -642,6 +726,139 @@
     </div>
   </div>
 
+  
+  <!-- ===================== MODAL: EDIT FEE & BALANCE ===================== -->
+  <div id="modalEditFee" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Manage Fee &amp; Balance</h2>
+          <p id="editFeeStudentLabel" class="text-xs text-slate-500">—</p>
+        </div>
+        <button type="button" class="close-modal p-1 rounded-lg text-slate-400 hover:text-slate-600" data-modal="modalEditFee"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="formEditFee" class="space-y-3">
+        <input type="hidden" id="editFeeStudentId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="editMonthlyFeeInput" class="block text-xs font-medium text-slate-600 mb-1">Monthly Fee (₹)</label>
+            <input type="number" id="editMonthlyFeeInput" min="0" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+          </div>
+          <div>
+            <label for="editPrevBalanceInput" class="block text-xs font-medium text-slate-600 mb-1">Fee Balance / Arrears (₹)</label>
+            <input type="number" id="editPrevBalanceInput" min="0" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="editFeePhoneInput" class="block text-xs font-medium text-slate-600 mb-1">Guardian Phone</label>
+            <input type="tel" id="editFeePhoneInput" placeholder="Optional" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+          </div>
+          <div>
+            <label for="editPaymentNowInput" class="block text-xs font-medium text-emerald-700 mb-1">Payment Received Now (₹)</label>
+            <input type="number" id="editPaymentNowInput" min="0" value="0" class="w-full px-3 py-2 text-sm border border-emerald-300 rounded-xl bg-emerald-50/40 font-semibold" />
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex justify-between items-center">
+          <span class="text-slate-600">Remaining Balance After Payment:</span>
+          <span id="editFeeRemainingPreview" class="text-sm font-extrabold text-emerald-700">₹0</span>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" class="close-modal px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700" data-modal="modalEditFee">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Save &amp; Sync</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: BULK SET CLASS FEE ===================== -->
+  <div id="modalBulkClassFee" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">Set Monthly Fee for a Class</h2>
+        <button type="button" class="close-modal p-1 rounded-lg text-slate-400 hover:text-slate-600" data-modal="modalBulkClassFee"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="formBulkClassFee" class="space-y-3">
+        <div>
+          <label for="bulkFeeClassSelect" class="block text-xs font-medium text-slate-600 mb-1">Select Class</label>
+          <select id="bulkFeeClassSelect" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"></select>
+        </div>
+        <div>
+          <label for="bulkFeeAmountInput" class="block text-xs font-medium text-slate-600 mb-1">Monthly Tuition Fee (₹)</label>
+          <input type="number" id="bulkFeeAmountInput" min="0" required placeholder="e.g., 1500" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" class="close-modal px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700" data-modal="modalBulkClassFee">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Apply to Class</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  
+  <!-- ===================== MODAL: EDIT TEACHER (FOUNDER) ===================== -->
+  <div id="modalEditTeacher" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">Edit Teacher &amp; Assignment</h2>
+        <button type="button" class="close-modal p-1 rounded-lg text-slate-400 hover:text-slate-600" data-modal="modalEditTeacher"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="formEditTeacher" class="space-y-3">
+        <input type="hidden" id="editTtSchoolCode" />
+        <input type="hidden" id="editTtId" />
+        <input type="hidden" id="editTtOldName" />
+        <div>
+          <label for="editTtName" class="block text-xs font-medium text-slate-600 mb-1">Teacher Name</label>
+          <input type="text" id="editTtName" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="editTtClass" class="block text-xs font-medium text-slate-600 mb-1">Assigned Class</label>
+            <select id="editTtClass" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"></select>
+          </div>
+          <div>
+            <label for="editTtPin" class="block text-xs font-medium text-slate-600 mb-1">Teacher PIN</label>
+            <input type="text" id="editTtPin" required class="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-xl" />
+          </div>
+        </div>
+        <div>
+          <label for="editTtSubject" class="block text-xs font-medium text-slate-600 mb-1">Subject / Period</label>
+          <input type="text" id="editTtSubject" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" class="close-modal px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700" data-modal="modalEditTeacher">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: CHANGE PIN (FOUNDER DIRECTORY) ===================== -->
+  <div id="modalChangePin" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Change Access PIN</h2>
+          <p id="changePinTargetLabel" class="text-xs text-slate-500">—</p>
+        </div>
+        <button type="button" class="close-modal p-1 rounded-lg text-slate-400 hover:text-slate-600" data-modal="modalChangePin"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="formChangePin" class="space-y-3">
+        <input type="hidden" id="changePinType" />
+        <input type="hidden" id="changePinSchool" />
+        <input type="hidden" id="changePinKey" />
+        <div>
+          <label for="changePinNewValue" class="block text-xs font-medium text-slate-600 mb-1">New PIN</label>
+          <input type="text" id="changePinNewValue" required placeholder="Enter new 4-digit PIN" class="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-xl" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" class="close-modal px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700" data-modal="modalChangePin">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Update PIN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 no-print"></div>
 
   <script>
@@ -727,6 +944,7 @@
       let cloudCfg = loadLocal(CLOUD_CFG_KEY, DEFAULT_CLOUD_CFG);
       let loginRoleSelected = 'admin';
       let activeSession = { role: null, schoolCode: null, teacherName: '', studentId: null, fromSuperAdmin: false };
+      let currentSaTab = 'schools';
       let currentAdminTab = 'dashboard';
       let currentTeacherTab = 'attendance';
       let pendingDeleteId = null;
@@ -997,7 +1215,7 @@
 
       // ===================== POPULATE STATIC DROPDOWNS =====================
       function populateStaticDropdowns() {
-        ['studentClassFilter', 'feeClassFilter', 'attClassSelect', 'diaryClassSelect', 'newStudentClass', 'ttClassSelect'].forEach((id) => {
+        ['studentClassFilter', 'feeClassFilter', 'attClassSelect', 'diaryClassSelect', 'newStudentClass', 'ttClassSelect', 'bulkFeeClassSelect', 'saNewTeacherClass', 'editTtClass'].forEach((id) => {
           const sel = document.getElementById(id);
           if (!sel) return;
           const keepAll = id === 'studentClassFilter' || id === 'feeClassFilter';
@@ -1091,6 +1309,145 @@
         }).join('');
       }
 
+      function populateSaSchoolSelectors() {
+        const codes = Object.keys(platform.schools || {});
+        const tSel = document.getElementById('saTeacherSchoolSelect');
+        const pSel = document.getElementById('saPinSchoolFilter');
+        if (tSel) {
+          const prev = tSel.value;
+          tSel.innerHTML = codes.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)} — ${escapeHtml(platform.schools[c].name)}</option>`).join('');
+          if (prev && platform.schools[prev]) tSel.value = prev;
+        }
+        if (pSel) {
+          const prev = pSel.value;
+          pSel.innerHTML = '<option value="ALL">All Schools</option>' + codes.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)} — ${escapeHtml(platform.schools[c].name)}</option>`).join('');
+          if (prev && (prev === 'ALL' || platform.schools[prev])) pSel.value = prev;
+        }
+      }
+
+      function renderSaTeachers() {
+        populateSaSchoolSelectors();
+        const code = document.getElementById('saTeacherSchoolSelect').value;
+        const sc = platform.schools[code];
+        const tbody = document.getElementById('saTeachersTableBody');
+        if (!sc || !sc.timetable || !sc.timetable.length) {
+          tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">No teachers assigned for this school yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = sc.timetable.map((t) => {
+          const tPin = (sc.teacherPins && sc.teacherPins[t.teacher]) || (sc.pins && sc.pins.teacher) || '2222';
+          return `
+            <tr class="hover:bg-slate-50/70">
+              <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(t.teacher)}</td>
+              <td class="py-3 px-4 text-slate-700">Class ${escapeHtml(t.className)}</td>
+              <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">${escapeHtml(t.subject)}</span></td>
+              <td class="py-3 px-4 font-mono text-xs font-bold text-slate-700">${escapeHtml(tPin)}</td>
+              <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                <button type="button" class="btn-sa-edit-tt px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700" data-code="${escapeHtml(code)}" data-id="${escapeHtml(t.id)}">Edit</button>
+                <button type="button" class="btn-sa-del-tt px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700" data-code="${escapeHtml(code)}" data-id="${escapeHtml(t.id)}">Remove</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderSaPinsDirectory() {
+        populateSaSchoolSelectors();
+        const q = (document.getElementById('saPinSearchInput').value || '').trim().toLowerCase();
+        const scFilter = document.getElementById('saPinSchoolFilter').value || 'ALL';
+        const roleFilter = document.getElementById('saPinRoleFilter').value || 'ALL';
+
+        const rows = [];
+        rows.push({
+          name: 'Platform Founder (Super Admin)',
+          role: 'Founder',
+          school: 'ALL',
+          info: 'Master Control',
+          pin: platform.superAdminPin || '9999',
+          type: 'founder',
+          key: 'founder'
+        });
+
+        Object.values(platform.schools || {}).forEach((sc) => {
+          rows.push({
+            name: `${sc.name} (Principal)`,
+            role: 'Principal',
+            school: sc.code,
+            info: 'School Admin Portal',
+            pin: (sc.pins && sc.pins.admin) || '1234',
+            type: 'admin',
+            key: sc.code
+          });
+
+          const uniqueTeachers = Array.from(new Set((sc.timetable || []).map((t) => t.teacher)));
+          uniqueTeachers.forEach((tName) => {
+            const classes = Array.from(new Set((sc.timetable || []).filter((t) => t.teacher === tName).map((t) => t.className))).join(', ');
+            rows.push({
+              name: tName,
+              role: 'Teacher',
+              school: sc.code,
+              info: `Classes: ${classes || '—'}`,
+              pin: (sc.teacherPins && sc.teacherPins[tName]) || (sc.pins && sc.pins.teacher) || '2222',
+              type: 'teacher',
+              key: tName
+            });
+          });
+
+          (sc.students || []).forEach((st) => {
+            rows.push({
+              name: `${st.name} (Parent: ${st.guardian || '—'})`,
+              role: 'Parent',
+              school: sc.code,
+              info: `Adm ${st.admNo} • Class ${st.className}`,
+              pin: st.parentPin || (sc.pins && sc.pins.parent) || '0000',
+              type: 'parent',
+              key: st.id
+            });
+          });
+        });
+
+        const filtered = rows.filter((r) => {
+          const matchSchool = scFilter === 'ALL' || r.school === scFilter || r.school === 'ALL';
+          const matchRole = roleFilter === 'ALL' || r.role === roleFilter;
+          const matchQ = !q || r.name.toLowerCase().includes(q) || r.info.toLowerCase().includes(q) || r.school.toLowerCase().includes(q) || String(r.pin).toLowerCase().includes(q);
+          return matchSchool && matchRole && matchQ;
+        });
+
+        document.getElementById('saPinCountBadge').textContent = `${filtered.length} account${filtered.length === 1 ? '' : 's'}`;
+        const tbody = document.getElementById('saPinsTableBody');
+        if (!filtered.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">No matching accounts found.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = filtered.map((r) => {
+          const roleColor = r.role === 'Founder' ? 'bg-indigo-50 text-indigo-700' : r.role === 'Principal' ? 'bg-emerald-50 text-emerald-700' : r.role === 'Teacher' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700';
+          return `
+            <tr class="hover:bg-slate-50/70">
+              <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(r.name)}</td>
+              <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${roleColor}">${escapeHtml(r.role)}</span></td>
+              <td class="py-3 px-4 font-mono text-xs text-slate-600">${escapeHtml(r.school)}</td>
+              <td class="py-3 px-4 text-xs text-slate-600">${escapeHtml(r.info)}</td>
+              <td class="py-3 px-4 font-mono text-sm font-extrabold text-emerald-800">${escapeHtml(r.pin)}</td>
+              <td class="py-3 px-4 text-right">
+                <button type="button" class="btn-sa-change-pin px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800" data-type="${escapeHtml(r.type)}" data-school="${escapeHtml(r.school)}" data-key="${escapeHtml(r.key)}" data-label="${escapeHtml(r.name)}" data-pin="${escapeHtml(r.pin)}">Change PIN</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function switchSaSubtab(tab) {
+        currentSaTab = tab;
+        document.querySelectorAll('.sa-subtab').forEach((b) => b.classList.toggle('subtab-active', b.getAttribute('data-subtab') === tab));
+        document.getElementById('saTabSchools').classList.toggle('hidden', tab !== 'schools');
+        document.getElementById('saTabTeachers').classList.toggle('hidden', tab !== 'teachers');
+        document.getElementById('saTabPins').classList.toggle('hidden', tab !== 'pins');
+        if (tab === 'schools') renderSuperAdmin();
+        if (tab === 'teachers') renderSaTeachers();
+        if (tab === 'pins') renderSaPinsDirectory();
+      }
+
       // ===================== RENDER: SCHOOL ADMIN =====================
       function renderDashboard() {
         const sc = currentSchool(); if (!sc) return;
@@ -1106,7 +1463,7 @@
         document.getElementById('kpiAttendanceDetail').textContent = `${present} Present • ${absent} Absent`;
 
         let collected = 0; let pending = 0;
-        sc.students.forEach((s) => { const amt = Number(s.monthlyFee) || 0; if (s.feeStatus === 'Paid') collected += amt; else pending += amt; });
+        sc.students.forEach((s) => { const mFee = Number(s.monthlyFee) || 0; const bal = Number(s.feeBalance) || 0; const paid = Number(s.totalPaid) || (s.feeStatus === 'Paid' ? mFee : 0); collected += paid; pending += (s.feeStatus === 'Paid' ? bal : (mFee + bal)); });
         document.getElementById('kpiFeesCollected').textContent = `₹${collected.toLocaleString('en-IN')}`;
         document.getElementById('kpiFeesPending').textContent = `₹${pending.toLocaleString('en-IN')} pending`;
 
@@ -1171,15 +1528,21 @@
         document.getElementById('feeTableBody').innerHTML = !filtered.length
           ? '<tr><td colspan="7" class="py-8 text-center text-slate-400">No fee records match this filter.</td></tr>'
           : filtered.map((s) => {
-            const isPaid = s.feeStatus === 'Paid';
+            const mFee = Number(s.monthlyFee) || 0;
+            const bal = Number(s.feeBalance) || 0;
+            const totalDue = s.feeStatus === 'Paid' ? bal : (mFee + bal);
+            const isPaid = totalDue <= 0 && (s.feeStatus === 'Paid' || mFee > 0);
             return `<tr class="hover:bg-slate-50/70">
               <td class="py-3 px-4"><p class="font-semibold text-slate-900">${escapeHtml(s.name)}</p><p class="text-xs text-slate-500">${escapeHtml(s.admNo)}</p></td>
               <td class="py-3 px-4 text-slate-600">${escapeHtml(s.className)}</td>
-              <td class="py-3 px-4 text-slate-600">${escapeHtml(s.feeMonth || 'Nov 2026')}</td>
-              <td class="py-3 px-4 font-semibold text-slate-900">₹${Number(s.monthlyFee).toLocaleString('en-IN')}</td>
-              <td class="py-3 px-4">${isPaid ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">Paid</span>' : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">Pending</span>'}</td>
-              <td class="py-3 px-4 font-mono text-xs text-slate-500">${escapeHtml(s.receiptNo || '—')}</td>
-              <td class="py-3 px-4 text-right">${isPaid ? `<button type="button" class="btn-view-receipt px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700" data-id="${escapeHtml(s.id)}">Receipt</button>` : `<button type="button" class="btn-collect-fee px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white" data-id="${escapeHtml(s.id)}">Collect Fee</button>`}</td>
+              <td class="py-3 px-4 text-slate-700">₹${mFee.toLocaleString('en-IN')}</td>
+              <td class="py-3 px-4 font-medium ${bal > 0 ? 'text-rose-600' : 'text-slate-500'}">₹${bal.toLocaleString('en-IN')}</td>
+              <td class="py-3 px-4 font-bold text-slate-900">₹${totalDue.toLocaleString('en-IN')}</td>
+              <td class="py-3 px-4">${isPaid ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">Clear</span>' : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">Due</span>'}</td>
+              <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+                <button type="button" class="btn-edit-fee px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700" data-id="${escapeHtml(s.id)}">Edit / Balance</button>
+                ${s.receiptNo ? `<button type="button" class="btn-view-receipt px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700" data-id="${escapeHtml(s.id)}">Receipt</button>` : `<button type="button" class="btn-collect-fee px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white" data-id="${escapeHtml(s.id)}">Mark Paid</button>`}
+              </td>
             </tr>`;
           }).join('');
       }
@@ -1227,7 +1590,7 @@
           : entries.map((d) => `<div class="py-3 flex items-start justify-between gap-3"><div class="space-y-1"><span class="inline-block px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700">${escapeHtml(d.subject)}</span><p class="text-xs sm:text-sm text-slate-800"><strong>CW:</strong> ${escapeHtml(d.classwork)}</p><p class="text-xs sm:text-sm text-slate-700"><strong>HW:</strong> ${escapeHtml(d.homework)}</p></div><button type="button" class="btn-del-diary text-xs text-rose-500 shrink-0" data-id="${escapeHtml(d.id)}">Delete</button></div>`).join('');
       }
 
-      function downloadDiaryPng() {
+      function renderDiaryCanvas() {
         const sc = currentSchool(); if (!sc) return;
         const cls = document.getElementById('diaryClassSelect').value;
         const date = document.getElementById('diaryDateInput').value || TODAY;
@@ -1252,7 +1615,37 @@
           y += 115;
         });
         ctx.fillStyle = '#64748b'; ctx.font = '13px Inter, sans-serif'; ctx.fillText(sc.meta + '  •  EduPulse by Monotheist MW', 40, height - 24);
-        saveFileUniversal(`${sc.code}_Diary_Class_${cls}_${date}.png`, canvas.toDataURL('image/png').split(',')[1], 'image/png', true);
+        const filename = `${sc.code}_Diary_Class_${cls}_${date}.png`;
+        const base64Data = canvas.toDataURL('image/png').split(',')[1];
+        return { filename, base64Data, caption: `*${sc.name}* — Class ${cls} Daily Diary (${date})` };
+      }
+
+      function downloadDiaryPng() {
+        const res = renderDiaryCanvas();
+        if (res) saveFileUniversal(res.filename, res.base64Data, 'image/png', true);
+      }
+
+      async function shareDiaryPngToWhatsApp() {
+        const res = renderDiaryCanvas();
+        if (!res) return;
+        if (window.AndroidBridge && typeof window.AndroidBridge.shareImageToWhatsApp === 'function') {
+          try {
+            window.AndroidBridge.shareImageToWhatsApp(res.filename, res.base64Data, res.caption);
+            return;
+          } catch (err) {}
+        }
+        try {
+          const byteChars = atob(res.base64Data);
+          const byteArr = new Uint8Array(byteChars.length);
+          for (let i = 0; i < byteChars.length; i++) byteArr[i] = byteChars.charCodeAt(i);
+          const file = new File([byteArr], res.filename, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: res.caption, text: res.caption });
+            return;
+          }
+        } catch (err) {}
+        saveFileUniversal(res.filename, res.base64Data, 'image/png', true);
+        showToast('PNG saved! Attach it in your Class WhatsApp group.', 'info');
       }
 
       function computeGrade(pct) {
@@ -1293,8 +1686,11 @@
         document.getElementById('parentAttAbsent').textContent = a;
         document.getElementById('parentAttLeave').textContent = l;
 
-        const isPaid = student.feeStatus === 'Paid';
-        document.getElementById('parentFeeCard').innerHTML = `<div class="flex justify-between py-2 border-b border-slate-100"><span class="text-slate-500">${escapeHtml(student.feeMonth || 'Nov 2026')} Fee</span><span class="font-bold text-slate-900">₹${Number(student.monthlyFee).toLocaleString('en-IN')}</span></div><div class="flex justify-between py-2"><span class="text-slate-500">Status</span><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${isPaid ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${escapeHtml(student.feeStatus)}</span></div>${isPaid ? `<p class="text-xs text-slate-500">Receipt: <span class="font-mono font-semibold">${escapeHtml(student.receiptNo)}</span> (${escapeHtml(student.paidDate)})</p>` : '<p class="text-xs text-amber-700">Payment pending at school office.</p>'}`;
+        const mFee = Number(student.monthlyFee) || 0;
+        const bal = Number(student.feeBalance) || 0;
+        const totalDue = student.feeStatus === 'Paid' ? bal : (mFee + bal);
+        const isPaid = totalDue <= 0 && student.feeStatus === 'Paid';
+        document.getElementById('parentFeeCard').innerHTML = `<div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-500">Monthly Fee</span><span class="font-semibold text-slate-900">₹${mFee.toLocaleString('en-IN')}</span></div><div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-500">Previous Balance</span><span class="font-semibold ${bal > 0 ? 'text-rose-600' : 'text-slate-700'}">₹${bal.toLocaleString('en-IN')}</span></div><div class="flex justify-between py-2 border-b border-slate-100"><span class="font-bold text-slate-800">Total Payable</span><span class="font-extrabold text-emerald-700">₹${totalDue.toLocaleString('en-IN')}</span></div><div class="flex justify-between py-2"><span class="text-slate-500">Status</span><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${isPaid ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${isPaid ? 'Clear' : 'Due'}</span></div>${student.receiptNo ? `<p class="text-xs text-slate-500">Last Receipt: <span class="font-mono font-semibold">${escapeHtml(student.receiptNo)}</span> (${escapeHtml(student.paidDate)})</p>` : ''}`;
 
         const classDiaries = sc.diaries.filter((d) => d.className === student.className);
         let doneCount = 0;
@@ -1373,7 +1769,9 @@
       function renderAll() {
         renderHeader();
         if (activeSession.role === 'superadmin') {
-          renderSuperAdmin();
+          if (currentSaTab === 'schools') renderSuperAdmin();
+          if (currentSaTab === 'teachers') renderSaTeachers();
+          if (currentSaTab === 'pins') renderSaPinsDirectory();
         } else if (activeSession.role === 'admin') {
           if (currentAdminTab === 'dashboard') renderDashboard();
           if (currentAdminTab === 'students') renderStudentsTable();
@@ -1434,12 +1832,16 @@
             if (pin !== sc.pins.admin) { err.textContent = 'Incorrect Admin PIN.'; err.classList.remove('hidden'); return; }
             enterPortal('admin', { schoolCode: code });
           } else if (loginRoleSelected === 'teacher') {
-            if (pin !== sc.pins.teacher) { err.textContent = 'Incorrect Teacher PIN.'; err.classList.remove('hidden'); return; }
-            enterPortal('teacher', { schoolCode: code, teacherName: document.getElementById('loginTeacherNameInput').value.trim() || 'Class Teacher' });
+            const tName = document.getElementById('loginTeacherNameInput').value.trim() || 'Class Teacher';
+            const customPin = sc.teacherPins && sc.teacherPins[tName];
+            const validPin = customPin || sc.pins.teacher;
+            if (pin !== validPin && pin !== sc.pins.teacher) { err.textContent = 'Incorrect Teacher PIN.'; err.classList.remove('hidden'); return; }
+            enterPortal('teacher', { schoolCode: code, teacherName: tName });
           } else {
             const adm = document.getElementById('loginAdmNoInput').value.trim().toLowerCase();
             const stu = sc.students.find((s) => s.admNo.toLowerCase() === adm);
-            if (!stu || pin !== sc.pins.parent) { err.textContent = 'Invalid Admission No or Parent PIN.'; err.classList.remove('hidden'); return; }
+            const validParentPin = (stu && stu.parentPin) ? stu.parentPin : sc.pins.parent;
+            if (!stu || (pin !== validParentPin && pin !== sc.pins.parent)) { err.textContent = 'Invalid Admission No or Parent PIN.'; err.classList.remove('hidden'); return; }
             enterPortal('parent', { schoolCode: code, studentId: stu.id });
           }
         });
@@ -1482,6 +1884,121 @@
         });
 
         // Subtabs & Modals
+        document.querySelectorAll('.sa-subtab').forEach((b) => b.addEventListener('click', () => switchSaSubtab(b.getAttribute('data-subtab'))));
+        document.getElementById('saTeacherSchoolSelect').addEventListener('change', renderSaTeachers);
+        document.getElementById('saPinSearchInput').addEventListener('input', renderSaPinsDirectory);
+        document.getElementById('saPinSchoolFilter').addEventListener('change', renderSaPinsDirectory);
+        document.getElementById('saPinRoleFilter').addEventListener('change', renderSaPinsDirectory);
+
+        document.getElementById('formSaAddTeacher').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const code = document.getElementById('saTeacherSchoolSelect').value;
+          const sc = platform.schools[code]; if (!sc) return;
+          const name = document.getElementById('saNewTeacherName').value.trim();
+          const cls = document.getElementById('saNewTeacherClass').value;
+          const subj = document.getElementById('saNewTeacherSubject').value.trim();
+          const pin = document.getElementById('saNewTeacherPin').value.trim();
+          if (!sc.timetable) sc.timetable = [];
+          sc.timetable.push({ id: `tt_${Date.now()}`, teacher: name, className: cls, subject: subj });
+          if (pin) {
+            if (!sc.teacherPins) sc.teacherPins = {};
+            sc.teacherPins[name] = pin;
+          }
+          e.target.reset();
+          pushToCloud(false);
+          renderSaTeachers();
+          showToast(`Assigned ${name} to Class ${cls}!`, 'success');
+        });
+
+        document.getElementById('saTeachersTableBody').addEventListener('click', (e) => {
+          const delBtn = e.target.closest('.btn-sa-del-tt');
+          if (delBtn) {
+            const code = delBtn.getAttribute('data-code');
+            const id = delBtn.getAttribute('data-id');
+            const sc = platform.schools[code]; if (!sc) return;
+            sc.timetable = (sc.timetable || []).filter((t) => t.id !== id);
+            pushToCloud(false);
+            renderSaTeachers();
+            showToast('Teacher assignment removed.', 'info');
+            return;
+          }
+          const editBtn = e.target.closest('.btn-sa-edit-tt');
+          if (editBtn) {
+            const code = editBtn.getAttribute('data-code');
+            const id = editBtn.getAttribute('data-id');
+            const sc = platform.schools[code]; if (!sc) return;
+            const rec = (sc.timetable || []).find((t) => t.id === id); if (!rec) return;
+            document.getElementById('editTtSchoolCode').value = code;
+            document.getElementById('editTtId').value = id;
+            document.getElementById('editTtOldName').value = rec.teacher;
+            document.getElementById('editTtName').value = rec.teacher;
+            document.getElementById('editTtClass').value = rec.className;
+            document.getElementById('editTtSubject').value = rec.subject;
+            document.getElementById('editTtPin').value = (sc.teacherPins && sc.teacherPins[rec.teacher]) || (sc.pins && sc.pins.teacher) || '2222';
+            openModal('modalEditTeacher');
+          }
+        });
+
+        document.getElementById('formEditTeacher').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const code = document.getElementById('editTtSchoolCode').value;
+          const id = document.getElementById('editTtId').value;
+          const oldName = document.getElementById('editTtOldName').value;
+          const sc = platform.schools[code]; if (!sc) return;
+          const rec = (sc.timetable || []).find((t) => t.id === id); if (!rec) return;
+          const newName = document.getElementById('editTtName').value.trim();
+          rec.teacher = newName;
+          rec.className = document.getElementById('editTtClass').value;
+          rec.subject = document.getElementById('editTtSubject').value.trim();
+          const newPin = document.getElementById('editTtPin').value.trim();
+          if (!sc.teacherPins) sc.teacherPins = {};
+          if (oldName !== newName && sc.teacherPins[oldName]) delete sc.teacherPins[oldName];
+          if (newPin) sc.teacherPins[newName] = newPin;
+          pushToCloud(false);
+          closeModal('modalEditTeacher');
+          renderSaTeachers();
+          showToast(`Updated ${newName}!`, 'success');
+        });
+
+        document.getElementById('saPinsTableBody').addEventListener('click', (e) => {
+          const btn = e.target.closest('.btn-sa-change-pin'); if (!btn) return;
+          document.getElementById('changePinType').value = btn.getAttribute('data-type');
+          document.getElementById('changePinSchool').value = btn.getAttribute('data-school');
+          document.getElementById('changePinKey').value = btn.getAttribute('data-key');
+          document.getElementById('changePinTargetLabel').textContent = btn.getAttribute('data-label');
+          document.getElementById('changePinNewValue').value = btn.getAttribute('data-pin');
+          openModal('modalChangePin');
+        });
+
+        document.getElementById('formChangePin').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const type = document.getElementById('changePinType').value;
+          const schoolCode = document.getElementById('changePinSchool').value;
+          const key = document.getElementById('changePinKey').value;
+          const val = document.getElementById('changePinNewValue').value.trim();
+          if (!val) return;
+          if (type === 'founder') {
+            platform.superAdminPin = val;
+          } else {
+            const sc = platform.schools[schoolCode];
+            if (!sc) return;
+            if (type === 'admin') {
+              if (!sc.pins) sc.pins = {};
+              sc.pins.admin = val;
+            } else if (type === 'teacher') {
+              if (!sc.teacherPins) sc.teacherPins = {};
+              sc.teacherPins[key] = val;
+            } else if (type === 'parent') {
+              const st = (sc.students || []).find((x) => x.id === key);
+              if (st) st.parentPin = val;
+            }
+          }
+          pushToCloud(false);
+          closeModal('modalChangePin');
+          renderSaPinsDirectory();
+          showToast('PIN updated and synced to cloud!', 'success');
+        });
+
         document.querySelectorAll('.admin-subtab').forEach((b) => b.addEventListener('click', () => switchAdminSubtab(b.getAttribute('data-subtab'))));
         document.querySelectorAll('.teacher-subtab').forEach((b) => b.addEventListener('click', () => switchTeacherSubtab(b.getAttribute('data-subtab'))));
         document.querySelectorAll('.close-modal').forEach((b) => b.addEventListener('click', () => closeModal(b.getAttribute('data-modal'))));
@@ -1622,8 +2139,77 @@
             stu.feeStatus = 'Paid'; stu.receiptNo = `${sc.code.split('-')[0]}-2026-${sc.receiptCounter}`; stu.paidDate = TODAY;
             pushToCloud(true); renderAll(); openReceiptModal(stu); showToast(`Collected • ${stu.receiptNo}`, 'success'); return;
           }
+          const editBtn = e.target.closest('.btn-edit-fee');
+          if (editBtn) {
+            const stu = sc.students.find((s) => s.id === editBtn.getAttribute('data-id'));
+            if (!stu) return;
+            document.getElementById('editFeeStudentId').value = stu.id;
+            document.getElementById('editFeeStudentLabel').textContent = `${stu.name} (${stu.admNo} • Class ${stu.className})`;
+            document.getElementById('editMonthlyFeeInput').value = Number(stu.monthlyFee) || 0;
+            document.getElementById('editPrevBalanceInput').value = Number(stu.feeBalance) || 0;
+            document.getElementById('editFeePhoneInput').value = stu.phone || '';
+            document.getElementById('editPaymentNowInput').value = 0;
+            updateEditFeePreview();
+            openModal('modalEditFee');
+            return;
+          }
           const receiptBtn = e.target.closest('.btn-view-receipt');
           if (receiptBtn) { const stu = sc.students.find((s) => s.id === receiptBtn.getAttribute('data-id')); if (stu) openReceiptModal(stu); }
+        });
+
+        function updateEditFeePreview() {
+          const m = Number(document.getElementById('editMonthlyFeeInput').value) || 0;
+          const b = Number(document.getElementById('editPrevBalanceInput').value) || 0;
+          const p = Number(document.getElementById('editPaymentNowInput').value) || 0;
+          const rem = Math.max(0, (m + b) - p);
+          document.getElementById('editFeeRemainingPreview').textContent = `₹${rem.toLocaleString('en-IN')}`;
+        }
+        ['editMonthlyFeeInput', 'editPrevBalanceInput', 'editPaymentNowInput'].forEach((id) => {
+          document.getElementById(id).addEventListener('input', updateEditFeePreview);
+        });
+
+        document.getElementById('formEditFee').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const sc = currentSchool(); if (!sc) return;
+          const stu = sc.students.find((s) => s.id === document.getElementById('editFeeStudentId').value);
+          if (!stu) return;
+          const m = Math.max(0, Number(document.getElementById('editMonthlyFeeInput').value) || 0);
+          const b = Math.max(0, Number(document.getElementById('editPrevBalanceInput').value) || 0);
+          const payNow = Math.max(0, Number(document.getElementById('editPaymentNowInput').value) || 0);
+          stu.monthlyFee = m;
+          stu.phone = document.getElementById('editFeePhoneInput').value.trim();
+          if (payNow > 0) {
+            const rem = Math.max(0, (m + b) - payNow);
+            stu.feeBalance = rem;
+            stu.totalPaid = (Number(stu.totalPaid) || 0) + payNow;
+            stu.feeStatus = rem === 0 ? 'Paid' : 'Pending';
+            sc.receiptCounter = (sc.receiptCounter || 100) + 1;
+            stu.receiptNo = `${sc.code.split('-')[0]}-2026-${sc.receiptCounter}`;
+            stu.paidDate = TODAY;
+          } else {
+            stu.feeBalance = b;
+            stu.feeStatus = (m + b) === 0 ? 'Paid' : 'Pending';
+          }
+          syncModule('students', sc.students, false);
+          closeModal('modalEditFee');
+          renderAll();
+          if (payNow > 0) openReceiptModal(stu);
+        });
+
+        document.getElementById('btnOpenBulkClassFee').addEventListener('click', () => openModal('modalBulkClassFee'));
+        document.getElementById('formBulkClassFee').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const sc = currentSchool(); if (!sc) return;
+          const cls = document.getElementById('bulkFeeClassSelect').value;
+          const amt = Math.max(0, Number(document.getElementById('bulkFeeAmountInput').value) || 0);
+          let count = 0;
+          sc.students.forEach((st) => {
+            if (st.className === cls) { st.monthlyFee = amt; count++; }
+          });
+          syncModule('students', sc.students, false);
+          closeModal('modalBulkClassFee');
+          renderAll();
+          showToast(`Updated monthly fee to ₹${amt} for ${count} Class ${cls} students!`, 'success');
         });
 
         document.getElementById('btnCopyDocText').addEventListener('click', () => copyText(lastDocumentCopyText, 'WhatsApp message copied!'));
@@ -1694,6 +2280,7 @@
           copyText(`*${sc.name}*\nDaily Diary — Class ${cls} (${date})\n\n${entries.map((d) => `*${d.subject}*\nCW: ${d.classwork}\nHW: ${d.homework}`).join('\n\n')}`, 'Diary copied for WhatsApp!');
         });
         document.getElementById('btnDownloadDiaryPng').addEventListener('click', downloadDiaryPng);
+        document.getElementById('btnShareDiaryWhatsApp').addEventListener('click', shareDiaryPngToWhatsApp);
 
         document.getElementById('examStudentSelect').addEventListener('change', renderMarksForm);
         document.getElementById('examTermSelect').addEventListener('change', renderMarksForm);
