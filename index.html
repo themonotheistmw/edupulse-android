@@ -43,7 +43,7 @@
       <div class="max-w-4xl mx-auto text-center space-y-6">
         <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-800/70 border border-emerald-600/50 text-xs font-semibold text-emerald-100">
           <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-          Version 1.0.0 • Official Android Release
+          <span id="releaseVersionBadge">Version 1.4.0 • Official Android Release</span>
         </span>
         <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
           EduPulse by Monotheist MW
@@ -83,7 +83,7 @@
           </div>
           <h3 class="text-base font-bold text-slate-900">Principal &amp; Admin</h3>
           <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            Live student &amp; fee KPI dashboard, admissions directory, numbered digital fee receipts, timetable mapping, and staff GPS check-in audits.
+            Live student &amp; fee KPI dashboard, admissions directory, fee balance &amp; digital receipts, timetable mapping, attendance, daily diary, and staff GPS check-in audits.
           </p>
         </div>
         <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-2.5">
@@ -92,7 +92,7 @@
           </div>
           <h3 class="text-base font-bold text-slate-900">Teachers</h3>
           <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            GPS self-attendance, one-tap class attendance with WhatsApp absentee alerts, PNG-exportable All-Subjects Daily Diary, and 10-subject marks cards.
+            GPS self-attendance, one-tap class attendance with WhatsApp absentee alerts, one-tap WhatsApp PNG Daily Diary sharing, and 10-subject marks cards.
           </p>
         </div>
         <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-2.5">
@@ -148,6 +148,18 @@
     (function () {
       'use strict';
       if (typeof lucide !== 'undefined') lucide.createIcons();
+
+      // Auto-fetch latest GitHub Release tag so the version badge always stays up to date
+      fetch('https://api.github.com/repos/themonotheistmw/edupulse-android/releases/latest')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data && data.tag_name) {
+            const ver = String(data.tag_name).replace(/^v/i, '');
+            const badge = document.getElementById('releaseVersionBadge');
+            if (badge) badge.textContent = `Version ${ver} • Official Android Release`;
+          }
+        })
+        .catch(() => {});
 
       function showToast(msg) {
         const el = document.getElementById('toast');
