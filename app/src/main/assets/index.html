@@ -95,7 +95,7 @@
         </button>
       </form>
 
-      <p class="text-center text-[11px] text-slate-400">EduPulse v1.3.0 • Cloud Synced • by Monotheist MW</p>
+      <p class="text-center text-[11px] text-slate-400">EduPulse v1.3.1 • Cloud Synced • by Monotheist MW</p>
     </div>
   </section>
 
@@ -940,7 +940,7 @@
 
       const DEFAULT_CLOUD_CFG = { provider: 'firebase', firebaseUrl: 'https://edupulse-mw-default-rtdb.asia-southeast1.firebasedatabase.app', firebaseAuth: '', supabaseUrl: '', supabaseKey: '' };
 
-      let platform = loadLocal(STORAGE_KEY, DEFAULT_PLATFORM);
+      let platform = normalizePlatform(loadLocal(STORAGE_KEY, DEFAULT_PLATFORM));
       let cloudCfg = loadLocal(CLOUD_CFG_KEY, DEFAULT_CLOUD_CFG);
       let loginRoleSelected = 'admin';
       let activeSession = { role: null, schoolCode: null, teacherName: '', studentId: null, fromSuperAdmin: false };
@@ -952,8 +952,37 @@
       let chartEnrollment = null;
       let chartFees = null;
 
+      function toArraySafe(val) {
+        if (Array.isArray(val)) return val.filter((x) => x !== null && x !== undefined);
+        if (val && typeof val === 'object') return Object.values(val).filter((x) => x !== null && x !== undefined);
+        return [];
+      }
+
+      function normalizeSchool(sc) {
+        if (!sc || typeof sc !== 'object') return sc;
+        sc.students = toArraySafe(sc.students);
+        sc.timetable = toArraySafe(sc.timetable);
+        sc.diaries = toArraySafe(sc.diaries);
+        sc.staffCheckins = toArraySafe(sc.staffCheckins);
+        sc.attendance = (sc.attendance && typeof sc.attendance === 'object' && !Array.isArray(sc.attendance)) ? sc.attendance : {};
+        sc.marks = (sc.marks && typeof sc.marks === 'object' && !Array.isArray(sc.marks)) ? sc.marks : {};
+        sc.homeworkDone = (sc.homeworkDone && typeof sc.homeworkDone === 'object' && !Array.isArray(sc.homeworkDone)) ? sc.homeworkDone : {};
+        sc.pins = (sc.pins && typeof sc.pins === 'object') ? sc.pins : { admin: '1234', teacher: '2222', parent: '0000' };
+        sc.teacherPins = (sc.teacherPins && typeof sc.teacherPins === 'object') ? sc.teacherPins : {};
+        if (!sc.receiptCounter) sc.receiptCounter = 100;
+        return sc;
+      }
+
+      function normalizePlatform(p) {
+        if (!p || typeof p !== 'object') return p;
+        if (!p.superAdminPin) p.superAdminPin = '9999';
+        if (!p.schools || typeof p.schools !== 'object') p.schools = {};
+        Object.keys(p.schools).forEach((k) => normalizeSchool(p.schools[k]));
+        return p;
+      }
+
       function currentSchool() {
-        return activeSession.schoolCode ? platform.schools[activeSession.schoolCode] : null;
+        return activeSession.schoolCode ? normalizeSchool(platform.schools[activeSession.schoolCode]) : null;
       }
 
       function loadLocal(key, fallback) {
@@ -1127,11 +1156,11 @@
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
             if (isSchoolScoped && data && Array.isArray(data.students)) {
-              platform.schools[schoolCode] = data;
+              platform.schools[schoolCode] = normalizeSchool(data);
               saveLocal(); renderAll();
               if (!silent) showToast(`Pulled ${schoolCode} from Firebase!`, 'success');
             } else if (!isSchoolScoped && data && data.schools) {
-              platform = data;
+              platform = normalizePlatform(data);
               saveLocal(); renderAll();
               if (!silent) showToast('Pulled all schools from Firebase!', 'success');
             }
@@ -1145,8 +1174,8 @@
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const rows = await res.json();
             if (Array.isArray(rows) && rows.length > 0 && rows[0].data) {
-              if (isSchoolScoped) platform.schools[schoolCode] = rows[0].data;
-              else platform = rows[0].data;
+              if (isSchoolScoped) platform.schools[schoolCode] = normalizeSchool(rows[0].data);
+              else platform = normalizePlatform(rows[0].data);
               saveLocal(); renderAll();
               if (!silent) showToast('Pulled latest records from Supabase!', 'success');
             }
@@ -2079,7 +2108,7 @@
             try {
               const parsed = JSON.parse(reader.result);
               if (!parsed || !parsed.schools) throw new Error('Invalid');
-              platform = parsed; pushToCloud(true); renderAll(); showToast('Backup imported!', 'success'); closeModal('modalCloudDb');
+              platform = normalizePlatform(parsed); pushToCloud(true); renderAll(); showToast('Backup imported!', 'success'); closeModal('modalCloudDb');
             } catch (err) { showToast('Invalid JSON backup.', 'error'); }
           };
           reader.readAsText(file); e.target.value = '';
@@ -2246,7 +2275,15 @@
           sc.students.filter((s) => s.className === cls).forEach((s) => { sc.attendance[date][s.id] = 'P'; });
           renderAttendanceList(); showToast(`Marked Class ${cls} Present.`, 'info');
         });
-        document.getElementById('btnSaveAttendance').addEventListener('click', () => { const sc = currentSchool(); const dt = document.getElementById('attDateInput').value || TODAY; if (sc) syncModule('attendance/' + encodeURIComponent(dt), sc.attendance[dt] || {}, false); });
+        document.getElementById('btnSaveAttendance').addEventListener('click', () => {
+          const sc = currentSchool(); if (!sc) return;
+          const cls = document.getElementById('attClassSelect').value;
+          const dt = document.getElementById('attDateInput').value || TODAY;
+          if (!sc.attendance[dt]) sc.attendance[dt] = {};
+          sc.students.filter((s) => s.className === cls).forEach((s) => { if (!sc.attendance[dt][s.id]) sc.attendance[dt][s.id] = 'P'; });
+          syncModule('attendance/' + encodeURIComponent(dt), sc.attendance[dt], false);
+          renderAttendanceList();
+        });
         document.getElementById('btnCopyAbsenteeAlerts').addEventListener('click', () => {
           const sc = currentSchool(); if (!sc) return;
           const cls = document.getElementById('attClassSelect').value; const date = document.getElementById('attDateInput').value || TODAY;
