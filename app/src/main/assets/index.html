@@ -921,7 +921,17 @@
       }
       const TODAY = getTodayISO();
 
+      const previewMode = !!(window.AndroidBridge && window.AndroidBridge.isPreview && window.AndroidBridge.isPreview());
       const DEFAULT_PLATFORM = { schools: {} };
+      if (previewMode) {
+        DEFAULT_PLATFORM.schools.DEMO = {
+          code:'DEMO', name:'EduPulse Demonstration School', meta:'Fictional records', status:'Active',
+          pins:{admin:'6130', teacher:'6131', parent:'6132'},
+          students:[{id:'example-1', name:'Sample Student', admNo:'101', className:'3rd', guardian:'Sample Guardian',
+            monthlyFee:500, feeBalance:100, feeStatus:'Pending', phone:'+1 202 555 0142'}],
+          timetable:[{id:'demo-class', teacher:'Sample Teacher', className:'3rd', subject:'English'}]
+        };
+      }
 
       const DEFAULT_CLOUD_CFG = { provider: 'firebase', firebaseUrl: 'https://edupulse-mw-default-rtdb.asia-southeast1.firebasedatabase.app', firebaseAuth: '', supabaseUrl: '', supabaseKey: '' };
 
@@ -930,6 +940,11 @@
       if (!cloudCfg || !['firebase','supabase','local'].includes(cloudCfg.provider)) {
         cloudCfg = JSON.parse(JSON.stringify(DEFAULT_CLOUD_CFG));
         saveCloudCfgLocal();
+      }
+      if (previewMode) {
+        cloudCfg = {provider:'local'};
+        document.getElementById('loginSchoolCodeInput').value = 'DEMO';
+        document.querySelector('#loginScreen form + p').textContent = 'Preview · Admin 6130 · Teacher: Sample Teacher / 6131 · Parent: 101 / 6132';
       }
       let loginRoleSelected = 'admin';
       let activeSession = { role: null, schoolCode: null, teacherName: '', studentId: null, fromSuperAdmin: false };
@@ -2251,6 +2266,7 @@
         document.querySelectorAll('.close-modal').forEach((b) => b.addEventListener('click', () => closeModal(b.getAttribute('data-modal'))));
 
         function openCloudSetup() {
+          if (previewMode) { showToast('Preview uses fictional records on this device.', 'info'); return; }
           document.getElementById('fbUrlInput').value = cloudCfg.firebaseUrl || '';
           document.getElementById('fbAuthInput').value = cloudCfg.firebaseAuth || '';
           document.getElementById('sbUrlInput').value = cloudCfg.supabaseUrl || '';

@@ -32,6 +32,11 @@ android {
     }
 
     buildTypes {
+        preview {
+            initWith debug
+            applicationIdSuffix ".preview"
+            matchingFallbacks = ['debug']
+        }
         release {
             minifyEnabled false
             if (signingConfigs.release.storeFile != null && signingConfigs.release.storeFile.exists()) {

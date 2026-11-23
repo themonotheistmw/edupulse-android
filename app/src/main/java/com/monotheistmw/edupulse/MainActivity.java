@@ -124,10 +124,17 @@ public class MainActivity extends Activity {
 
     public class AndroidBridge {
         @JavascriptInterface
+        public boolean isPreview() { return "preview".equals(BuildConfig.BUILD_TYPE); }
+
+        @JavascriptInterface
         public String ownerApiKey() { return BuildConfig.OWNER_API_KEY; }
 
         @JavascriptInterface
         public void openReminder(String number, String message) {
+            if (isPreview()) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Preview only: no WhatsApp message sent", Toast.LENGTH_LONG).show());
+                return;
+            }
             if (number == null || !number.matches("[1-9][0-9]{7,14}") || message == null || message.length() > 2000) return;
             Uri uri = new Uri.Builder().scheme("https").authority("wa.me").appendPath(number)
                     .appendQueryParameter("text", message).build();
