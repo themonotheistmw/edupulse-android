@@ -2360,13 +2360,16 @@
         // School Admin Actions
         document.getElementById('btnOpenAddStudent').addEventListener('click', () => {
           const sc = currentSchool(); if (!sc) return;
-          document.getElementById('newAdmNo').value = `${sc.code.split('-')[0]}-${101 + sc.students.length}`;
+          document.getElementById('newAdmNo').value = '';
           openModal('modalAddStudent');
         });
         document.getElementById('formAddStudent').addEventListener('submit', (e) => {
           e.preventDefault(); const sc = currentSchool(); if (!sc) return;
+          const admissionNo = document.getElementById('newAdmNo').value.trim();
+          if (!admissionNo) { showToast('Enter an admission number.', 'error'); return; }
+          if (sc.students.some(student => String(student.admNo || '').trim().toLowerCase() === admissionNo.toLowerCase())) { showToast('This admission number already exists in this school.', 'error'); return; }
           sc.students.push({
-            id: `stu_${Date.now()}`, admNo: document.getElementById('newAdmNo').value.trim(),
+            id: `stu_${Date.now()}`, admNo: admissionNo,
             name: document.getElementById('newStudentName').value.trim(), className: document.getElementById('newStudentClass').value,
             guardian: document.getElementById('newGuardianName').value.trim(), phone: document.getElementById('newGuardianPhone').value.trim(),
             monthlyFee: Number(document.getElementById('newMonthlyFee').value) || 0, feeStatus: 'Pending', feeMonth: 'Nov 2026', receiptNo: '', paidDate: ''
