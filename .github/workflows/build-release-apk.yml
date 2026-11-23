@@ -2,6 +2,8 @@ name: Verify and build EduPulse releases
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main, master]
   pull_request:
     paths:
       - '.github/workflows/build-release-apk.yml'
@@ -36,7 +38,7 @@ jobs:
 
   build:
     needs: verify-baseline
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
