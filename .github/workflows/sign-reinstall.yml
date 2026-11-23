@@ -1,0 +1,52 @@
+name: Sign EduPulse reinstall candidate
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful EduPulse integration test run
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the tested school APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > run.json
+          jq -e --arg repo "$GITHUB_REPOSITORY" '.head_repository.full_name==$repo and .event=="pull_request" and .path==".github/workflows/check-android.yml" and .head_branch=="codex/integrate-student-reminders" and .conclusion=="success"' run.json >/dev/null
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name EduPulse-1.5.0-unsigned --dir input
+      - name: Sign and verify EduPulse
+        env:
+          SIGNING_STORE: ${{ secrets.EDUPULSE_REINSTALL_KEY_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.EDUPULSE_REINSTALL_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.EDUPULSE_REINSTALL_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$EXPECTED_CERT" =~ ^[0-9a-f]{64}$ ]]
+          sdk=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")
+          apk=input/app-release-unsigned.apk
+          "$sdk/aapt" dump badging "$apk" > manifest.txt
+          grep -q "^package: name='com.monotheistmw.edupulse' versionCode='7' versionName='1.5.0'" manifest.txt
+          key="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$SIGNING_STORE" | base64 -d > "$key"
+          actual=$(keytool -exportcert -keystore "$key" -alias edupulse -storepass:env SIGNING_PASSWORD | sha256sum | cut -d' ' -f1)
+          test "$actual" = "$EXPECTED_CERT"
+          output=EduPulse-1.5.0.apk
+          "$sdk/apksigner" sign --ks "$key" --ks-key-alias edupulse --ks-pass env:SIGNING_PASSWORD --out "$output" "$apk"
+          "$sdk/apksigner" verify --print-certs "$output" > certificate.txt
+          grep -F "certificate SHA-256 digest: $EXPECTED_CERT" certificate.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EduPulse-1.5.0-reinstall-candidate
+          path: EduPulse-1.5.0.apk
+          if-no-files-found: error
