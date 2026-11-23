@@ -44,6 +44,17 @@
     .border { border: 1px solid #e2e8f0; }
     button { cursor: pointer; }
     input, select, textarea { font-family: inherit; }
+
+    @media screen and (max-width: 639px) {
+      #saTabPins .directory-filters { display: grid; width: 100%; min-width: 0; flex-basis: 100%; }
+      #saTabPins .directory-filters > * { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+      #saTabPins table, #saTabPins tbody { display: block; width: 100%; }
+      #saTabPins thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      #saPinsTableBody tr { display: block; padding: .625rem .875rem; }
+      #saPinsTableBody td { display: block; padding: .25rem 0; overflow-wrap: anywhere; }
+      #saPinsTableBody td[data-field] { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: .5rem; align-items: baseline; justify-items: start; }
+      #saPinsTableBody td[data-field]::before { content: attr(data-field); font: 500 .75rem/1.4 system-ui; color: #475569; }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -264,7 +275,7 @@
         <!-- Founder: Unified PINs & Access Directory -->
         <div id="saTabPins" class="hidden space-y-4">
           <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-3 flex-1">
+            <div class="directory-filters flex flex-wrap items-center gap-3 flex-1">
               <input type="text" id="saPinSearchInput" placeholder="Search by name, admission no, role, or PIN..." class="flex-1 min-w-[200px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
               <select id="saPinSchoolFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"></select>
               <select id="saPinRoleFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
@@ -923,6 +934,13 @@
         sc.homeworkDone = (sc.homeworkDone && typeof sc.homeworkDone === 'object' && !Array.isArray(sc.homeworkDone)) ? sc.homeworkDone : {};
         sc.pins = (sc.pins && typeof sc.pins === 'object') ? sc.pins : { admin: '1234', teacher: '2222', parent: '0000' };
         sc.teacherPins = (sc.teacherPins && typeof sc.teacherPins === 'object') ? sc.teacherPins : {};
+        // Only Firebase-incompatible names travel as values rather than keys.
+        for (const entry of toArraySafe(sc.teacherPinEntries)) {
+          if (entry && typeof entry.name === 'string' && typeof entry.pin === 'string') {
+            Object.defineProperty(sc.teacherPins, entry.name, { value: entry.pin, enumerable: true, writable: true, configurable: true });
+          }
+        }
+        delete sc.teacherPinEntries;
         if (!sc.receiptCounter) sc.receiptCounter = 100;
         return sc;
       }
@@ -1026,6 +1044,27 @@
         }
       }
 
+      function firebaseSchoolPayload(school) {
+        const safePins = Object.create(null);
+        const entries = [];
+        for (const [name, pin] of Object.entries(school.teacherPins || {})) {
+          if (!name || /[.#$\[\]\/\x00-\x1f\x7f]/.test(name) || new Blob([name]).size > 768) {
+            entries.push({ name, pin });
+          } else {
+            safePins[name] = pin;
+          }
+        }
+        const result = { ...school, teacherPins: safePins };
+        if (entries.length) result.teacherPinEntries = entries;
+        return result;
+      }
+
+      function firebasePlatformPayload(source) {
+        const schools = Object.create(null);
+        for (const [code, school] of Object.entries(source.schools)) schools[code] = firebaseSchoolPayload(school);
+        return { ...source, schools };
+      }
+
       async function syncModule(subPath, payload, silent) {
         saveLocal();
         if (cloudCfg.provider !== 'firebase' || !cloudCfg.firebaseUrl) {
@@ -1066,7 +1105,7 @@
             if (!base.startsWith('https://')) throw new Error('Use a valid https:// Firebase URL');
             const authQ = cloudCfg.firebaseAuth ? `?auth=${encodeURIComponent(cloudCfg.firebaseAuth)}` : '';
             const path = isSchoolScoped ? `/schools_platform_v1/schools/${encodeURIComponent(schoolCode)}.json` : '/schools_platform_v1.json';
-            const payload = isSchoolScoped ? platform.schools[schoolCode] : platform;
+            const payload = isSchoolScoped ? firebaseSchoolPayload(platform.schools[schoolCode]) : firebasePlatformPayload(platform);
             const res = await fetch(`${base}${path}${authQ}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             if (!silent) showToast(isSchoolScoped ? `Synced ${schoolCode} to Firebase!` : 'Synced all schools to Firebase!', 'success');
@@ -1109,7 +1148,7 @@
             const res = await fetch(`${base}${path}${authQ}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
-            if (isSchoolScoped && data && Array.isArray(data.students)) {
+            if (isSchoolScoped && data && typeof data === 'object' && !Array.isArray(data)) {
               platform.schools[schoolCode] = normalizeSchool(data);
               saveLocal(); renderAll();
               if (!silent) showToast(`Pulled ${schoolCode} from Firebase!`, 'success');
@@ -1415,10 +1454,10 @@
           return `
             <tr class="hover:bg-slate-50/70">
               <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(r.name)}</td>
-              <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${roleColor}">${escapeHtml(r.role)}</span></td>
-              <td class="py-3 px-4 font-mono text-xs text-slate-600">${escapeHtml(r.school)}</td>
-              <td class="py-3 px-4 text-xs text-slate-600">${escapeHtml(r.info)}</td>
-              <td class="py-3 px-4 font-mono text-sm font-extrabold text-emerald-800">${escapeHtml(r.pin)}</td>
+              <td data-field="Role" class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${roleColor}">${escapeHtml(r.role)}</span></td>
+              <td data-field="School" class="py-3 px-4 font-mono text-xs text-slate-600">${escapeHtml(r.school)}</td>
+              <td data-field="Class / Info" class="py-3 px-4 text-xs text-slate-600">${escapeHtml(r.info)}</td>
+              <td data-field="Current PIN" class="py-3 px-4 font-mono text-sm font-extrabold text-emerald-800">${escapeHtml(r.pin)}</td>
               <td class="py-3 px-4 text-right">
                 <button type="button" class="btn-sa-change-pin px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800" data-type="${escapeHtml(r.type)}" data-school="${escapeHtml(r.school)}" data-key="${escapeHtml(r.key)}" data-label="${escapeHtml(r.name)}" data-pin="${escapeHtml(r.pin)}">Change PIN</button>
               </td>
