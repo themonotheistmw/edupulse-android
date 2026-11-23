@@ -9,7 +9,7 @@ signer=$(find "${ANDROID_HOME:?}/build-tools" -type f -name apksigner | sort -V 
 certificates() {
   local report digests
   report=$("$signer" verify --print-certs "$1") || return 1
-  digests=$(sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: ([[:xdigit:]]{64})$/\1/p' <<<"$report" | sort -u)
+  digests=$(sed -nE 's/^(V[0-9.]+ )?Signer[ #:].*certificate SHA-256 digest: ([[:xdigit:]]{64})$/\2/p' <<<"$report" | sort -u)
   if [[ -z "$digests" ]]; then
     printf 'Unexpected apksigner output:\n%s\n' "$report" >&2
     return 1
