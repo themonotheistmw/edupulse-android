@@ -2173,23 +2173,6 @@
 
         document.getElementById('formLogin').addEventListener('submit', async (e) => {
           e.preventDefault();
-          const submit = e.target.querySelector('button[type="submit"]');
-          if (submit.disabled) return;
-          submit.disabled = true;
-          try {
-            if (initialCloudSync) await initialCloudSync;
-            if (!Object.keys(platform.schools).length && !platform.superAdminPin && cloudCfg.provider !== 'local') {
-              await pullFromCloud(true);
-              if (!Object.keys(platform.schools).length && !platform.superAdminPin) {
-                const message = document.getElementById('loginErrorMsg');
-                message.textContent = 'School records could not be loaded. Check your connection and try again.';
-                message.classList.remove('hidden');
-                return;
-              }
-            }
-          } finally {
-            submit.disabled = false;
-          }
           const pin = document.getElementById('loginPinInput').value.trim();
           const err = document.getElementById('loginErrorMsg');
           err.classList.add('hidden');
