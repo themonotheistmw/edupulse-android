@@ -11,8 +11,8 @@ const pageOrigin = 'https://school.test';
 const root = '/schools_platform_v1';
 const school = {code:'TEST', name:'Test School', status:'Active', pins:{admin:'1842',teacher:'2642',parent:'3592'},
   timetable:[{id:'lesson',className:'3rd',subject:'Math',teacher:teacherName}],
-  students:[{id:'one',admNo:'101',name:'Learner One',className:'3rd',guardian:'Example Guardian',monthlyFee:500,feeStatus:'Pending'},
-            {id:'two',admNo:'102',name:'Learner Two',className:'3rd',monthlyFee:500,feeStatus:'Pending'}]};
+  students:[{id:'one',admNo:'101',name:'Learner One',className:'3rd',parentPin:'3592',guardian:'Example Guardian',monthlyFee:500,feeStatus:'Pending'},
+            {id:'two',admNo:'102',name:'Learner Two',className:'3rd',parentPin:'3592',monthlyFee:500,feeStatus:'Pending'}]};
 function databaseURL(path, query) {
   const url = new URL('http://127.0.0.1:9000');
   url.pathname = path; url.search = query || ''; url.searchParams.set('ns',project+'-default-rtdb');
