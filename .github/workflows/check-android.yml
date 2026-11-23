@@ -1,0 +1,21 @@
+name: Check EduPulse changes
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - run: node tools/check-school-flows.cjs
+      - run: gradle assembleDebug
+      - run: gradle assembleDebug -PfounderApiKey=fixture
+      - run: npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund playwright-core@1.56.1
+      - run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" node tools/check-browser.cjs

@@ -6,8 +6,13 @@ android {
     namespace 'com.monotheistmw.edupulse'
     compileSdk 34
 
+    buildFeatures { buildConfig true }
+    // Private owner build only: -PfounderApiKey=<Firebase Web API key>
+    def ownerKey = providers.gradleProperty('founderApiKey').getOrElse('')
+    if (ownerKey && !(ownerKey ==~ /[A-Za-z0-9_-]+/)) throw new GradleException('Invalid Firebase web API key')
     defaultConfig {
-        applicationId "com.monotheistmw.edupulse"
+        applicationId (ownerKey ? "com.monotheistmw.edupulse.owner" : "com.monotheistmw.edupulse")
+        buildConfigField 'String', 'OWNER_API_KEY', '"' + ownerKey + '"' 
         minSdk 24
         targetSdk 34
         versionCode 6
@@ -47,3 +52,14 @@ android {
 dependencies {
     implementation "androidx.core:core:1.13.1"
 }
+
+
+// Bundle the UI with the APK so scripts on a remote host cannot read sign-in fields.
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/uiAssets'))
+def bundleUi = tasks.register('bundleUi', Exec) {
+    inputs.file(rootProject.file('tools/bundle-ui.sh'))
+    inputs.file('src/main/assets/index.html')
+    outputs.dir(layout.buildDirectory.dir('generated/uiAssets'))
+    commandLine 'bash', rootProject.file('tools/bundle-ui.sh')
+}
+tasks.named('preBuild').configure { dependsOn(bundleUi) }
