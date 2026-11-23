@@ -10,18 +10,18 @@ android {
         applicationId "com.monotheistmw.edupulse"
         minSdk 24
         targetSdk 34
-        versionCode 6
-        versionName "1.4.0"
+        versionCode 7
+        versionName "1.4.1"
     }
 
     signingConfigs {
         release {
-            def ksFile = System.getenv("KEYSTORE_FILE") ?: "release-key.jks"
-            if (file(ksFile).exists()) {
+            def ksFile = System.getenv("KEYSTORE_FILE")
+            if (ksFile && file(ksFile).isFile()) {
                 storeFile file(ksFile)
-                storePassword System.getenv("KEYSTORE_PASSWORD") ?: "edupulse2026key"
-                keyAlias System.getenv("KEY_ALIAS") ?: "edupulse"
-                keyPassword System.getenv("KEY_PASSWORD") ?: "edupulse2026key"
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
             }
         }
     }
