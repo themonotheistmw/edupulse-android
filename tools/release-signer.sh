@@ -10,7 +10,10 @@ certificates() {
   local report digests
   report=$("$signer" verify --print-certs "$1") || return 1
   digests=$(sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: ([[:xdigit:]]{64})$/\1/p' <<<"$report" | sort -u)
-  [[ -n "$digests" ]] || return 1
+  if [[ -z "$digests" ]]; then
+    printf 'Unexpected apksigner output:\n%s\n' "$report" >&2
+    return 1
+  fi
   printf '%s\n' "$digests"
 }
 
