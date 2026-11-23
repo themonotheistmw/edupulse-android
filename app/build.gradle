@@ -16,12 +16,12 @@ android {
 
     signingConfigs {
         release {
-            def ksFile = System.getenv("KEYSTORE_FILE") ?: "release-key.jks"
-            if (file(ksFile).exists()) {
+            def ksFile = System.getenv("KEYSTORE_FILE")
+            if (ksFile && file(ksFile).isFile()) {
                 storeFile file(ksFile)
-                storePassword System.getenv("KEYSTORE_PASSWORD") ?: "edupulse2026key"
+                storePassword System.getenv("KEYSTORE_PASSWORD")
                 keyAlias System.getenv("KEY_ALIAS") ?: "edupulse"
-                keyPassword System.getenv("KEY_PASSWORD") ?: "edupulse2026key"
+                keyPassword System.getenv("KEY_PASSWORD")
             }
         }
     }
