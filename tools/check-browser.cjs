@@ -5,8 +5,8 @@ const fs = require('node:fs'), assert = require('node:assert/strict');
   try {
     const p = await browser.newPage({viewport:{width:390,height:844}});
     const school = {code:'TEST',name:'Example School',status:'Active',pins:{admin:'demo-admin',parent:'family'},students:[
-      {id:'s1',name:'Example One',guardian:'Guardian One',admNo:'101',className:'1st',monthlyFee:500,feeBalance:100,phone:'9876543210',feeStatus:'Pending'},
-      {id:'s2',name:'Example Two',admNo:'102',className:'2nd',monthlyFee:400,feeStatus:'Pending'}]};
+      {id:'s1',name:'Example One',guardian:'Guardian One',admNo:'101',className:'1st',parentPin:'family',monthlyFee:500,feeBalance:100,phone:'9876543210',feeStatus:'Pending'},
+      {id:'s2',name:'Example Two',admNo:'102',className:'2nd',parentPin:'family',monthlyFee:400,feeStatus:'Pending'}]};
     let writes=0;const errors=[];p.on('pageerror',e=>errors.push(String(e)));
     await p.route('**/*',async r=>{
       const u=new URL(r.request().url());
