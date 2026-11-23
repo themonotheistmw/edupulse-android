@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "schools_platform_v1": {
+      ".read": "auth != null && auth.token.founder === true",
+      ".write": "auth != null && auth.token.founder === true",
+      "schools": {
+        "TEST": {
+          ".read": true,
+          "feeNotices": {
+            "$notice": {
+              ".write": "!data.exists() && newData.child('message').isString()"
+            }
+          }
+        }
+      }
+    }
+  }
+}
