@@ -23,6 +23,6 @@ if [[ $# -eq 2 ]]; then
   update=$(certificates "$2")
   if [[ "$update" != "$original" ]]; then
     echo 'Update rejected: signing certificate differs from the installed release.' >&2
-    exit 1
+    exit 3
   fi
 fi

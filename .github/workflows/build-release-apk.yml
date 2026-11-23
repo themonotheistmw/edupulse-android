@@ -30,10 +30,9 @@ jobs:
           toolsdir=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")
           keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storepass testonly -alias fixture -dname CN=Fixture -keyalg RSA -validity 3
           "$toolsdir/apksigner" sign --ks "$RUNNER_TEMP/test.p12" --ks-pass pass:testonly --out "$RUNNER_TEMP/different.apk" "$apk"
-          if bash tools/release-signer.sh "$apk" "$RUNNER_TEMP/different.apk"; then
-            echo "Comparison accepted a different signer" >&2
-            exit 1
-          fi
+          status=0
+          bash tools/release-signer.sh "$apk" "$RUNNER_TEMP/different.apk" || status=$?
+          test "$status" -eq 3
 
   build:
     needs: verify-baseline
