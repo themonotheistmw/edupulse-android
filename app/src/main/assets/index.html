@@ -142,7 +142,7 @@
             <button type="button" id="noticeToggle" aria-expanded="false" aria-controls="notificationPanel" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-semibold">Notifications <span id="noticeCount"></span></button>
             <button type="button" id="btnSyncNow" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-              <span class="hidden sm:inline">Sync</span>
+              <span>Refresh</span>
             </button>
 
             <button type="button" id="btnOpenCloudModal" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
@@ -1287,7 +1287,8 @@
         }
 
         document.getElementById('btnBackToSuperAdmin').classList.toggle('hidden', !activeSession.fromSuperAdmin);
-        document.getElementById('btnOpenCloudModal').classList.toggle('hidden', role !== 'admin' && role !== 'superadmin');
+        document.getElementById('btnOpenCloudModal').classList.toggle('hidden', role !== 'superadmin');
+        document.getElementById('btnBannerCloudSetup').classList.add('hidden');
 
         if (role === 'superadmin') {
           document.getElementById('activeUserLabel').textContent = 'Founder / Super Admin';
@@ -2266,6 +2267,7 @@
         document.querySelectorAll('.close-modal').forEach((b) => b.addEventListener('click', () => closeModal(b.getAttribute('data-modal'))));
 
         function openCloudSetup() {
+          if (activeSession.role !== 'superadmin' || !ownerToken) return;
           if (previewMode) { showToast('Preview uses fictional records on this device.', 'info'); return; }
           document.getElementById('fbUrlInput').value = cloudCfg.firebaseUrl || '';
           document.getElementById('fbAuthInput').value = cloudCfg.firebaseAuth || '';
@@ -2292,7 +2294,7 @@
         document.getElementById('btnOpenCloudModal').addEventListener('click', openCloudSetup);
         document.getElementById('btnBannerCloudSetup').addEventListener('click', openCloudSetup);
         document.getElementById('btnSaCloudConfig').addEventListener('click', openCloudSetup);
-        document.getElementById('btnSyncNow').addEventListener('click', () => activeSession.role === 'admin' || activeSession.role === 'superadmin' ? pushToCloud(false) : pullFromCloud(false));
+        document.getElementById('btnSyncNow').addEventListener('click', () => pullFromCloud(false));
         document.querySelectorAll('.provider-btn').forEach((b) => b.addEventListener('click', () => selectCloudProviderUI(b.getAttribute('data-provider'))));
         document.getElementById('btnCopySql').addEventListener('click', () => copyText(document.getElementById('supabaseSqlSnippet').textContent, 'Supabase SQL copied!'));
 
