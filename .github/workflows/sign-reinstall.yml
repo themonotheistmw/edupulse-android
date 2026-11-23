@@ -1,5 +1,8 @@
 name: Sign EduPulse reinstall candidate
 on:
+  workflow_run:
+    workflows: ["Check EduPulse changes"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       run_id:
@@ -10,13 +13,13 @@ permissions:
   actions: read
 jobs:
   sign:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_sha == '7a2ff89317e1f8f5c547db35f472e61154c93b98'))
     runs-on: ubuntu-latest
     steps:
       - name: Download the tested school APK
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ inputs.run_id }}
+          RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
         run: |
           set -euo pipefail
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
