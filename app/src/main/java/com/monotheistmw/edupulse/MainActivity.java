@@ -55,7 +55,11 @@ public class MainActivity extends Activity {
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
         webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                return !"file:///android_asset/index.html".equals(request.getUrl().toString());
+            }
+        });
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
@@ -119,6 +123,27 @@ public class MainActivity extends Activity {
     }
 
     public class AndroidBridge {
+        @JavascriptInterface
+        public boolean isPreview() { return "preview".equals(BuildConfig.BUILD_TYPE); }
+
+        @JavascriptInterface
+        public String ownerApiKey() { return BuildConfig.OWNER_API_KEY; }
+
+        @JavascriptInterface
+        public void openReminder(String number, String message) {
+            if (isPreview()) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Preview only: no WhatsApp message sent", Toast.LENGTH_LONG).show());
+                return;
+            }
+            if (number == null || !number.matches("[1-9][0-9]{7,14}") || message == null || message.length() > 2000) return;
+            Uri uri = new Uri.Builder().scheme("https").authority("wa.me").appendPath(number)
+                    .appendQueryParameter("text", message).build();
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+                catch (android.content.ActivityNotFoundException e) { Toast.makeText(MainActivity.this, "No messaging app or browser available", Toast.LENGTH_LONG).show(); }
+            });
+        }
+
         @JavascriptInterface
         public void saveFile(String filename, String content, String mimeType, boolean isBase64) {
             runOnUiThread(() -> {
@@ -196,3 +221,4 @@ public class MainActivity extends Activity {
         }
     }
 }
+
