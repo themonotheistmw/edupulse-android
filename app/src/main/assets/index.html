@@ -212,7 +212,7 @@
             <input type="text" id="newSchoolCode" required placeholder="Code (e.g. GREEN-03)" class="px-3 py-2 text-sm uppercase font-mono border border-slate-200 rounded-xl" />
             <input type="text" id="newSchoolName" required placeholder="School Full Name" class="px-3 py-2 text-sm border border-slate-200 rounded-xl" />
             <input type="text" id="newSchoolMeta" required placeholder="Location &amp; Session" class="px-3 py-2 text-sm border border-slate-200 rounded-xl" />
-            <input type="text" id="newSchoolAdminPin" required value="1234" placeholder="Principal PIN" class="px-3 py-2 text-sm font-mono border border-slate-200 rounded-xl" />
+            <input type="text" id="newSchoolAdminPin" required placeholder="Principal PIN" class="px-3 py-2 text-sm font-mono border border-slate-200 rounded-xl" />
             <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
               + Create School
             </button>
@@ -642,7 +642,7 @@
       </div>
       <form id="formAddStudent" class="space-y-3">
         <div class="grid grid-cols-2 gap-3">
-          <div><label for="newAdmNo" class="block text-xs font-medium text-slate-600 mb-1">Admission No</label><input type="text" id="newAdmNo" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" /></div>
+          <div><label for="newAdmNo" class="block text-xs font-medium text-slate-600 mb-1">Admission No</label><input type="text" id="newAdmNo" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" /></div>
           <div><label for="newStudentClass" class="block text-xs font-medium text-slate-600 mb-1">Class</label><select id="newStudentClass" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"></select></div>
         </div>
         <div><label for="newStudentName" class="block text-xs font-medium text-slate-600 mb-1">Student Full Name</label><input type="text" id="newStudentName" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" /></div>
@@ -737,6 +737,45 @@
         <button type="button" id="btnPrintDoc" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800">Print / Save PDF</button>
         <button type="button" class="close-modal px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700" data-modal="modalDocumentView">Close</button>
       </div>
+    </div>
+  </div>
+
+  <div id="modalEditAdmission" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="editAdmissionTitle">
+    <div class="bg-white rounded-2xl max-w-sm w-full max-h-[90vh] overflow-y-auto p-5 shadow-xl space-y-4">
+      <h2 id="editAdmissionTitle" class="text-base font-bold text-slate-900">Edit Student</h2>
+      <p id="editAdmissionStudent" class="text-sm text-slate-600"></p>
+      <form id="formEditAdmission" class="space-y-3">
+        <div>
+          <label for="editStudentField_name" class="block text-xs font-medium text-slate-700 mb-1">Student name</label>
+          <input id="editStudentField_name" type="text" maxlength="120" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+        </div>
+        <div>
+          <label for="editStudentField_className" class="block text-xs font-medium text-slate-700 mb-1">Class</label>
+          <input id="editStudentField_className" type="text" maxlength="40" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+        </div>
+        <div>
+          <label for="editStudentField_guardian" class="block text-xs font-medium text-slate-700 mb-1">Guardian name</label>
+          <input id="editStudentField_guardian" type="text" maxlength="120" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+        </div>
+        <div>
+          <label for="editStudentField_phone" class="block text-xs font-medium text-slate-700 mb-1">Guardian phone</label>
+          <input id="editStudentField_phone" type="tel" maxlength="40" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+        </div>
+        <div>
+          <label for="editAdmissionValue" class="block text-xs font-medium text-slate-700 mb-1">Admission number</label>
+          <input type="text" id="editAdmissionValue" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" autocomplete="off" />
+        </div>
+        <div>
+          <label for="editStudentParentPin" class="block text-xs font-medium text-slate-700 mb-1">New parent PIN</label>
+          <input id="editStudentParentPin" type="password" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="new-password" aria-describedby="editStudentParentPinHelp" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+          <p id="editStudentParentPinHelp" class="mt-1 text-xs text-slate-600">Enter 6–12 digits to set or reset the PIN. Leave blank to keep the existing PIN.</p>
+        </div>
+        <p id="editAdmissionError" role="alert" class="hidden text-sm text-rose-700"></p>
+        <div class="flex justify-end gap-2">
+          <button type="button" class="close-modal px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100" data-modal="modalEditAdmission">Cancel</button>
+          <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white">Save</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -947,6 +986,7 @@
         document.querySelector('#loginScreen form + p').textContent = 'Preview · Admin 6130 · Teacher: Sample Teacher / 6131 · Parent: 101 / 6132';
       }
       let loginRoleSelected = 'admin';
+      let initialCloudSync = null;
       let activeSession = { role: null, schoolCode: null, teacherName: '', studentId: null, fromSuperAdmin: false };
       const ownerApiKey = (window.AndroidBridge && window.AndroidBridge.ownerApiKey && window.AndroidBridge.ownerApiKey()) || '';
       let ownerToken = '';
@@ -980,7 +1020,7 @@
         sc.attendance = (sc.attendance && typeof sc.attendance === 'object' && !Array.isArray(sc.attendance)) ? sc.attendance : {};
         sc.marks = (sc.marks && typeof sc.marks === 'object' && !Array.isArray(sc.marks)) ? sc.marks : {};
         sc.homeworkDone = (sc.homeworkDone && typeof sc.homeworkDone === 'object' && !Array.isArray(sc.homeworkDone)) ? sc.homeworkDone : {};
-        sc.pins = (sc.pins && typeof sc.pins === 'object') ? sc.pins : { admin: '1234', teacher: '2222', parent: '0000' };
+        sc.pins = (sc.pins && typeof sc.pins === 'object') ? sc.pins : {};
         sc.teacherPins = (sc.teacherPins && typeof sc.teacherPins === 'object') ? sc.teacherPins : {};
         // Only Firebase-incompatible names travel as values rather than keys.
         for (const entry of toArraySafe(sc.teacherPinEntries)) {
@@ -999,6 +1039,16 @@
         if (!p.schools || typeof p.schools !== 'object') p.schools = {};
         Object.keys(p.schools).forEach((k) => normalizeSchool(p.schools[k]));
         return p;
+      }
+
+      function admissionKey(value) {
+        return String(value ?? '').trim().toLowerCase();
+      }
+
+      function uniqueStudentById(students, id) {
+        if (!id) return undefined;
+        const matches = students.filter((student) => student.id === id);
+        return matches.length === 1 ? matches[0] : undefined;
       }
 
       function currentSchool() {
@@ -1141,6 +1191,91 @@
           showToast(`Sync failed (${err.message}). ${saved ? 'Saved locally.' : 'Export a backup now.'}`, 'error');
           return false;
         }
+      }
+
+      function sameStudentSnapshot(a, b) {
+        if (a === b) return true;
+        if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+        const keys = Object.keys(a);
+        return keys.length === Object.keys(b).length &&
+          keys.every((key) => Object.prototype.hasOwnProperty.call(b, key) && sameStudentSnapshot(a[key], b[key]));
+      }
+
+      const EDITABLE_STUDENT_FIELDS = ['admNo', 'name', 'className', 'guardian', 'phone', 'parentPin'];
+
+      function applyStudentChange(roster, originalStudent, student) {
+        const entries = Object.entries(roster).filter(([, entry]) => entry && typeof entry === 'object');
+        const matches = originalStudent ? entries.filter(([, entry]) => sameStudentSnapshot(entry, originalStudent)) : [];
+        if (originalStudent && matches.length !== 1) {
+          throw new Error('This student record changed or could not be identified. Refresh and try again.');
+        }
+        const recordKey = matches[0]?.[0];
+        const nextNumber = admissionKey(student.admNo ?? originalStudent?.admNo);
+        const duplicateNumber = nextNumber && entries.some(([key, entry]) => key !== recordKey && admissionKey(entry.admNo) === nextNumber);
+        if ((!originalStudent || Object.prototype.hasOwnProperty.call(student, 'admNo') || student.parentPin) && duplicateNumber) {
+          throw new Error('That admission number is already used in this school.');
+        }
+        if (!originalStudent && entries.some(([key, entry]) => key === student.id || entry.id === student.id)) {
+          throw new Error('This student ID is already in use. Try again.');
+        }
+        if (originalStudent) {
+          if (student.parentPin && (!/^\d{6,12}$/.test(student.parentPin) || !nextNumber || !uniqueStudentById(entries.map(([, entry]) => entry), originalStudent.id))) {
+            throw new Error('To set a parent PIN, use 6–12 digits and make sure the student has a unique admission number and internal ID.');
+          }
+          const edited = { ...roster[recordKey] };
+          for (const field of EDITABLE_STUDENT_FIELDS) {
+            if (Object.prototype.hasOwnProperty.call(student, field)) edited[field] = student[field];
+          }
+          roster[recordKey] = edited;
+        } else if (Array.isArray(roster)) {
+          roster.push(student);
+        } else {
+          roster[student.id] = student;
+        }
+        return roster;
+      }
+
+      async function saveStudentChange(school, originalStudent, student) {
+        if (activeSession.role !== 'admin' || school.code !== activeSession.schoolCode) {
+          throw new Error('Sign in as this school’s admin to save the admission.');
+        }
+        if (cloudCfg.provider === 'firebase') {
+          const base = cloudCfg.firebaseUrl.replace(/\/+$/, '');
+          if (!base.startsWith('https://')) throw new Error('Invalid Firebase URL.');
+          const credential = ownerToken || cloudCfg.firebaseAuth;
+          if (ownerToken && base !== DEFAULT_CLOUD_CFG.firebaseUrl) throw new Error('Invalid founder database.');
+          const auth = credential ? `?auth=${encodeURIComponent(credential)}` : '';
+          const url = `${base}/schools_platform_v1/schools/${encodeURIComponent(school.code)}/students.json${auth}`;
+          const response = await fetch(url, { headers: { 'X-Firebase-ETag': 'true' } });
+          if (!response.ok) throw new Error(`Could not read the latest student records (HTTP ${response.status}).`);
+          const etag = response.headers.get('ETag');
+          if (!etag) throw new Error('Firebase did not provide a record version. Try again.');
+          const roster = (await response.json()) ?? [];
+          if (typeof roster !== 'object') throw new Error('Invalid student records in Firebase.');
+          const next = applyStudentChange(roster, originalStudent, student);
+          const saved = await fetch(url, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'If-Match': etag },
+            body: JSON.stringify(next)
+          });
+          if (saved.status === 412) throw new Error('Student records changed during the save. Refresh and try again.');
+          if (!saved.ok) throw new Error(`Could not save to Firebase (HTTP ${saved.status}).`);
+          const current = platform.schools[school.code];
+          if (current) current.students = toArraySafe(next);
+          saveLocal();
+          return 'Firebase';
+        }
+
+        const current = platform.schools[school.code];
+        const previous = current.students;
+        current.students = applyStudentChange(previous.slice(), originalStudent, student);
+        if (cloudCfg.provider !== 'local' && !await pushToCloud(true)) {
+          current.students = previous;
+          saveLocal();
+          throw new Error('Could not save to the cloud. Try again.');
+        }
+        saveLocal();
+        return cloudCfg.provider === 'local' ? 'this device' : 'the cloud';
       }
 
       async function pushToCloud(silent) {
@@ -1299,7 +1434,7 @@
           document.getElementById('teacherSelfName').textContent = activeSession.teacherName || 'Teacher';
         } else {
           const sc = currentSchool();
-          const stu = sc && sc.students.find((s) => s.id === activeSession.studentId);
+          const stu = sc && uniqueStudentById(sc.students, activeSession.studentId);
           document.getElementById('activeUserLabel').textContent = stu ? `Parent • ${stu.name}` : 'Parent';
         }
 
@@ -1406,7 +1541,7 @@
               <td class="py-3 px-4 font-mono text-xs font-bold text-emerald-700">${escapeHtml(s.code)}</td>
               <td class="py-3 px-4"><p class="font-semibold text-slate-900">${escapeHtml(s.name)}</p><p class="text-xs text-slate-500">${escapeHtml(s.meta)}</p></td>
               <td class="py-3 px-4 font-semibold text-slate-800">${(s.students || []).length}</td>
-              <td class="py-3 px-4 font-mono text-xs text-slate-600">${escapeHtml((s.pins && s.pins.admin) || '1234')}</td>
+              <td class="py-3 px-4 font-mono text-xs text-slate-600">${escapeHtml((s.pins && s.pins.admin) || '')}</td>
               <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${active ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${active ? 'Active' : 'Paused'}</span></td>
               <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
                 <button type="button" class="btn-sa-open px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white" data-code="${escapeHtml(s.code)}">Open Admin</button>
@@ -1443,7 +1578,7 @@
           return;
         }
         tbody.innerHTML = sc.timetable.map((t) => {
-          const tPin = (sc.teacherPins && sc.teacherPins[t.teacher]) || (sc.pins && sc.pins.teacher) || '2222';
+          const tPin = (sc.teacherPins && sc.teacherPins[t.teacher]) || (sc.pins && sc.pins.teacher) || '';
           return `
             <tr class="hover:bg-slate-50/70">
               <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(t.teacher)}</td>
@@ -1472,7 +1607,7 @@
             role: 'Principal',
             school: sc.code,
             info: 'School Admin Portal',
-            pin: (sc.pins && sc.pins.admin) || '1234',
+            pin: (sc.pins && sc.pins.admin) || '',
             type: 'admin',
             key: sc.code
           });
@@ -1485,7 +1620,7 @@
               role: 'Teacher',
               school: sc.code,
               info: `Classes: ${classes || '—'}`,
-              pin: (sc.teacherPins && sc.teacherPins[tName]) || (sc.pins && sc.pins.teacher) || '2222',
+              pin: (sc.teacherPins && sc.teacherPins[tName]) || (sc.pins && sc.pins.teacher) || '',
               type: 'teacher',
               key: tName
             });
@@ -1497,7 +1632,7 @@
               role: 'Parent',
               school: sc.code,
               info: `Adm ${st.admNo} • Class ${st.className}`,
-              pin: st.parentPin || (sc.pins && sc.pins.parent) || '0000',
+              pin: st.parentPin || '',
               type: 'parent',
               key: st.id
             });
@@ -1598,16 +1733,24 @@
         });
       }
 
+      let visibleStudents = [];
+      let pendingAdmissionEdit = null;
+
       function renderStudentsTable() {
         const sc = currentSchool(); if (!sc) return;
         const query = (document.getElementById('studentSearchInput').value || '').trim().toLowerCase();
         const clsFilter = document.getElementById('studentClassFilter').value;
-        const filtered = sc.students.filter((s) => (clsFilter === 'ALL' || s.className === clsFilter) && (!query || s.name.toLowerCase().includes(query) || s.admNo.toLowerCase().includes(query) || s.guardian.toLowerCase().includes(query)));
+        const filtered = sc.students.filter((s) => (clsFilter === 'ALL' || s.className === clsFilter) &&
+          (!query || [s.name, s.admNo, s.guardian].some((value) => admissionKey(value).includes(query))));
+        visibleStudents = filtered;
         document.getElementById('studentsTableBody').innerHTML = !filtered.length
           ? '<tr><td colspan="7" class="py-8 text-center text-slate-400">No students match this filter.</td></tr>'
-          : filtered.map((s) => `
+          : filtered.map((s, index) => `
             <tr class="hover:bg-slate-50/70">
-              <td class="py-3 px-4 font-mono text-xs font-semibold text-emerald-700">${escapeHtml(s.admNo)}</td>
+              <td class="py-3 px-4 font-mono text-xs font-semibold text-emerald-700">
+                <span class="block">${escapeHtml(s.admNo ?? '') || '—'}</span>
+                <button type="button" class="btn-edit-admission mt-1 whitespace-nowrap text-xs font-semibold text-blue-700 underline" data-row="${index}">Edit Student</button>
+              </td>
               <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(s.name)}</td>
               <td class="py-3 px-4 text-slate-600">${escapeHtml(s.className)}</td>
               <td class="py-3 px-4 text-slate-600">${escapeHtml(s.guardian)}</td>
@@ -2030,6 +2173,23 @@
 
         document.getElementById('formLogin').addEventListener('submit', async (e) => {
           e.preventDefault();
+          const submit = e.target.querySelector('button[type="submit"]');
+          if (submit.disabled) return;
+          submit.disabled = true;
+          try {
+            if (initialCloudSync) await initialCloudSync;
+            if (!Object.keys(platform.schools).length && !platform.superAdminPin && cloudCfg.provider !== 'local') {
+              await pullFromCloud(true);
+              if (!Object.keys(platform.schools).length && !platform.superAdminPin) {
+                const message = document.getElementById('loginErrorMsg');
+                message.textContent = 'School records could not be loaded. Check your connection and try again.';
+                message.classList.remove('hidden');
+                return;
+              }
+            }
+          } finally {
+            submit.disabled = false;
+          }
           const pin = document.getElementById('loginPinInput').value.trim();
           const err = document.getElementById('loginErrorMsg');
           err.classList.add('hidden');
@@ -2087,23 +2247,21 @@
           if (sc.status === 'Paused') { err.textContent = `${sc.name} is currently paused. Contact the Platform Founder.`; err.classList.remove('hidden'); return; }
 
           if (loginRoleSelected === 'admin') {
-            if (pin !== sc.pins.admin) { err.textContent = 'Incorrect Admin PIN.'; err.classList.remove('hidden'); return; }
+            if (!pin || pin !== sc.pins.admin) { err.textContent = 'Incorrect Admin PIN.'; err.classList.remove('hidden'); return; }
             if (!pendingScopes[code] || !platform.schools[code]) platform.schools[code] = sc;
             enterPortal('admin', { schoolCode: code });
           } else if (loginRoleSelected === 'teacher') {
             const tName = document.getElementById('loginTeacherNameInput').value.trim() || 'Class Teacher';
             const customPin = sc.teacherPins && sc.teacherPins[tName];
             const validPin = customPin || sc.pins.teacher;
-            if (!sc.timetable.some(t => t.teacher === tName) || pin !== validPin) { err.textContent = 'Incorrect Teacher PIN.'; err.classList.remove('hidden'); return; }
+            if (!pin || !sc.timetable.some(t => t.teacher === tName) || pin !== validPin) { err.textContent = 'Incorrect Teacher PIN.'; err.classList.remove('hidden'); return; }
             if (!pendingScopes[code] || !platform.schools[code]) platform.schools[code] = sc;
             enterPortal('teacher', { schoolCode: code, teacherName: tName });
           } else {
-            const adm = document.getElementById('loginAdmNoInput').value.trim().toLowerCase();
-            const matches = sc.students.filter(s => String(s.admNo).toLowerCase() === adm && pin === (s.parentPin || sc.pins.parent));
-            if (matches.length !== 1 || sc.students.filter(s => s.id === matches[0].id).length !== 1) {
-              err.textContent = 'Check the admission number and PIN. For duplicate student IDs, contact the school.'; err.classList.remove('hidden'); return;
-            }
-            const stu = matches[0];
+            const adm = admissionKey(document.getElementById('loginAdmNoInput').value);
+            const matches = adm ? sc.students.filter((student) => admissionKey(student.admNo) === adm) : [];
+            const stu = matches.length === 1 && uniqueStudentById(sc.students, matches[0].id);
+            if (!stu || !pin || pin !== stu.parentPin) { err.textContent = 'Invalid Admission No or Parent PIN. Contact your school if you need access.'; err.classList.remove('hidden'); return; }
             if (!pendingScopes[code] || !platform.schools[code]) platform.schools[code] = sc;
             enterPortal('parent', { schoolCode: code, studentId: stu.id });
           }
@@ -2122,11 +2280,11 @@
             name: document.getElementById('newSchoolName').value.trim(),
             meta: document.getElementById('newSchoolMeta').value.trim(),
             status: 'Active',
-            pins: { admin: document.getElementById('newSchoolAdminPin').value.trim() || '1234', teacher: '2222', parent: '0000' },
+            pins: { admin: document.getElementById('newSchoolAdminPin').value.trim() || '', teacher: '', parent: '' },
             receiptCounter: 100, timetable: [], staffCheckins: [], students: [], attendance: {}, diaries: [], marks: {}, homeworkDone: {}
           };
           e.target.reset();
-          document.getElementById('newSchoolAdminPin').value = '1234';
+          document.getElementById('newSchoolAdminPin').value = '';
           pushToCloud(true);
           renderSuperAdmin();
           showToast(`Created school ${code}!`, 'success');
@@ -2197,7 +2355,7 @@
             document.getElementById('editTtName').value = rec.teacher;
             document.getElementById('editTtClass').value = rec.className;
             document.getElementById('editTtSubject').value = rec.subject;
-            document.getElementById('editTtPin').value = (sc.teacherPins && sc.teacherPins[rec.teacher]) || (sc.pins && sc.pins.teacher) || '2222';
+            document.getElementById('editTtPin').value = (sc.teacherPins && sc.teacherPins[rec.teacher]) || (sc.pins && sc.pins.teacher) || '';
             openModal('modalEditTeacher');
           }
         });
@@ -2252,14 +2410,17 @@
               if (!sc.teacherPins) sc.teacherPins = {};
               sc.teacherPins[key] = val;
             } else if (type === 'parent') {
-              const st = (sc.students || []).find((x) => x.id === key);
-              if (st) st.parentPin = val;
+              const st = uniqueStudentById(sc.students || [], key);
+              if (!st) {
+                showToast('This record shares an internal ID. Review the affected records before changing the PIN.', 'error');
+                return;
+              }
+              st.parentPin = val;
             }
           }
           pushToCloud(false);
           closeModal('modalChangePin');
           renderSaPinsDirectory();
-          showToast('PIN updated and synced to cloud!', 'success');
         });
 
         document.querySelectorAll('.admin-subtab').forEach((b) => b.addEventListener('click', () => switchAdminSubtab(b.getAttribute('data-subtab'))));
@@ -2277,13 +2438,13 @@
           document.getElementById('schoolSettingsBlock').classList.toggle('hidden', isSA);
           document.getElementById('superAdminPinBlock').classList.add('hidden');
           if (isSA) {
-            document.getElementById('settingSuperAdminPin').value = platform.superAdminPin;
+            document.getElementById('settingSuperAdminPin').value = platform.superAdminPin || '';
           } else {
             const sc = currentSchool();
             if (sc) {
-              document.getElementById('settingAdminPin').value = sc.pins.admin;
-              document.getElementById('settingTeacherPin').value = sc.pins.teacher;
-              document.getElementById('settingParentPin').value = sc.pins.parent;
+              document.getElementById('settingAdminPin').value = sc.pins.admin || '';
+              document.getElementById('settingTeacherPin').value = sc.pins.teacher || '';
+              document.getElementById('settingParentPin').value = sc.pins.parent || '';
               document.getElementById('settingSchoolName').value = sc.name;
               document.getElementById('settingSchoolMeta').value = sc.meta;
             }
@@ -2311,9 +2472,9 @@
           } else {
             const sc = currentSchool();
             if (sc) {
-              sc.pins.admin = document.getElementById('settingAdminPin').value.trim() || '1234';
-              sc.pins.teacher = document.getElementById('settingTeacherPin').value.trim() || '2222';
-              sc.pins.parent = document.getElementById('settingParentPin').value.trim() || '0000';
+              sc.pins.admin = document.getElementById('settingAdminPin').value.trim() || '';
+              sc.pins.teacher = document.getElementById('settingTeacherPin').value.trim() || '';
+              sc.pins.parent = document.getElementById('settingParentPin').value.trim() || '';
               sc.name = document.getElementById('settingSchoolName').value.trim() || sc.name;
               sc.meta = document.getElementById('settingSchoolMeta').value.trim() || sc.meta;
             }
@@ -2359,22 +2520,35 @@
 
         // School Admin Actions
         document.getElementById('btnOpenAddStudent').addEventListener('click', () => {
-          const sc = currentSchool(); if (!sc) return;
-          document.getElementById('newAdmNo').value = '';
+          if (activeSession.role !== 'admin' || !currentSchool()) return;
+          document.getElementById('formAddStudent').reset();
           openModal('modalAddStudent');
         });
-        document.getElementById('formAddStudent').addEventListener('submit', (e) => {
-          e.preventDefault(); const sc = currentSchool(); if (!sc) return;
-          const admissionNo = document.getElementById('newAdmNo').value.trim();
-          if (!admissionNo) { showToast('Enter an admission number.', 'error'); return; }
-          if (sc.students.some(student => String(student.admNo || '').trim().toLowerCase() === admissionNo.toLowerCase())) { showToast('This admission number already exists in this school.', 'error'); return; }
-          sc.students.push({
-            id: `stu_${Date.now()}`, admNo: admissionNo,
+        document.getElementById('formAddStudent').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const sc = currentSchool();
+          if (!sc || activeSession.role !== 'admin') return;
+          const submit = e.target.querySelector('button[type="submit"]');
+          if (submit.disabled) return;
+          const random = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16).padStart(8, '0')).join('');
+          const student = {
+            id: `stu_${random}`, admNo: document.getElementById('newAdmNo').value.trim(),
             name: document.getElementById('newStudentName').value.trim(), className: document.getElementById('newStudentClass').value,
             guardian: document.getElementById('newGuardianName').value.trim(), phone: document.getElementById('newGuardianPhone').value.trim(),
             monthlyFee: Number(document.getElementById('newMonthlyFee').value) || 0, feeStatus: 'Pending', feeMonth: 'Nov 2026', receiptNo: '', paidDate: ''
-          });
-          pushToCloud(true); e.target.reset(); closeModal('modalAddStudent'); renderAll(); showToast('Student admitted!', 'success');
+          };
+          submit.disabled = true;
+          try {
+            const location = await saveStudentChange(sc, null, student);
+            e.target.reset();
+            closeModal('modalAddStudent');
+            renderAll();
+            showToast(`Student saved to ${location}.`, 'success');
+          } catch (error) {
+            showToast(error.message, 'error');
+          } finally {
+            submit.disabled = false;
+          }
         });
 
         document.getElementById('formAddTimetable').addEventListener('submit', (e) => {
@@ -2393,15 +2567,88 @@
         document.getElementById('feeStatusFilter').addEventListener('change', renderFeeTable);
 
         document.getElementById('studentsTableBody').addEventListener('click', (e) => {
-          const btn = e.target.closest('.btn-del-student'); const sc = currentSchool(); if (!btn || !sc) return;
-          pendingDeleteId = btn.getAttribute('data-id');
-          const stu = sc.students.find((s) => s.id === pendingDeleteId);
+          const sc = currentSchool();
+          if (!sc || activeSession.role !== 'admin') return;
+          const edit = e.target.closest('.btn-edit-admission');
+          if (edit) {
+            const student = visibleStudents[Number(edit.dataset.row)];
+            if (!student || !sc.students.includes(student)) {
+              showToast('This list changed. Reopen the student and try again.', 'error');
+              return;
+            }
+            pendingAdmissionEdit = { schoolCode: sc.code, student: JSON.parse(JSON.stringify(student)) };
+            document.getElementById('editAdmissionStudent').textContent = `${student.name} · ${student.className} · ${student.guardian || 'Guardian not listed'}`;
+            const input = document.getElementById('editAdmissionValue');
+            input.value = student.admNo ?? '';
+            for (const field of ['name', 'className', 'guardian', 'phone']) {
+              document.getElementById('editStudentField_' + field).value = student[field] ?? '';
+            }
+            document.getElementById('editStudentParentPin').value = '';
+            document.getElementById('editAdmissionError').classList.add('hidden');
+            openModal('modalEditAdmission');
+            input.focus();
+            return;
+          }
+          const btn = e.target.closest('.btn-del-student');
+          if (!btn) return;
+          const stu = uniqueStudentById(sc.students, btn.getAttribute('data-id'));
+          if (!stu) {
+            showToast('This record shares an internal ID. Ask the founder to review it before removing it.', 'error');
+            return;
+          }
+          pendingDeleteId = stu.id;
           document.getElementById('confirmDeleteMsg').textContent = `Remove ${stu ? stu.name : 'this student'}?`;
           openModal('modalConfirmDelete');
         });
+        document.getElementById('formEditAdmission').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const target = pendingAdmissionEdit;
+          const school = currentSchool();
+          const submit = e.target.querySelector('button[type="submit"]');
+          if (!target || !school || school.code !== target.schoolCode || submit.disabled) return;
+          const cancel = e.target.querySelector('.close-modal');
+          const input = document.getElementById('editAdmissionValue');
+          const feedback = document.getElementById('editAdmissionError');
+          feedback.classList.add('hidden');
+          const fields = new Map([['admNo', input]]);
+          for (const field of ['name', 'className', 'guardian', 'phone']) {
+            fields.set(field, document.getElementById('editStudentField_' + field));
+          }
+          const pinInput = document.getElementById('editStudentParentPin');
+          const edits = {};
+          for (const [field, element] of fields) {
+            if (element.value !== String(target.student[field] ?? '')) edits[field] = element.value.trim();
+          }
+          if (pinInput.value) edits.parentPin = pinInput.value;
+          if (edits.name === '' || edits.className === '') {
+            feedback.textContent = 'Enter the student name and class.';
+            feedback.classList.remove('hidden');
+            return;
+          }
+          if (!Object.keys(edits).length) {
+            closeModal('modalEditAdmission');
+            return;
+          }
+          const controls = [submit, cancel, pinInput, ...fields.values()];
+          controls.forEach((control) => { control.disabled = true; });
+          try {
+            const location = await saveStudentChange(school, target.student, edits);
+            pendingAdmissionEdit = null;
+            pinInput.value = '';
+            closeModal('modalEditAdmission');
+            renderAll();
+            showToast(`Student details saved to ${location}.`, 'success');
+          } catch (error) {
+            feedback.textContent = error.message;
+            feedback.classList.remove('hidden');
+          } finally {
+            controls.forEach((control) => { control.disabled = false; });
+          }
+        });
+
         document.getElementById('btnConfirmDelete').addEventListener('click', () => {
           const sc = currentSchool();
-          if (sc && pendingDeleteId) { sc.students = sc.students.filter((s) => s.id !== pendingDeleteId); pendingDeleteId = null; pushToCloud(true); renderAll(); showToast('Student removed.', 'info'); }
+          if (sc && activeSession.role === 'admin' && uniqueStudentById(sc.students, pendingDeleteId)) { sc.students = sc.students.filter((s) => s.id !== pendingDeleteId); pendingDeleteId = null; pushToCloud(true); renderAll(); showToast('Student removed.', 'info'); }
           closeModal('modalConfirmDelete');
         });
 
@@ -2614,3 +2861,4 @@
   </script>
 </body>
 </html>
+
