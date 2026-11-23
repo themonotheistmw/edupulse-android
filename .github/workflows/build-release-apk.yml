@@ -1,9 +1,7 @@
-name: Verify and build EduPulse releases
+name: Verify original v1.4.0 signer and build legacy updates
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main, master]
   pull_request:
     paths:
       - '.github/workflows/build-release-apk.yml'
