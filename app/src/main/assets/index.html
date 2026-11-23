@@ -922,7 +922,13 @@
         sc.marks = (sc.marks && typeof sc.marks === 'object' && !Array.isArray(sc.marks)) ? sc.marks : {};
         sc.homeworkDone = (sc.homeworkDone && typeof sc.homeworkDone === 'object' && !Array.isArray(sc.homeworkDone)) ? sc.homeworkDone : {};
         sc.pins = (sc.pins && typeof sc.pins === 'object') ? sc.pins : { admin: '1234', teacher: '2222', parent: '0000' };
-        sc.teacherPins = (sc.teacherPins && typeof sc.teacherPins === 'object') ? sc.teacherPins : {};
+        // Firebase cannot store names containing "." as object keys.
+        // Decode the transport string; keep legacy/local maps compatible.
+        if (typeof sc.teacherPins === 'string') {
+          try { sc.teacherPins = JSON.parse(sc.teacherPins); }
+          catch (err) { throw new Error('Invalid cloud teacher PIN data'); }
+        }
+        sc.teacherPins = (sc.teacherPins && typeof sc.teacherPins === 'object' && !Array.isArray(sc.teacherPins)) ? sc.teacherPins : {};
         if (!sc.receiptCounter) sc.receiptCounter = 100;
         return sc;
       }
@@ -1026,6 +1032,17 @@
         }
       }
 
+      // Preserve exact teacher names and PINs without using names as Firebase keys.
+      // Only the Firebase wire format changes; local backups remain readable maps.
+      function stringifyFirebasePayload(payload) {
+        return JSON.stringify(payload, function (key, value) {
+          if (key === 'teacherPins' && value && typeof value === 'object' && !Array.isArray(value)) {
+            return JSON.stringify(value);
+          }
+          return value;
+        });
+      }
+
       async function syncModule(subPath, payload, silent) {
         saveLocal();
         if (cloudCfg.provider !== 'firebase' || !cloudCfg.firebaseUrl) {
@@ -1041,7 +1058,7 @@
           const res = await fetch(`${base}${path}${authQ}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            body: stringifyFirebasePayload(payload)
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           if (!silent) showToast(`Synced ${schoolCode} to Firebase!`, 'success');
@@ -1067,7 +1084,7 @@
             const authQ = cloudCfg.firebaseAuth ? `?auth=${encodeURIComponent(cloudCfg.firebaseAuth)}` : '';
             const path = isSchoolScoped ? `/schools_platform_v1/schools/${encodeURIComponent(schoolCode)}.json` : '/schools_platform_v1.json';
             const payload = isSchoolScoped ? platform.schools[schoolCode] : platform;
-            const res = await fetch(`${base}${path}${authQ}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const res = await fetch(`${base}${path}${authQ}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: stringifyFirebasePayload(payload) });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             if (!silent) showToast(isSchoolScoped ? `Synced ${schoolCode} to Firebase!` : 'Synced all schools to Firebase!', 'success');
             return true;
@@ -1109,7 +1126,7 @@
             const res = await fetch(`${base}${path}${authQ}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
-            if (isSchoolScoped && data && Array.isArray(data.students)) {
+            if (isSchoolScoped && data && typeof data === 'object' && !Array.isArray(data)) {
               platform.schools[schoolCode] = normalizeSchool(data);
               saveLocal(); renderAll();
               if (!silent) showToast(`Pulled ${schoolCode} from Firebase!`, 'success');
