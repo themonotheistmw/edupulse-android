@@ -162,6 +162,11 @@
 
     <section id="notificationPanel" hidden aria-labelledby="noticeTitle" class="mx-auto w-full max-w-7xl px-4 py-3">
       <h2 id="noticeTitle" class="font-bold text-emerald-800">Notifications</h2>
+      <form id="schoolNoticeForm" hidden class="my-3 p-3 rounded-lg border bg-white space-y-2">
+        <label class="block text-sm">Audience<select id="noticeAudience" class="block w-full border rounded-lg p-2"><option value="teacher">Teachers</option><option value="parent">All families</option><option value="school">Teachers and families</option></select></label>
+        <label class="block text-sm">School announcement<textarea id="noticeText" required maxlength="500" rows="2" class="block w-full p-2 border rounded-lg"></textarea></label>
+        <button id="publishNotice" class="rounded-lg bg-emerald-700 text-white px-3 py-2 text-sm">Post announcement</button>
+      </form>
       <ul id="noticeList" class="space-y-2 text-sm max-h-72 overflow-y-auto"></ul>
     </section>
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -1289,6 +1294,9 @@
       function logoutToLogin() {
         ownerToken = '';
         document.getElementById('noticeToggle').setAttribute('aria-expanded','false');
+        document.getElementById('schoolNoticeForm').reset();
+        document.getElementById('reminderForm').reset();
+        reminderTarget = null;
         document.querySelectorAll('.close-modal').forEach(b => closeModal(b.dataset.modal));
         document.getElementById('notificationPanel').hidden = true;
         activeSession = { role: null, schoolCode: null, teacherName: '', studentId: null, fromSuperAdmin: false };
@@ -1633,13 +1641,20 @@
         document.getElementById('waReminder').disabled = !(draft && draft.phone);
       }
       function visibleNotices(school, role, student) {
-        if (!school || !['admin','parent'].includes(role)) return [];
-        return Object.values(school.feeNotices || {}).filter(n => n && typeof n.message === 'string' &&
-          (role === 'admin' || (student && n.student === studentKey(student)))).sort((a,b) => String(b.created).localeCompare(String(a.created)));
+        if (!school || !['admin','parent','teacher'].includes(role)) return [];
+        const payments = Object.values(school.feeNotices || {}).filter(n => n && typeof n.message === 'string' &&
+          (role === 'admin' || (role === 'parent' && student && n.student === studentKey(student))));
+        const announcements = Object.values(school.announcements || {}).filter(n => n && typeof n.message === 'string' &&
+          (role === 'admin' || n.audience === 'school' || n.audience === role));
+        return payments.concat(announcements).sort((a,b) => String(b.created).localeCompare(String(a.created)));
+      }
+      function newNoticeId() {
+        return Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16)).join('-');
       }
       function renderNotices() {
         const school = currentSchool(), role = activeSession.role;
         const student = role === 'parent' && school && school.students.find(s => s.id === activeSession.studentId);
+        document.getElementById('schoolNoticeForm').hidden = role !== 'admin';
         const notices = visibleNotices(school, role, student);
         document.getElementById('noticeCount').textContent = notices.length ? '(' + notices.length + ')' : '';
         const list = document.getElementById('noticeList'); list.textContent = '';
@@ -1941,7 +1956,24 @@
         field('noticeToggle').addEventListener('click', async () => {
           const box = field('notificationPanel'); box.hidden = !box.hidden;
           field('noticeToggle').setAttribute('aria-expanded', String(!box.hidden));
-          if (!box.hidden) { renderNotices(); if (activeSession.role === 'parent') await pullFromCloud(false); }
+          if (!box.hidden) { renderNotices(); if (['teacher','parent'].includes(activeSession.role)) await pullFromCloud(false); }
+        });
+        field('schoolNoticeForm').addEventListener('submit', async event => {
+          event.preventDefault();
+          if (activeSession.role !== 'admin' || field('publishNotice').disabled) return;
+          const message = field('noticeText').value.trim(), audience = field('noticeAudience').value;
+          if (!message || !['teacher','parent','school'].includes(audience)) return;
+          const school = currentSchool();
+          const key = newNoticeId();
+          const notice = {message, audience, created:new Date().toISOString()};
+          if (!school.announcements) school.announcements = {};
+          school.announcements[key] = notice;
+          field('publishNotice').disabled = true;
+          try {
+            const synced = await syncModule('announcements/' + key, notice, true);
+            if (synced) showToast(cloudCfg.provider === 'local' ? 'Announcement saved on this phone only.' : 'Announcement posted.', 'info');
+            field('schoolNoticeForm').reset(); renderNotices();
+          } finally { field('publishNotice').disabled = false; }
         });
         field('feeTableBody').addEventListener('click', event => {
           const button = event.target.closest('.btn-reminder');
@@ -1968,7 +2000,7 @@
         });
         field('reminderForm').addEventListener('submit', async event => {
           event.preventDefault(); const draft = reminderDraft(); if (!draft || field('postReminder').disabled) return;
-          const sc = currentSchool(), id = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16)).join('-');
+          const sc = currentSchool(), id = newNoticeId();
           const notice = {student:draft.student, message:draft.message, created:new Date().toISOString()};
           if (!sc.feeNotices) sc.feeNotices = {};
           sc.feeNotices[id] = notice; field('postReminder').disabled = true;
