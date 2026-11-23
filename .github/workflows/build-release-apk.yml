@@ -1,4 +1,3 @@
-
 name: Build EduPulse Signed Release APK & AAB
 
 on:
@@ -24,19 +23,30 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Generate Release Signing Keystore
+      - name: Build with the release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.EDUPULSE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.EDUPULSE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.EDUPULSE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.EDUPULSE_KEY_PASSWORD }}
         run: |
-          keytool -genkeypair -v \
-            -keystore app/release-key.jks \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -alias edupulse \
-            -storepass edupulse2026key \
-            -keypass edupulse2026key \
-            -dname "CN=EduPulse, OU=Education Platform, O=Monotheist MW, L=Pattan, ST=Jammu and Kashmir, C=IN"
-
-      - name: Build Signed Release APK and Play Store AAB
-        run: gradle assembleRelease bundleRelease
-
+          set -eu
+          : "${KEYSTORE_BASE64:?Configure the existing release key before building an update.}"
+          : "${KEYSTORE_PASSWORD:?Missing store password}" "${KEY_ALIAS:?Missing alias}" "${KEY_PASSWORD:?Missing key password}"
+          export KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$KEYSTORE_FILE"' EXIT
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+          gradle assembleRelease bundleRelease
+      - name: Check update signature against the distributed APK
+        run: |
+          set -eu
+          curl --fail --location --silent --show-error "https://github.com/themonotheistmw/edupulse-android/releases/download/v1.4.0/app-release.apk" -o "$RUNNER_TEMP/installed-release.apk"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          signature() { "$signer" verify --print-certs "$1" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}'; }
+          previous=$(signature "$RUNNER_TEMP/installed-release.apk")
+          current=$(signature app/build/outputs/apk/release/app-release.apk)
+          test -n "$previous" && test "$current" = "$previous"
       - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
