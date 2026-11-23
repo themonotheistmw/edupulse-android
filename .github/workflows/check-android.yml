@@ -15,7 +15,7 @@ jobs:
         with:
           gradle-version: '8.7'
       - run: node tools/check-school-flows.cjs
-      - run: gradle assembleDebug
+      - run: gradle assembleDebug assembleRelease
       - run: gradle assemblePreview
       - uses: actions/upload-artifact@v4
         with:
@@ -38,3 +38,15 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/firebase-qa" --no-audit --no-fund firebase-tools@14.22.0 firebase-admin@13.5.0
           export NODE_PATH="$RUNNER_TEMP/browser/node_modules:$RUNNER_TEMP/firebase-qa/node_modules"
           "$RUNNER_TEMP/firebase-qa/node_modules/.bin/firebase" emulators:exec --config tools/emulator/firebase.json --project demo-edupulse-qa --only auth,database 'node tools/check-firebase-sync.cjs'
+
+      - name: Verify school release identity
+        run: |
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          toolsdir=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")
+          "$toolsdir/aapt" dump badging "$apk" | head -1 > "$RUNNER_TEMP/package.txt"
+          grep -F "package: name='com.monotheistmw.edupulse' versionCode='7' versionName='1.5.0'" "$RUNNER_TEMP/package.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EduPulse-1.5.0-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
