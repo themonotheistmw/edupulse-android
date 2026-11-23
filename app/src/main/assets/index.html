@@ -733,13 +733,34 @@
   </div>
 
   <div id="modalEditAdmission" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="editAdmissionTitle">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
-      <h2 id="editAdmissionTitle" class="text-base font-bold text-slate-900">Edit Admission No.</h2>
+    <div class="bg-white rounded-2xl max-w-sm w-full max-h-[90vh] overflow-y-auto p-5 shadow-xl space-y-4">
+      <h2 id="editAdmissionTitle" class="text-base font-bold text-slate-900">Edit Student</h2>
       <p id="editAdmissionStudent" class="text-sm text-slate-600"></p>
       <form id="formEditAdmission" class="space-y-3">
         <div>
+          <label for="editStudentField_name" class="block text-xs font-medium text-slate-700 mb-1">Student name</label>
+          <input id="editStudentField_name" type="text" maxlength="120" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+        </div>
+        <div>
+          <label for="editStudentField_className" class="block text-xs font-medium text-slate-700 mb-1">Class</label>
+          <input id="editStudentField_className" type="text" maxlength="40" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+        </div>
+        <div>
+          <label for="editStudentField_guardian" class="block text-xs font-medium text-slate-700 mb-1">Guardian name</label>
+          <input id="editStudentField_guardian" type="text" maxlength="120" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+        </div>
+        <div>
+          <label for="editStudentField_phone" class="block text-xs font-medium text-slate-700 mb-1">Guardian phone</label>
+          <input id="editStudentField_phone" type="tel" maxlength="40" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+        </div>
+        <div>
           <label for="editAdmissionValue" class="block text-xs font-medium text-slate-700 mb-1">Admission number</label>
           <input type="text" id="editAdmissionValue" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" autocomplete="off" />
+        </div>
+        <div>
+          <label for="editStudentParentPin" class="block text-xs font-medium text-slate-700 mb-1">New parent PIN</label>
+          <input id="editStudentParentPin" type="password" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="new-password" aria-describedby="editStudentParentPinHelp" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+          <p id="editStudentParentPinHelp" class="mt-1 text-xs text-slate-600">Enter 6–12 digits to set or reset the PIN. Leave blank to keep the existing PIN.</p>
         </div>
         <p id="editAdmissionError" role="alert" class="hidden text-sm text-rose-700"></p>
         <div class="flex justify-end gap-2">
@@ -1127,22 +1148,32 @@
           keys.every((key) => Object.prototype.hasOwnProperty.call(b, key) && sameStudentSnapshot(a[key], b[key]));
       }
 
-      function applyAdmissionChange(roster, originalStudent, student) {
+      const EDITABLE_STUDENT_FIELDS = ['admNo', 'name', 'className', 'guardian', 'phone', 'parentPin'];
+
+      function applyStudentChange(roster, originalStudent, student) {
         const entries = Object.entries(roster).filter(([, entry]) => entry && typeof entry === 'object');
         const matches = originalStudent ? entries.filter(([, entry]) => sameStudentSnapshot(entry, originalStudent)) : [];
         if (originalStudent && matches.length !== 1) {
           throw new Error('This student record changed or could not be identified. Refresh and try again.');
         }
         const recordKey = matches[0]?.[0];
-        const number = admissionKey(student.admNo);
-        if (number && entries.some(([key, entry]) => key !== recordKey && admissionKey(entry.admNo) === number)) {
+        const nextNumber = admissionKey(student.admNo ?? originalStudent?.admNo);
+        const duplicateNumber = nextNumber && entries.some(([key, entry]) => key !== recordKey && admissionKey(entry.admNo) === nextNumber);
+        if ((!originalStudent || Object.prototype.hasOwnProperty.call(student, 'admNo') || student.parentPin) && duplicateNumber) {
           throw new Error('That admission number is already used in this school.');
         }
         if (!originalStudent && entries.some(([key, entry]) => key === student.id || entry.id === student.id)) {
           throw new Error('This student ID is already in use. Try again.');
         }
         if (originalStudent) {
-          roster[recordKey] = { ...roster[recordKey], admNo: student.admNo };
+          if (student.parentPin && (!/^\d{6,12}$/.test(student.parentPin) || !nextNumber || !uniqueStudentById(entries.map(([, entry]) => entry), originalStudent.id))) {
+            throw new Error('To set a parent PIN, use 6–12 digits and make sure the student has a unique admission number and internal ID.');
+          }
+          const edited = { ...roster[recordKey] };
+          for (const field of EDITABLE_STUDENT_FIELDS) {
+            if (Object.prototype.hasOwnProperty.call(student, field)) edited[field] = student[field];
+          }
+          roster[recordKey] = edited;
         } else if (Array.isArray(roster)) {
           roster.push(student);
         } else {
@@ -1151,7 +1182,7 @@
         return roster;
       }
 
-      async function saveAdmissionChange(school, originalStudent, student) {
+      async function saveStudentChange(school, originalStudent, student) {
         if (activeSession.role !== 'admin' || school.code !== activeSession.schoolCode) {
           throw new Error('Sign in as this school’s admin to save the admission.');
         }
@@ -1166,7 +1197,7 @@
           if (!etag) throw new Error('Firebase did not provide a record version. Try again.');
           const roster = (await response.json()) ?? [];
           if (typeof roster !== 'object') throw new Error('Invalid student records in Firebase.');
-          const next = applyAdmissionChange(roster, originalStudent, student);
+          const next = applyStudentChange(roster, originalStudent, student);
           const saved = await fetch(url, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json', 'If-Match': etag },
@@ -1182,7 +1213,7 @@
 
         const current = platform.schools[school.code];
         const previous = current.students;
-        current.students = applyAdmissionChange(previous.slice(), originalStudent, student);
+        current.students = applyStudentChange(previous.slice(), originalStudent, student);
         if (cloudCfg.provider !== 'local' && !await pushToCloud(true)) {
           current.students = previous;
           saveLocal();
@@ -1646,7 +1677,7 @@
             <tr class="hover:bg-slate-50/70">
               <td class="py-3 px-4 font-mono text-xs font-semibold text-emerald-700">
                 <span class="block">${escapeHtml(s.admNo ?? '') || '—'}</span>
-                <button type="button" class="btn-edit-admission mt-1 whitespace-nowrap text-xs font-semibold text-blue-700 underline" data-row="${index}">Edit Admission No.</button>
+                <button type="button" class="btn-edit-admission mt-1 whitespace-nowrap text-xs font-semibold text-blue-700 underline" data-row="${index}">Edit Student</button>
               </td>
               <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(s.name)}</td>
               <td class="py-3 px-4 text-slate-600">${escapeHtml(s.className)}</td>
@@ -2260,7 +2291,7 @@
           };
           submit.disabled = true;
           try {
-            const location = await saveAdmissionChange(sc, null, student);
+            const location = await saveStudentChange(sc, null, student);
             e.target.reset();
             closeModal('modalAddStudent');
             renderAll();
@@ -2301,6 +2332,10 @@
             document.getElementById('editAdmissionStudent').textContent = `${student.name} · ${student.className} · ${student.guardian || 'Guardian not listed'}`;
             const input = document.getElementById('editAdmissionValue');
             input.value = student.admNo ?? '';
+            for (const field of ['name', 'className', 'guardian', 'phone']) {
+              document.getElementById('editStudentField_' + field).value = student[field] ?? '';
+            }
+            document.getElementById('editStudentParentPin').value = '';
             document.getElementById('editAdmissionError').classList.add('hidden');
             openModal('modalEditAdmission');
             input.focus();
@@ -2327,18 +2362,39 @@
           const input = document.getElementById('editAdmissionValue');
           const feedback = document.getElementById('editAdmissionError');
           feedback.classList.add('hidden');
-          submit.disabled = cancel.disabled = input.disabled = true;
+          const fields = new Map([['admNo', input]]);
+          for (const field of ['name', 'className', 'guardian', 'phone']) {
+            fields.set(field, document.getElementById('editStudentField_' + field));
+          }
+          const pinInput = document.getElementById('editStudentParentPin');
+          const edits = {};
+          for (const [field, element] of fields) {
+            if (element.value !== String(target.student[field] ?? '')) edits[field] = element.value.trim();
+          }
+          if (pinInput.value) edits.parentPin = pinInput.value;
+          if (edits.name === '' || edits.className === '') {
+            feedback.textContent = 'Enter the student name and class.';
+            feedback.classList.remove('hidden');
+            return;
+          }
+          if (!Object.keys(edits).length) {
+            closeModal('modalEditAdmission');
+            return;
+          }
+          const controls = [submit, cancel, pinInput, ...fields.values()];
+          controls.forEach((control) => { control.disabled = true; });
           try {
-            const location = await saveAdmissionChange(school, target.student, { admNo: input.value.trim() });
+            const location = await saveStudentChange(school, target.student, edits);
             pendingAdmissionEdit = null;
+            pinInput.value = '';
             closeModal('modalEditAdmission');
             renderAll();
-            showToast(`Admission number saved to ${location}.`, 'success');
+            showToast(`Student details saved to ${location}.`, 'success');
           } catch (error) {
             feedback.textContent = error.message;
             feedback.classList.remove('hidden');
           } finally {
-            submit.disabled = cancel.disabled = input.disabled = false;
+            controls.forEach((control) => { control.disabled = false; });
           }
         });
 
