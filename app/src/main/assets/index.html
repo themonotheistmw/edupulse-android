@@ -27,12 +27,31 @@
       font-weight: 600;
     }
     @media print {
-      .no-print { display: none !important; }
-      body { background: #ffffff; }
-      #printArea { display: block !important; box-shadow: none !important; border: none !important; }
+      .no-print, #appShell, #loginScreen, #toastContainer { display: none !important; }
+      body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
+      #modalDocumentView {
+        position: static !important;
+        inset: auto !important;
+        background: transparent !important;
+        padding: 0 !important;
+        display: block !important;
+        z-index: auto !important;
+      }
+      #printArea {
+        display: block !important;
+        position: static !important;
+        max-width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
     }
 
-    *: Offline-safe fallback styles if CDN is unavailable */
+    /* Offline-safe fallback styles if CDN is unavailable */
     * { box-sizing: border-box; }
     .hidden { display: none !important; }
     .flex { display: flex; }
@@ -612,9 +631,12 @@
               <div id="parentDiaryList" class="space-y-2.5"></div>
             </div>
             <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-              <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center justify-between gap-2 mb-3">
                 <h3 class="text-sm font-bold text-slate-900">Digital Marks Card</h3>
-                <span id="parentMarksBadge" class="text-xs font-semibold text-emerald-700">Term 1</span>
+                <div class="flex items-center gap-2">
+                  <select id="parentTermSelect" class="hidden px-2.5 py-1 text-xs font-semibold border border-slate-200 rounded-lg bg-white text-emerald-700"></select>
+                  <span id="parentMarksBadge" class="text-xs font-semibold text-emerald-700">Term 1</span>
+                </div>
               </div>
               <div id="parentMarksSummary"></div>
             </div>
@@ -895,11 +917,16 @@
         const now = new Date();
         return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       }
-      const TODAY = getTodayISO();
 
-      const DEFAULT_PLATFORM = {"superAdminPin": "9999", "schools": {"ABMT-01": {"code": "ABMT-01", "name": "Abubakr Memorial Trust (ABMT)", "meta": "Lolipora, Pattan • Classes Nursery to 8th • Session 2026-27", "status": "Active", "pins": {"admin": "1234", "teacher": "2222", "parent": "0000"}, "receiptCounter": 100, "timetable": [{"id": "tt_1", "teacher": "Mr. Owais Ahmad", "className": "8th", "subject": "C2 • Science"}, {"id": "tt_2", "teacher": "Mr. Owais Ahmad", "className": "7th", "subject": "C3 • Science"}, {"id": "tt_3", "teacher": "Mr. Owais Ahmad", "className": "6th", "subject": "C5 • Science"}, {"id": "tt_4", "teacher": "Mr. Owais Ahmad", "className": "5th", "subject": "C6 • Science"}, {"id": "tt_5", "teacher": "Mr. Refaz Ahmad", "className": "3rd", "subject": "C2 • Kashmiri / Al-Quran"}, {"id": "tt_6", "teacher": "Mr. Refaz Ahmad", "className": "4th", "subject": "C3 • Urdu"}, {"id": "tt_7", "teacher": "Mr. Refaz Ahmad", "className": "6th", "subject": "C4 • Urdu / Kashmiri"}, {"id": "tt_8", "teacher": "Mr. Refaz Ahmad", "className": "7th", "subject": "C5 • Urdu"}, {"id": "tt_9", "teacher": "Mr. Refaz Ahmad", "className": "8th", "subject": "C6 • Kashmiri / Al-Quran"}, {"id": "tt_10", "teacher": "Mr. Refaz Ahmad", "className": "8th", "subject": "C7 • Urdu"}, {"id": "tt_11", "teacher": "Mr. Mushtaq Ahmad", "className": "5th", "subject": "C1 • Urdu / Al-Quran"}, {"id": "tt_12", "teacher": "Mr. Mushtaq Ahmad", "className": "6th", "subject": "C2 • Social Science"}, {"id": "tt_13", "teacher": "Mr. Mushtaq Ahmad", "className": "3rd", "subject": "C3 • Urdu"}, {"id": "tt_14", "teacher": "Mr. Mushtaq Ahmad", "className": "8th", "subject": "C4 • Social Science"}, {"id": "tt_15", "teacher": "Mr. Mushtaq Ahmad", "className": "7th", "subject": "C6 • Social Science"}, {"id": "tt_16", "teacher": "Mr. Mushtaq Ahmad", "className": "4th", "subject": "C7 • Islamiyat / Kashmiri"}, {"id": "tt_17", "teacher": "Mr. Ab Majid", "className": "4th", "subject": "C1 • Arabic / Al-Quran"}, {"id": "tt_18", "teacher": "Mr. Ab Majid", "className": "2nd", "subject": "C2 • Arabic / Al-Quran"}, {"id": "tt_19", "teacher": "Mr. Ab Majid", "className": "3rd", "subject": "C4 • Islamiyat"}, {"id": "tt_20", "teacher": "Mr. Ab Majid", "className": "6th", "subject": "C6 • Arabic / Al-Quran"}, {"id": "tt_21", "teacher": "Mr. Ab Majid", "className": "1st", "subject": "C7 • Computer Science"}, {"id": "tt_22", "teacher": "Mr. Rameez Ahmad", "className": "8th", "subject": "C1 • Math"}, {"id": "tt_23", "teacher": "Mr. Rameez Ahmad", "className": "7th", "subject": "C2 • Math"}, {"id": "tt_24", "teacher": "Mr. Rameez Ahmad", "className": "6th", "subject": "C3 • Math"}, {"id": "tt_25", "teacher": "Mr. Rameez Ahmad", "className": "5th", "subject": "C4 • Math"}, {"id": "tt_26", "teacher": "Mr. Rameez Ahmad", "className": "4th", "subject": "C5 • Math"}, {"id": "tt_27", "teacher": "Mr. Rameez Ahmad", "className": "3rd", "subject": "C6 • Math"}, {"id": "tt_28", "teacher": "Mr. Rameez Ahmad", "className": "3rd", "subject": "C7 • Science"}, {"id": "tt_29", "teacher": "Mr. Tariq Ahmad", "className": "7th", "subject": "C1 • English"}, {"id": "tt_30", "teacher": "Mr. Tariq Ahmad", "className": "4th", "subject": "C2 • Computer Science"}, {"id": "tt_31", "teacher": "Mr. Tariq Ahmad", "className": "5th", "subject": "C3 • English"}, {"id": "tt_32", "teacher": "Mr. Tariq Ahmad", "className": "4th", "subject": "C4 • English"}, {"id": "tt_33", "teacher": "Mr. Tariq Ahmad", "className": "8th", "subject": "C5 • English"}, {"id": "tt_34", "teacher": "Mr. Tariq Ahmad", "className": "2nd", "subject": "C6 • English"}, {"id": "tt_35", "teacher": "Mr. Tariq Ahmad", "className": "6th", "subject": "C7 • English"}, {"id": "tt_36", "teacher": "Mr. Meraj Hasan", "className": "3rd", "subject": "C1 • Computer Science"}, {"id": "tt_37", "teacher": "Mr. Meraj Hasan", "className": "5th", "subject": "C2 • Arabic"}, {"id": "tt_38", "teacher": "Mr. Meraj Hasan", "className": "8th", "subject": "C3 • Arabic / Islamiyat"}, {"id": "tt_39", "teacher": "Mr. Meraj Hasan", "className": "7th", "subject": "C4 • Arabic / Islamiyat"}, {"id": "tt_40", "teacher": "Mr. Meraj Hasan", "className": "5th", "subject": "C5 • Computer Science"}, {"id": "tt_41", "teacher": "Mr. Meraj Hasan", "className": "5th", "subject": "C7 • Kashmiri"}, {"id": "tt_42", "teacher": "Ms. Asia", "className": "UKG", "subject": "C1 • Urdu"}, {"id": "tt_43", "teacher": "Ms. Asia", "className": "UKG", "subject": "C2 • English"}, {"id": "tt_44", "teacher": "Ms. Asia", "className": "1st", "subject": "C3 • Urdu"}, {"id": "tt_45", "teacher": "Ms. Asia", "className": "LKG", "subject": "C4 • Science"}, {"id": "tt_46", "teacher": "Ms. Asia", "className": "UKG", "subject": "C5 • Islamiyat / Al-Quran"}, {"id": "tt_47", "teacher": "Ms. Asia", "className": "UKG", "subject": "C6 • Writing"}, {"id": "tt_48", "teacher": "Ms. Asia", "className": "2nd", "subject": "C7 • Urdu"}, {"id": "tt_49", "teacher": "Ms. Ishrat", "className": "LKG", "subject": "C1 • English"}, {"id": "tt_50", "teacher": "Ms. Ishrat", "className": "LKG", "subject": "C2 • Urdu"}, {"id": "tt_51", "teacher": "Ms. Ishrat", "className": "UKG", "subject": "C3 • Math"}, {"id": "tt_52", "teacher": "Ms. Ishrat", "className": "UKG", "subject": "C4 • Science"}, {"id": "tt_53", "teacher": "Ms. Ishrat", "className": "LKG", "subject": "C5 • Islamiyat / Al-Quran"}, {"id": "tt_54", "teacher": "Ms. Ishrat", "className": "LKG", "subject": "C6 • Writing"}, {"id": "tt_55", "teacher": "Ms. Ishrat", "className": "UKG", "subject": "C7 • WB / Rhymes / Table"}, {"id": "tt_56", "teacher": "ISH TP", "className": "Nursery", "subject": "C1 • Math"}, {"id": "tt_57", "teacher": "ISH TP", "className": "Nursery", "subject": "C2 • Urdu"}, {"id": "tt_58", "teacher": "ISH TP", "className": "1st", "subject": "C4 • Arabic / Al-Quran"}, {"id": "tt_59", "teacher": "ISH TP", "className": "3rd", "subject": "C5 • English"}, {"id": "tt_60", "teacher": "ISH TP", "className": "1st", "subject": "C6 • Writing"}, {"id": "tt_61", "teacher": "ISH TP", "className": "7th", "subject": "C7 • Kashmiri"}, {"id": "tt_62", "teacher": "Ms. Saima", "className": "2nd", "subject": "C1 • Islamiyat"}, {"id": "tt_63", "teacher": "Ms. Saima", "className": "1st", "subject": "C2 • Kashmiri / Islamiyat"}, {"id": "tt_64", "teacher": "Ms. Saima", "className": "LKG", "subject": "C3 • Math"}, {"id": "tt_65", "teacher": "Ms. Saima", "className": "Nursery", "subject": "C4 • Science"}, {"id": "tt_66", "teacher": "Ms. Saima", "className": "1st", "subject": "C5 • English"}, {"id": "tt_67", "teacher": "Ms. Saima", "className": "Nursery", "subject": "C6 • Al-Quran"}, {"id": "tt_68", "teacher": "Ms. Saima", "className": "LKG", "subject": "C7 • WB / Rhymes / Table"}, {"id": "tt_69", "teacher": "Unassigned (?)", "className": "1st", "subject": "C1 • Science"}, {"id": "tt_70", "teacher": "Unassigned (?)", "className": "2nd", "subject": "C3 • Math"}, {"id": "tt_71", "teacher": "Unassigned (?)", "className": "2nd", "subject": "C4 • Science"}, {"id": "tt_72", "teacher": "Unassigned (?)", "className": "2nd", "subject": "C5 • Kashmiri / Computer"}], "staffCheckins": [], "students": [{"id": "abmt_422", "admNo": "422", "name": "Muzamil Fayaz Ganaie", "className": "LKG", "guardian": "Fayaz Ahmad Ganaie", "motherName": "Parmeena Bano", "dob": "04-10-2022", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_423", "admNo": "423", "name": "Arha Zehrish", "className": "LKG", "guardian": "Waseem Akbar Wani", "motherName": "Mubeena Bano", "dob": "23-02-2021", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_424", "admNo": "424", "name": "Sufwan Showkat", "className": "LKG", "guardian": "Showkat Ahmad Wani", "motherName": "Dilshada Begum", "dob": "07-07-2021", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_425", "admNo": "425", "name": "Aleeza Mudasir", "className": "LKG", "guardian": "Mudasir Ahmad Wani", "motherName": "Rifat", "dob": "15-12-2021", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_426", "admNo": "426", "name": "Haider Nisar", "className": "LKG", "guardian": "Nisar Ahmad Wani", "motherName": "Sakeena Bano", "dob": "23-04-2022", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_427", "admNo": "427", "name": "Mohammad Ibrahim Wani", "className": "LKG", "guardian": "Rouf Ahmad Wani", "motherName": "Sameera Bano", "dob": "05-09-2022", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_428", "admNo": "428", "name": "Aiza Nazir", "className": "LKG", "guardian": "Nazir Ahmad Ganaie", "motherName": "Saima Begum", "dob": "30-06-2022", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_429", "admNo": "429", "name": "Adeeva Ulfat", "className": "LKG", "guardian": "Imtiyaz Ahmad Wani", "motherName": "Shahzada Akhter", "dob": "06-09-2022", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_430", "admNo": "430", "name": "Alima Jan", "className": "LKG", "guardian": "Mushtaq Ahmad Mir", "motherName": "Shahnaza Begum", "dob": "26-05-2022", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_431", "admNo": "431", "name": "Azlan Mushtaq", "className": "LKG", "guardian": "Mushtaq Ahmad Wani", "motherName": "Dilshada Begum", "dob": "24-08-2022", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_432", "admNo": "432", "name": "Noorain Nisa", "className": "LKG", "guardian": "Imtiyaz Ahmad Yatoo", "motherName": "Saima Jan", "dob": "10-10-2022", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_433", "admNo": "433", "name": "Hoorain Jaan", "className": "LKG", "guardian": "Bilal Ahmad Wani", "motherName": "Nilofar Bano", "dob": "22-08-2022", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_434", "admNo": "434", "name": "Mohammad Reyaan", "className": "LKG", "guardian": "Ghulam Hassan Dar", "motherName": "Shafiqa", "dob": "22-06-2021", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_435", "admNo": "435", "name": "Daneen Binte Tufeel", "className": "LKG", "guardian": "Tufeel Amin Mir", "motherName": "Sanjeedah Rasool", "dob": "14-03-2023", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_436", "admNo": "436", "name": "Afiya Rafi Wani", "className": "LKG", "guardian": "Rafi Ullah Wani", "motherName": "Subeena", "dob": "13-06-2022", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_437", "admNo": "437", "name": "Mohammad Usman Bhat", "className": "LKG", "guardian": "Shabir Ahmad Bhat", "motherName": "Raziya Begum", "dob": "19-03-2022", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_438", "admNo": "438", "name": "Zoha Showkat", "className": "LKG", "guardian": "Showkat Ahmad Ganaie", "motherName": "Naseema Bano", "dob": "05-04-2022", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_409", "admNo": "409", "name": "Ziyan Nazir", "className": "UKG", "guardian": "Nazir Ahmad Wani", "motherName": "Shaheena Nazir", "dob": "27-01-2021", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_411", "admNo": "411", "name": "Mohammad Amaan Mir", "className": "UKG", "guardian": "Abdul Rouf Mir", "motherName": "Mubeena Begum", "dob": "07-09-2021", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_415", "admNo": "415", "name": "Fatima Touseef", "className": "UKG", "guardian": "Touseef Hassan Wani", "motherName": "Tawfeeqa Hassan", "dob": "10-04-2021", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_416", "admNo": "416", "name": "Fatima Shakeel", "className": "UKG", "guardian": "Shakeel Ahmad Mir", "motherName": "Neelofar Begum", "dob": "18-08-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_417", "admNo": "417", "name": "Shahzain Naseer", "className": "UKG", "guardian": "Naseer Ahmad Lone", "motherName": "Posha Begum", "dob": "26-06-2021", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_418", "admNo": "418", "name": "Fawad Ahmad Pandith", "className": "UKG", "guardian": "Jaleel Ahmad Pandith", "motherName": "Dilshada Bano", "dob": "27-11-2019", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_419", "admNo": "419", "name": "Aiyaza Bashir", "className": "UKG", "guardian": "Bashir Ahmad Hajam", "motherName": "Mahbooba Begum", "dob": "22-02-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_420", "admNo": "420", "name": "Zeeyaan Mushtaq", "className": "UKG", "guardian": "Mushtaq Ahmad Dar", "motherName": "Yasmeena Bano", "dob": "27-08-2021", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_421", "admNo": "421", "name": "Zoha Fayaz", "className": "UKG", "guardian": "Fayaz Ahmad Sofi", "motherName": "Roheena", "dob": "12-09-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_389", "admNo": "389", "name": "Zainab Aashiq", "className": "1st", "guardian": "Aashiq Rashid Ganaie", "motherName": "Firdousa Begum", "dob": "20-01-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_390", "admNo": "390", "name": "Toiba Nazir", "className": "1st", "guardian": "Nazir Ahmad Ganaie", "motherName": "Saima Begum", "dob": "26-02-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_391", "admNo": "391", "name": "Yasra Mudasir", "className": "1st", "guardian": "Mudasir Ahmad Mir", "motherName": "Nadiya Begum", "dob": "", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_396", "admNo": "396", "name": "Afiya Lateef", "className": "1st", "guardian": "Lateef Ahmad Wani", "motherName": "Naseema Begum", "dob": "11-03-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_397", "admNo": "397", "name": "Zehran Wani", "className": "1st", "guardian": "Mushtaq Ahmad Wani", "motherName": "Rozeena", "dob": "22-04-2019", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_400", "admNo": "400", "name": "Asmara Mudasir", "className": "1st", "guardian": "Mudasir Ahmad Wani", "motherName": "Rifat", "dob": "10-02-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_402", "admNo": "402", "name": "Mohammad Reyan Wani", "className": "1st", "guardian": "Abdul Rashid Wani", "motherName": "Rukhsana Begum", "dob": "24-03-2020", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_403", "admNo": "403", "name": "Farhaan Javid", "className": "1st", "guardian": "Javid Ahmad Wani", "motherName": "Shafeeqa Begum", "dob": "10-01-2020", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_404", "admNo": "404", "name": "Musaib Bin Nasir", "className": "1st", "guardian": "Nasir Ahmad Ganaie", "motherName": "Nazima Akhter", "dob": "16-01-2019", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_405", "admNo": "405", "name": "Mohammad Arfaat Mir", "className": "1st", "guardian": "Shakeel Ahmad Mir", "motherName": "Farhat Farooq", "dob": "07-01-2020", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_406", "admNo": "406", "name": "Aneesa Bhat", "className": "1st", "guardian": "Nazir Ahmad Bhat", "motherName": "Nelofar Jan", "dob": "10-07-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_407", "admNo": "407", "name": "Hurma Mehraj", "className": "1st", "guardian": "Mehraj Ud Din Wani", "motherName": "Rifata Akhtar", "dob": "20-01-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_408", "admNo": "408", "name": "Salim Shafi Wani", "className": "1st", "guardian": "Mohammad Shafi Wani", "motherName": "Shameema", "dob": "26-05-2020", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_412", "admNo": "412", "name": "Azan Hilal", "className": "1st", "guardian": "Hilal Ahmad Mir", "motherName": "Meema Bano", "dob": "04-03-2020", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_414", "admNo": "414", "name": "Musaib Bilal Wani", "className": "1st", "guardian": "Bilal Ahmad Wani", "motherName": "Shareefa Begum", "dob": "10-01-2020", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_421", "admNo": "421", "name": "Zakir Showkat", "className": "1st", "guardian": "Showkat Ahmad Mir", "motherName": "Kulsuma Begum", "dob": "03-04-2020", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_417", "admNo": "417", "name": "Usman Javid", "className": "2nd", "guardian": "Javid Ahmad Wani", "motherName": "Shahnaza Begum", "dob": "31-07-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_418", "admNo": "418", "name": "Adeeba Nisar", "className": "2nd", "guardian": "Nisar Ahmad Wani", "motherName": "Sakeena Bano", "dob": "11-06-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_419", "admNo": "419", "name": "Zainab Showkat", "className": "2nd", "guardian": "Showkat Ahmad Ganaie", "motherName": "Naseema Begum", "dob": "23-07-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_420", "admNo": "420", "name": "Mohammad Fahad Bin Hassin", "className": "2nd", "guardian": "Ghulam Hassin Dar", "motherName": "Shafiqa", "dob": "19-10-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_421", "admNo": "421", "name": "Ahmad Mudasir", "className": "2nd", "guardian": "Mudasir Ahmad Mir", "motherName": "Nadiya Begum", "dob": "23-03-2019", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_422", "admNo": "422", "name": "Aasha Shabir Bhat", "className": "2nd", "guardian": "Shabir Ahmad Bhat", "motherName": "Razia Sultan", "dob": "13-06-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_423", "admNo": "423", "name": "Zehreena Mushtaq", "className": "2nd", "guardian": "Mushtaq Ahmad Mir", "motherName": "Shahnaza Begum", "dob": "08-06-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_424", "admNo": "424", "name": "Imaad Waseem", "className": "2nd", "guardian": "Waseem Akbar Wani", "motherName": "Mubeena Begum", "dob": "04-06-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_425", "admNo": "425", "name": "Adeeva Gul", "className": "2nd", "guardian": "Mohammad Hussain Wani", "motherName": "Gul Afrose", "dob": "27-01-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_426", "admNo": "426", "name": "Mehr Un Nisa", "className": "2nd", "guardian": "Gulzar Ahmad Yatoo", "motherName": "Tawseefa Begum", "dob": "22-12-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_427", "admNo": "427", "name": "Aneesa Ashraf", "className": "2nd", "guardian": "Mohammad Ashraf Ganie", "motherName": "Ulfat Begum", "dob": "28-06-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_428", "admNo": "428", "name": "Mohammad Numan Mir", "className": "2nd", "guardian": "Showkat Ahmad Mir", "motherName": "Naseema Begum", "dob": "12-06-2019", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_429", "admNo": "429", "name": "Abrar Reyaz", "className": "2nd", "guardian": "Reyaz Ahmad Mir", "motherName": "Tahira Begum", "dob": "25-01-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_430", "admNo": "430", "name": "Arwa Jan", "className": "2nd", "guardian": "Suhail Ahmad Wani", "motherName": "Hareefa", "dob": "07-08-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_431", "admNo": "431", "name": "Rutba Jan", "className": "2nd", "guardian": "Irshad Ahmad Mir", "motherName": "Sumeena Gul", "dob": "28-01-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_432", "admNo": "432", "name": "Mahira Manzoor", "className": "2nd", "guardian": "Manzoor Ahmad Wani", "motherName": "Masrat Begum", "dob": "29-03-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_394", "admNo": "394", "name": "Burhan Showkat Mir", "className": "3rd", "guardian": "Showkat Ahmad Mir", "motherName": "Kulsuma", "dob": "27-10-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_395", "admNo": "395", "name": "Aisha Zahoor", "className": "3rd", "guardian": "Zahoor Ahmad Wani", "motherName": "Mehnaza", "dob": "25-05-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_396", "admNo": "396", "name": "Abdullah Ibni Mehraj", "className": "3rd", "guardian": "Mehraj-ud-din Rather", "motherName": "Nighat Begum", "dob": "23-07-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_397", "admNo": "397", "name": "Mohammad Abdullah Wani", "className": "3rd", "guardian": "Showkat Ahmad Wani", "motherName": "Nayeema", "dob": "11-02-2019", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_398", "admNo": "398", "name": "Imaid Rafiq Guroo", "className": "3rd", "guardian": "Mohammad Rafiq Guroo", "motherName": "Mysara", "dob": "02-07-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_400", "admNo": "400", "name": "Affan Naseer", "className": "3rd", "guardian": "Naseer Ahmad Mir", "motherName": "Afroza Begum", "dob": "07-10-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_402", "admNo": "402", "name": "Aafir Shabir Lone", "className": "3rd", "guardian": "Shabir Ahmad Lone", "motherName": "Afroza Begum", "dob": "04-01-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_404", "admNo": "404", "name": "Sahiba Rashid", "className": "3rd", "guardian": "Abdul Rashid Wani", "motherName": "Rukhsana Begum", "dob": "21-06-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_405", "admNo": "405", "name": "Zehran Showkat", "className": "3rd", "guardian": "Showkat Ahmad Wani", "motherName": "Dilshada Begum", "dob": "19-06-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_406", "admNo": "406", "name": "Zeeshan Hilal Ganaie", "className": "3rd", "guardian": "Hilal Ahmad Ganaie", "motherName": "Dilroza Begum", "dob": "04-02-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_407", "admNo": "407", "name": "Aira Javid", "className": "3rd", "guardian": "Javid Ahmad Yatoo", "motherName": "Posha Begum", "dob": "13-04-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_408", "admNo": "408", "name": "Burhan Javid Ganaie", "className": "3rd", "guardian": "Javid Ahmad Ganaie", "motherName": "Aarifa Begum", "dob": "04-08-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_409", "admNo": "409", "name": "Aisha Naseer", "className": "3rd", "guardian": "Naseer Ahmad Wani", "motherName": "Jawhara Begum", "dob": "02-01-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_410", "admNo": "410", "name": "Mohd Salim", "className": "3rd", "guardian": "Jahangir Ahmad Wani", "motherName": "Firdousa Begum", "dob": "22-05-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_411", "admNo": "411", "name": "Hoorain Jahangir", "className": "3rd", "guardian": "Jahangir Ahmad Wani", "motherName": "Firdousa Begum", "dob": "22-05-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_412", "admNo": "412", "name": "Fatima Hilal", "className": "3rd", "guardian": "Hilal Ahmad Mir", "motherName": "Meena Bano", "dob": "15-04-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_413", "admNo": "413", "name": "Arhan Aijaz", "className": "3rd", "guardian": "Aijaz Ahmad Yatoo", "motherName": "Gulshana Begum", "dob": "20-02-2019", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_414", "admNo": "414", "name": "Reyan Manzoor", "className": "3rd", "guardian": "Manzoor Ahmad Wani", "motherName": "Masrat Begum", "dob": "11-04-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_379", "admNo": "379", "name": "Rehana Showkat", "className": "4th", "guardian": "Showkat Ahmad Mir", "motherName": "Kulsooma Begum", "dob": "18-05-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_380", "admNo": "380", "name": "Mohammad Asrar Wani", "className": "4th", "guardian": "Mushtaq Ahmad Wani", "motherName": "Dilshada", "dob": "21-02-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_381", "admNo": "381", "name": "Muteen Aijaz", "className": "4th", "guardian": "Aijaz Ahmad Wani", "motherName": "Rifat Begum", "dob": "26-02-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_383", "admNo": "383", "name": "Burhan Aijaz", "className": "4th", "guardian": "Aijaz Ahmad Dar", "motherName": "Jamsheeda", "dob": "28-05-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_384", "admNo": "384", "name": "Aisha Lateef", "className": "4th", "guardian": "Lateef Ahmad Wani", "motherName": "Naseema Begum", "dob": "13-05-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_387", "admNo": "387", "name": "Aamina Qayoom", "className": "4th", "guardian": "Abdul Qayoom Mir", "motherName": "Mehbooba Begum", "dob": "25-05-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_388", "admNo": "388", "name": "Momin Mushtaq", "className": "4th", "guardian": "Mushtaq Ahmad Ganie", "motherName": "Nelofar", "dob": "03-08-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_390", "admNo": "390", "name": "Mohammad Fawad Dar", "className": "4th", "guardian": "Shabir Ahmad Dar", "motherName": "Jabeena", "dob": "18-04-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_391", "admNo": "391", "name": "Mahroosa Mushtaq", "className": "4th", "guardian": "Mushtaq Ahmad Wani", "motherName": "Rozeena Begum", "dob": "30-12-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_392", "admNo": "392", "name": "Burhan Majeed", "className": "4th", "guardian": "Abdul Majeed Mir", "motherName": "Rayeesa Begum", "dob": "07-02-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_415", "admNo": "415", "name": "Mohammad Azhar Mir", "className": "4th", "guardian": "Irshad Ahmad Mir", "motherName": "Sumeena Begum", "dob": "21-08-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_416", "admNo": "416", "name": "Soliha Irshad", "className": "4th", "guardian": "Irshad Ahmad Mir", "motherName": "Gulshana", "dob": "05-04-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_433", "admNo": "433", "name": "Imrose Sajad Wani", "className": "4th", "guardian": "Sajad Ahmad Wani", "motherName": "Zameeda Begum", "dob": "28-07-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_369", "admNo": "369", "name": "Zuhaib Mohsin", "className": "5th", "guardian": "Mohsin Hassan Wani", "motherName": "Maqsooda Begum", "dob": "07-11-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_370", "admNo": "370", "name": "Huzaif Mehraj", "className": "5th", "guardian": "Mehraj-ud-din Wani", "motherName": "Rifat Begum", "dob": "05-11-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_371", "admNo": "371", "name": "Asima Aijaz", "className": "5th", "guardian": "Aijaz Ahmad Yatoo", "motherName": "Gulshana Begum", "dob": "17-04-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_372", "admNo": "372", "name": "Usman Hilal", "className": "5th", "guardian": "Hilal Ahmad Mir", "motherName": "Meema Bano", "dob": "21-11-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_373", "admNo": "373", "name": "Aqsa Naseer", "className": "5th", "guardian": "Naseer Ahmad Yatoo", "motherName": "Nusrat Begum", "dob": "17-12-2015", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_374", "admNo": "374", "name": "Sana Sameer", "className": "5th", "guardian": "Sameer Ahmad Wani", "motherName": "Aasiya Begum", "dob": "18-02-2016", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_375", "admNo": "375", "name": "Sobiha Yatoo", "className": "5th", "guardian": "Ghulam Ahmad Yatoo", "motherName": "Fatima Begum", "dob": "28-04-2016", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_355", "admNo": "355", "name": "Humaira Mudasir", "className": "6th", "guardian": "Mudasir Ahmad Wani", "motherName": "Yasmeena Begum", "dob": "22-04-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_356", "admNo": "356", "name": "Aayat Mehraj", "className": "6th", "guardian": "Mehraj-ud-din Bhat", "motherName": "Afroza", "dob": "30-07-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_357", "admNo": "357", "name": "Toiba Aashiq", "className": "6th", "guardian": "Aashiq Rashid Ganaie", "motherName": "Firdousa Begum", "dob": "15-05-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_358", "admNo": "358", "name": "Hazim Tariq", "className": "6th", "guardian": "Tariq Ahmad Dar", "motherName": "Shahzada Begum", "dob": "27-07-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_359", "admNo": "359", "name": "Mohammad Hazim Wani", "className": "6th", "guardian": "Farooq Ahmad Wani", "motherName": "Mumtaza Begum", "dob": "20-05-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_360", "admNo": "360", "name": "Aaberu Reyaz", "className": "6th", "guardian": "Reyaz Ahmad Mir", "motherName": "Tahira Begum", "dob": "07-10-2014", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_362", "admNo": "362", "name": "Aiman Shafi", "className": "6th", "guardian": "Mohammad Shafi Wani", "motherName": "Shaheena Begum", "dob": "08-04-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_363", "admNo": "363", "name": "Merab Mushtaq", "className": "6th", "guardian": "Mushtaq Ahmad Ganie", "motherName": "Nelofar Begum", "dob": "06-04-2014", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_364", "admNo": "364", "name": "Saniah Waseem", "className": "6th", "guardian": "Waseem Akbar Wani", "motherName": "Mubeena Begum", "dob": "09-11-2016", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_366", "admNo": "366", "name": "Azim Nabi", "className": "6th", "guardian": "Ghulam Nabi Malik", "motherName": "Shaheena Begum", "dob": "03-02-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_367", "admNo": "367", "name": "Muhammad Haziq Mir", "className": "6th", "guardian": "Mushtaq Ahmad Mir", "motherName": "Nayeema", "dob": "27-09-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_377", "admNo": "377", "name": "Uzair Farooq Wani", "className": "6th", "guardian": "Farooq Ahmad Wani", "motherName": "Lateefa Begum", "dob": "09-09-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_161", "admNo": "161", "name": "Muqadas Javid", "className": "7th", "guardian": "Javid Ahmad Yatoo", "motherName": "Posha Begum", "dob": "25-07-2016", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_162", "admNo": "162", "name": "Momin Irshad", "className": "7th", "guardian": "Irshad Ahmad Mir", "motherName": "Gulshana", "dob": "27-03-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_163", "admNo": "163", "name": "Aqsa Majeed", "className": "7th", "guardian": "Abdul Majeed Wani", "motherName": "Afroza Begum", "dob": "10-08-2016", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_164", "admNo": "164", "name": "Mir Kifayat Naseer", "className": "7th", "guardian": "Naseer Ahmad Mir", "motherName": "Afroza Begum", "dob": "11-08-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_165", "admNo": "165", "name": "Shamikha Samee", "className": "7th", "guardian": "Samee Ullah Wani", "motherName": "Mysara Amin", "dob": "18-08-2014", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_166", "admNo": "166", "name": "Areesha Muzzafar", "className": "7th", "guardian": "Mohd Muzzafar Wani", "motherName": "Kulsuma Begum", "dob": "27-02-2015", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_167", "admNo": "167", "name": "Safiya Sameer", "className": "7th", "guardian": "Sameer Ahmad Wani", "motherName": "Asiya Begum", "dob": "04-04-2014", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_168", "admNo": "168", "name": "Midhat Mushtaq", "className": "7th", "guardian": "Mushtaq Ahmad Wani", "motherName": "Rozeena Begum", "dob": "15-05-2013", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_169", "admNo": "169", "name": "Azra Ashraf", "className": "7th", "guardian": "Mohammad Ashraf Ganie", "motherName": "Ulfat Begum", "dob": "23-07-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_170", "admNo": "170", "name": "Junaid Rafi", "className": "7th", "guardian": "Mohd Rafi Ganai", "motherName": "Visha Begum", "dob": "08-07-2013", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_171", "admNo": "171", "name": "Falak Rafi", "className": "7th", "guardian": "Mohd Rafi Ganaie", "motherName": "Visha Begum", "dob": "08-07-2013", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_172", "admNo": "172", "name": "Zubair Ahmad Mir", "className": "7th", "guardian": "Ghulam Mohd Mir", "motherName": "Haneefa Begum", "dob": "01-01-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_151", "admNo": "151", "name": "Andleeb Sajad", "className": "8th", "guardian": "Sajad Ahmad Wani", "motherName": "Zameeda Begum", "dob": "15-07-2015", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_152", "admNo": "152", "name": "Aqeela Naseer", "className": "8th", "guardian": "Naseer Ahmad Wani", "motherName": "Jawhara Begum", "dob": "13-05-2015", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_153", "admNo": "153", "name": "Arbeena Javid", "className": "8th", "guardian": "Javid Ahmad Ganaie", "motherName": "Aarifa Begum", "dob": "21-07-2015", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_154", "admNo": "154", "name": "Hashim Hilal Ganaie", "className": "8th", "guardian": "Hilal Ahmad Ganaie", "motherName": "Dilroza Begum", "dob": "21-06-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_155", "admNo": "155", "name": "Tazim Imtiyaz", "className": "8th", "guardian": "Imtiyaz Ahmad Wani", "motherName": "Jabeena Begum", "dob": "02-03-2013", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_156", "admNo": "156", "name": "Shahid Nabi", "className": "8th", "guardian": "Ghulam Nabi Ahanger", "motherName": "Nasreena Begum", "dob": "20-07-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_157", "admNo": "157", "name": "Waris Muzaffar Mir", "className": "8th", "guardian": "Mohammad Muzaffar Mir", "motherName": "Maryama Begum", "dob": "29-07-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_158", "admNo": "158", "name": "Aafiya Farooq", "className": "8th", "guardian": "Farooq Ahmad Wani", "motherName": "Mumtaza Akhtar", "dob": "13-07-2014", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_159", "admNo": "159", "name": "Bhat Ayaan Gul", "className": "8th", "guardian": "Ghulam Mohammad Bhat", "motherName": "Naseema Begum", "dob": "04-08-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_160", "admNo": "160", "name": "Danish Ashraf Ganie", "className": "8th", "guardian": "Mohammad Ashraf Ganie", "motherName": "Mumtaza Begum", "dob": "31-03-2013", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_173", "admNo": "173", "name": "Furqan Ahmad Wani", "className": "8th", "guardian": "Javid Ahmad Wani", "motherName": "Jameela Begum", "dob": "05-09-2013", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}], "attendance": {}, "diaries": [], "marks": {}, "homeworkDone": {}}, "ALAMDAR-03": {"code": "ALAMDAR-03", "name": "Alamdar Inst. Of Edu.", "meta": "Hamray • Classes Nursery to 5th • Session 2026-27", "status": "Active", "pins": {"admin": "1234", "teacher": "2222", "parent": "0000"}, "receiptCounter": 100, "timetable": [], "staffCheckins": [], "students": [], "attendance": {}, "diaries": [], "marks": {}, "homeworkDone": {}}}};
+      const DEFAULT_PLATFORM = {"superAdminPin": "9999", "schools": {"ABMT-01": {"code": "ABMT-01", "name": "Abubakr Memorial Trust (ABMT)", "meta": "Lolipora, Pattan • Classes Nursery to 8th • Session 2026-27", "status": "Active", "pins": {"admin": "1234", "teacher": "2222", "parent": "0000"}, "receiptCounter": 100, "timetable": [{"id": "tt_1", "teacher": "Mr. Owais Ahmad", "className": "8th", "subject": "C2 • Science"}, {"id": "tt_2", "teacher": "Mr. Owais Ahmad", "className": "7th", "subject": "C3 • Science"}, {"id": "tt_3", "teacher": "Mr. Owais Ahmad", "className": "6th", "subject": "C5 • Science"}, {"id": "tt_4", "teacher": "Mr. Owais Ahmad", "className": "5th", "subject": "C6 • Science"}, {"id": "tt_5", "teacher": "Mr. Refaz Ahmad", "className": "3rd", "subject": "C2 • Kashmiri / Al-Quran"}, {"id": "tt_6", "teacher": "Mr. Refaz Ahmad", "className": "4th", "subject": "C3 • Urdu"}, {"id": "tt_7", "teacher": "Mr. Refaz Ahmad", "className": "6th", "subject": "C4 • Urdu / Kashmiri"}, {"id": "tt_8", "teacher": "Mr. Refaz Ahmad", "className": "7th", "subject": "C5 • Urdu"}, {"id": "tt_9", "teacher": "Mr. Refaz Ahmad", "className": "8th", "subject": "C6 • Kashmiri / Al-Quran"}, {"id": "tt_10", "teacher": "Mr. Refaz Ahmad", "className": "8th", "subject": "C7 • Urdu"}, {"id": "tt_11", "teacher": "Mr. Mushtaq Ahmad", "className": "5th", "subject": "C1 • Urdu / Al-Quran"}, {"id": "tt_12", "teacher": "Mr. Mushtaq Ahmad", "className": "6th", "subject": "C2 • Social Science"}, {"id": "tt_13", "teacher": "Mr. Mushtaq Ahmad", "className": "3rd", "subject": "C3 • Urdu"}, {"id": "tt_14", "teacher": "Mr. Mushtaq Ahmad", "className": "8th", "subject": "C4 • Social Science"}, {"id": "tt_15", "teacher": "Mr. Mushtaq Ahmad", "className": "7th", "subject": "C6 • Social Science"}, {"id": "tt_16", "teacher": "Mr. Mushtaq Ahmad", "className": "4th", "subject": "C7 • Islamiyat / Kashmiri"}, {"id": "tt_17", "teacher": "Mr. Ab Majid", "className": "4th", "subject": "C1 • Arabic / Al-Quran"}, {"id": "tt_18", "teacher": "Mr. Ab Majid", "className": "2nd", "subject": "C2 • Arabic / Al-Quran"}, {"id": "tt_19", "teacher": "Mr. Ab Majid", "className": "3rd", "subject": "C4 • Islamiyat"}, {"id": "tt_20", "teacher": "Mr. Ab Majid", "className": "6th", "subject": "C6 • Arabic / Al-Quran"}, {"id": "tt_21", "teacher": "Mr. Ab Majid", "className": "1st", "subject": "C7 • Computer Science"}, {"id": "tt_22", "teacher": "Mr. Rameez Ahmad", "className": "8th", "subject": "C1 • Math"}, {"id": "tt_23", "teacher": "Mr. Rameez Ahmad", "className": "7th", "subject": "C2 • Math"}, {"id": "tt_24", "teacher": "Mr. Rameez Ahmad", "className": "6th", "subject": "C3 • Math"}, {"id": "tt_25", "teacher": "Mr. Rameez Ahmad", "className": "5th", "subject": "C4 • Math"}, {"id": "tt_26", "teacher": "Mr. Rameez Ahmad", "className": "4th", "subject": "C5 • Math"}, {"id": "tt_27", "teacher": "Mr. Rameez Ahmad", "className": "3rd", "subject": "C6 • Math"}, {"id": "tt_28", "teacher": "Mr. Rameez Ahmad", "className": "3rd", "subject": "C7 • Science"}, {"id": "tt_29", "teacher": "Mr. Tariq Ahmad", "className": "7th", "subject": "C1 • English"}, {"id": "tt_30", "teacher": "Mr. Tariq Ahmad", "className": "4th", "subject": "C2 • Computer Science"}, {"id": "tt_31", "teacher": "Mr. Tariq Ahmad", "className": "5th", "subject": "C3 • English"}, {"id": "tt_32", "teacher": "Mr. Tariq Ahmad", "className": "4th", "subject": "C4 • English"}, {"id": "tt_33", "teacher": "Mr. Tariq Ahmad", "className": "8th", "subject": "C5 • English"}, {"id": "tt_34", "teacher": "Mr. Tariq Ahmad", "className": "2nd", "subject": "C6 • English"}, {"id": "tt_35", "teacher": "Mr. Tariq Ahmad", "className": "6th", "subject": "C7 • English"}, {"id": "tt_36", "teacher": "Mr. Meraj Hasan", "className": "3rd", "subject": "C1 • Computer Science"}, {"id": "tt_37", "teacher": "Mr. Meraj Hasan", "className": "5th", "subject": "C2 • Arabic"}, {"id": "tt_38", "teacher": "Mr. Meraj Hasan", "className": "8th", "subject": "C3 • Arabic / Islamiyat"}, {"id": "tt_39", "teacher": "Mr. Meraj Hasan", "className": "7th", "subject": "C4 • Arabic / Islamiyat"}, {"id": "tt_40", "teacher": "Mr. Meraj Hasan", "className": "5th", "subject": "C5 • Computer Science"}, {"id": "tt_41", "teacher": "Mr. Meraj Hasan", "className": "5th", "subject": "C7 • Kashmiri"}, {"id": "tt_42", "teacher": "Ms. Asia", "className": "UKG", "subject": "C1 • Urdu"}, {"id": "tt_43", "teacher": "Ms. Asia", "className": "UKG", "subject": "C2 • English"}, {"id": "tt_44", "teacher": "Ms. Asia", "className": "1st", "subject": "C3 • Urdu"}, {"id": "tt_45", "teacher": "Ms. Asia", "className": "LKG", "subject": "C4 • Science"}, {"id": "tt_46", "teacher": "Ms. Asia", "className": "UKG", "subject": "C5 • Islamiyat / Al-Quran"}, {"id": "tt_47", "teacher": "Ms. Asia", "className": "UKG", "subject": "C6 • Writing"}, {"id": "tt_48", "teacher": "Ms. Asia", "className": "2nd", "subject": "C7 • Urdu"}, {"id": "tt_49", "teacher": "Ms. Ishrat", "className": "LKG", "subject": "C1 • English"}, {"id": "tt_50", "teacher": "Ms. Ishrat", "className": "LKG", "subject": "C2 • Urdu"}, {"id": "tt_51", "teacher": "Ms. Ishrat", "className": "UKG", "subject": "C3 • Math"}, {"id": "tt_52", "teacher": "Ms. Ishrat", "className": "UKG", "subject": "C4 • Science"}, {"id": "tt_53", "teacher": "Ms. Ishrat", "className": "LKG", "subject": "C5 • Islamiyat / Al-Quran"}, {"id": "tt_54", "teacher": "Ms. Ishrat", "className": "LKG", "subject": "C6 • Writing"}, {"id": "tt_55", "teacher": "Ms. Ishrat", "className": "UKG", "subject": "C7 • WB / Rhymes / Table"}, {"id": "tt_56", "teacher": "ISH TP", "className": "Nursery", "subject": "C1 • Math"}, {"id": "tt_57", "teacher": "ISH TP", "className": "Nursery", "subject": "C2 • Urdu"}, {"id": "tt_58", "teacher": "ISH TP", "className": "1st", "subject": "C4 • Arabic / Al-Quran"}, {"id": "tt_59", "teacher": "ISH TP", "className": "3rd", "subject": "C5 • English"}, {"id": "tt_60", "teacher": "ISH TP", "className": "1st", "subject": "C6 • Writing"}, {"id": "tt_61", "teacher": "ISH TP", "className": "7th", "subject": "C7 • Kashmiri"}, {"id": "tt_62", "teacher": "Ms. Saima", "className": "2nd", "subject": "C1 • Islamiyat"}, {"id": "tt_63", "teacher": "Ms. Saima", "className": "1st", "subject": "C2 • Kashmiri / Islamiyat"}, {"id": "tt_64", "teacher": "Ms. Saima", "className": "LKG", "subject": "C3 • Math"}, {"id": "tt_65", "teacher": "Ms. Saima", "className": "Nursery", "subject": "C4 • Science"}, {"id": "tt_66", "teacher": "Ms. Saima", "className": "1st", "subject": "C5 • English"}, {"id": "tt_67", "teacher": "Ms. Saima", "className": "Nursery", "subject": "C6 • Al-Quran"}, {"id": "tt_68", "teacher": "Ms. Saima", "className": "LKG", "subject": "C7 • WB / Rhymes / Table"}, {"id": "tt_69", "teacher": "Unassigned (?)", "className": "1st", "subject": "C1 • Science"}, {"id": "tt_70", "teacher": "Unassigned (?)", "className": "2nd", "subject": "C3 • Math"}, {"id": "tt_71", "teacher": "Unassigned (?)", "className": "2nd", "subject": "C4 • Science"}, {"id": "tt_72", "teacher": "Unassigned (?)", "className": "2nd", "subject": "C5 • Kashmiri / Computer"}], "staffCheckins": [], "students": [{"id": "abmt-01_lkg_422", "admNo": "422", "name": "Muzamil Fayaz Ganaie", "className": "LKG", "guardian": "Fayaz Ahmad Ganaie", "motherName": "Parmeena Bano", "dob": "04-10-2022", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_lkg_423", "admNo": "423", "name": "Arha Zehrish", "className": "LKG", "guardian": "Waseem Akbar Wani", "motherName": "Mubeena Bano", "dob": "23-02-2021", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_lkg_424", "admNo": "424", "name": "Sufwan Showkat", "className": "LKG", "guardian": "Showkat Ahmad Wani", "motherName": "Dilshada Begum", "dob": "07-07-2021", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_lkg_425", "admNo": "425", "name": "Aleeza Mudasir", "className": "LKG", "guardian": "Mudasir Ahmad Wani", "motherName": "Rifat", "dob": "15-12-2021", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_lkg_426", "admNo": "426", "name": "Haider Nisar", "className": "LKG", "guardian": "Nisar Ahmad Wani", "motherName": "Sakeena Bano", "dob": "23-04-2022", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_lkg_427", "admNo": "427", "name": "Mohammad Ibrahim Wani", "className": "LKG", "guardian": "Rouf Ahmad Wani", "motherName": "Sameera Bano", "dob": "05-09-2022", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_lkg_428", "admNo": "428", "name": "Aiza Nazir", "className": "LKG", "guardian": "Nazir Ahmad Ganaie", "motherName": "Saima Begum", "dob": "30-06-2022", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_lkg_429", "admNo": "429", "name": "Adeeva Ulfat", "className": "LKG", "guardian": "Imtiyaz Ahmad Wani", "motherName": "Shahzada Akhter", "dob": "06-09-2022", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_lkg_430", "admNo": "430", "name": "Alima Jan", "className": "LKG", "guardian": "Mushtaq Ahmad Mir", "motherName": "Shahnaza Begum", "dob": "26-05-2022", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_lkg_431", "admNo": "431", "name": "Azlan Mushtaq", "className": "LKG", "guardian": "Mushtaq Ahmad Wani", "motherName": "Dilshada Begum", "dob": "24-08-2022", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_lkg_432", "admNo": "432", "name": "Noorain Nisa", "className": "LKG", "guardian": "Imtiyaz Ahmad Yatoo", "motherName": "Saima Jan", "dob": "10-10-2022", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_lkg_433", "admNo": "433", "name": "Hoorain Jaan", "className": "LKG", "guardian": "Bilal Ahmad Wani", "motherName": "Nilofar Bano", "dob": "22-08-2022", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_434", "admNo": "434", "name": "Mohammad Reyaan", "className": "LKG", "guardian": "Ghulam Hassan Dar", "motherName": "Shafiqa", "dob": "22-06-2021", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_435", "admNo": "435", "name": "Daneen Binte Tufeel", "className": "LKG", "guardian": "Tufeel Amin Mir", "motherName": "Sanjeedah Rasool", "dob": "14-03-2023", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_436", "admNo": "436", "name": "Afiya Rafi Wani", "className": "LKG", "guardian": "Rafi Ullah Wani", "motherName": "Subeena", "dob": "13-06-2022", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_437", "admNo": "437", "name": "Mohammad Usman Bhat", "className": "LKG", "guardian": "Shabir Ahmad Bhat", "motherName": "Raziya Begum", "dob": "19-03-2022", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_438", "admNo": "438", "name": "Zoha Showkat", "className": "LKG", "guardian": "Showkat Ahmad Ganaie", "motherName": "Naseema Bano", "dob": "05-04-2022", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_ukg_409", "admNo": "409", "name": "Ziyan Nazir", "className": "UKG", "guardian": "Nazir Ahmad Wani", "motherName": "Shaheena Nazir", "dob": "27-01-2021", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_ukg_411", "admNo": "411", "name": "Mohammad Amaan Mir", "className": "UKG", "guardian": "Abdul Rouf Mir", "motherName": "Mubeena Begum", "dob": "07-09-2021", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_ukg_415", "admNo": "415", "name": "Fatima Touseef", "className": "UKG", "guardian": "Touseef Hassan Wani", "motherName": "Tawfeeqa Hassan", "dob": "10-04-2021", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_ukg_416", "admNo": "416", "name": "Fatima Shakeel", "className": "UKG", "guardian": "Shakeel Ahmad Mir", "motherName": "Neelofar Begum", "dob": "18-08-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_ukg_417", "admNo": "417", "name": "Shahzain Naseer", "className": "UKG", "guardian": "Naseer Ahmad Lone", "motherName": "Posha Begum", "dob": "26-06-2021", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_ukg_418", "admNo": "418", "name": "Fawad Ahmad Pandith", "className": "UKG", "guardian": "Jaleel Ahmad Pandith", "motherName": "Dilshada Bano", "dob": "27-11-2019", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_ukg_419", "admNo": "419", "name": "Aiyaza Bashir", "className": "UKG", "guardian": "Bashir Ahmad Hajam", "motherName": "Mahbooba Begum", "dob": "22-02-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_ukg_420", "admNo": "420", "name": "Zeeyaan Mushtaq", "className": "UKG", "guardian": "Mushtaq Ahmad Dar", "motherName": "Yasmeena Bano", "dob": "27-08-2021", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_ukg_421", "admNo": "421", "name": "Zoha Fayaz", "className": "UKG", "guardian": "Fayaz Ahmad Sofi", "motherName": "Roheena", "dob": "12-09-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_389", "admNo": "389", "name": "Zainab Aashiq", "className": "1st", "guardian": "Aashiq Rashid Ganaie", "motherName": "Firdousa Begum", "dob": "20-01-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_1st_390", "admNo": "390", "name": "Toiba Nazir", "className": "1st", "guardian": "Nazir Ahmad Ganaie", "motherName": "Saima Begum", "dob": "26-02-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_1st_391", "admNo": "391", "name": "Yasra Mudasir", "className": "1st", "guardian": "Mudasir Ahmad Mir", "motherName": "Nadiya Begum", "dob": "", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_1st_396", "admNo": "396", "name": "Afiya Lateef", "className": "1st", "guardian": "Lateef Ahmad Wani", "motherName": "Naseema Begum", "dob": "11-03-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_1st_397", "admNo": "397", "name": "Zehran Wani", "className": "1st", "guardian": "Mushtaq Ahmad Wani", "motherName": "Rozeena", "dob": "22-04-2019", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_1st_400", "admNo": "400", "name": "Asmara Mudasir", "className": "1st", "guardian": "Mudasir Ahmad Wani", "motherName": "Rifat", "dob": "10-02-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_1st_402", "admNo": "402", "name": "Mohammad Reyan Wani", "className": "1st", "guardian": "Abdul Rashid Wani", "motherName": "Rukhsana Begum", "dob": "24-03-2020", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_403", "admNo": "403", "name": "Farhaan Javid", "className": "1st", "guardian": "Javid Ahmad Wani", "motherName": "Shafeeqa Begum", "dob": "10-01-2020", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_1st_404", "admNo": "404", "name": "Musaib Bin Nasir", "className": "1st", "guardian": "Nasir Ahmad Ganaie", "motherName": "Nazima Akhter", "dob": "16-01-2019", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_1st_405", "admNo": "405", "name": "Mohammad Arfaat Mir", "className": "1st", "guardian": "Shakeel Ahmad Mir", "motherName": "Farhat Farooq", "dob": "07-01-2020", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_1st_406", "admNo": "406", "name": "Aneesa Bhat", "className": "1st", "guardian": "Nazir Ahmad Bhat", "motherName": "Nelofar Jan", "dob": "10-07-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_1st_407", "admNo": "407", "name": "Hurma Mehraj", "className": "1st", "guardian": "Mehraj Ud Din Wani", "motherName": "Rifata Akhtar", "dob": "20-01-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_1st_408", "admNo": "408", "name": "Salim Shafi Wani", "className": "1st", "guardian": "Mohammad Shafi Wani", "motherName": "Shameema", "dob": "26-05-2020", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_1st_412", "admNo": "412", "name": "Azan Hilal", "className": "1st", "guardian": "Hilal Ahmad Mir", "motherName": "Meema Bano", "dob": "04-03-2020", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_1st_414", "admNo": "414", "name": "Musaib Bilal Wani", "className": "1st", "guardian": "Bilal Ahmad Wani", "motherName": "Shareefa Begum", "dob": "10-01-2020", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_1st_421", "admNo": "421", "name": "Zakir Showkat", "className": "1st", "guardian": "Showkat Ahmad Mir", "motherName": "Kulsuma Begum", "dob": "03-04-2020", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_417", "admNo": "417", "name": "Usman Javid", "className": "2nd", "guardian": "Javid Ahmad Wani", "motherName": "Shahnaza Begum", "dob": "31-07-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_418", "admNo": "418", "name": "Adeeba Nisar", "className": "2nd", "guardian": "Nisar Ahmad Wani", "motherName": "Sakeena Bano", "dob": "11-06-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_419", "admNo": "419", "name": "Zainab Showkat", "className": "2nd", "guardian": "Showkat Ahmad Ganaie", "motherName": "Naseema Begum", "dob": "23-07-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_420", "admNo": "420", "name": "Mohammad Fahad Bin Hassin", "className": "2nd", "guardian": "Ghulam Hassin Dar", "motherName": "Shafiqa", "dob": "19-10-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_421", "admNo": "421", "name": "Ahmad Mudasir", "className": "2nd", "guardian": "Mudasir Ahmad Mir", "motherName": "Nadiya Begum", "dob": "23-03-2019", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_422", "admNo": "422", "name": "Aasha Shabir Bhat", "className": "2nd", "guardian": "Shabir Ahmad Bhat", "motherName": "Razia Sultan", "dob": "13-06-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_423", "admNo": "423", "name": "Zehreena Mushtaq", "className": "2nd", "guardian": "Mushtaq Ahmad Mir", "motherName": "Shahnaza Begum", "dob": "08-06-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_424", "admNo": "424", "name": "Imaad Waseem", "className": "2nd", "guardian": "Waseem Akbar Wani", "motherName": "Mubeena Begum", "dob": "04-06-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_425", "admNo": "425", "name": "Adeeva Gul", "className": "2nd", "guardian": "Mohammad Hussain Wani", "motherName": "Gul Afrose", "dob": "27-01-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_426", "admNo": "426", "name": "Mehr Un Nisa", "className": "2nd", "guardian": "Gulzar Ahmad Yatoo", "motherName": "Tawseefa Begum", "dob": "22-12-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_427", "admNo": "427", "name": "Aneesa Ashraf", "className": "2nd", "guardian": "Mohammad Ashraf Ganie", "motherName": "Ulfat Begum", "dob": "28-06-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_428", "admNo": "428", "name": "Mohammad Numan Mir", "className": "2nd", "guardian": "Showkat Ahmad Mir", "motherName": "Naseema Begum", "dob": "12-06-2019", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_429", "admNo": "429", "name": "Abrar Reyaz", "className": "2nd", "guardian": "Reyaz Ahmad Mir", "motherName": "Tahira Begum", "dob": "25-01-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_430", "admNo": "430", "name": "Arwa Jan", "className": "2nd", "guardian": "Suhail Ahmad Wani", "motherName": "Hareefa", "dob": "07-08-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_431", "admNo": "431", "name": "Rutba Jan", "className": "2nd", "guardian": "Irshad Ahmad Mir", "motherName": "Sumeena Gul", "dob": "28-01-2020", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_2nd_432", "admNo": "432", "name": "Mahira Manzoor", "className": "2nd", "guardian": "Manzoor Ahmad Wani", "motherName": "Masrat Begum", "dob": "29-03-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_394", "admNo": "394", "name": "Burhan Showkat Mir", "className": "3rd", "guardian": "Showkat Ahmad Mir", "motherName": "Kulsuma", "dob": "27-10-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_395", "admNo": "395", "name": "Aisha Zahoor", "className": "3rd", "guardian": "Zahoor Ahmad Wani", "motherName": "Mehnaza", "dob": "25-05-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_3rd_396", "admNo": "396", "name": "Abdullah Ibni Mehraj", "className": "3rd", "guardian": "Mehraj-ud-din Rather", "motherName": "Nighat Begum", "dob": "23-07-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_3rd_397", "admNo": "397", "name": "Mohammad Abdullah Wani", "className": "3rd", "guardian": "Showkat Ahmad Wani", "motherName": "Nayeema", "dob": "11-02-2019", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_398", "admNo": "398", "name": "Imaid Rafiq Guroo", "className": "3rd", "guardian": "Mohammad Rafiq Guroo", "motherName": "Mysara", "dob": "02-07-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_3rd_400", "admNo": "400", "name": "Affan Naseer", "className": "3rd", "guardian": "Naseer Ahmad Mir", "motherName": "Afroza Begum", "dob": "07-10-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_3rd_402", "admNo": "402", "name": "Aafir Shabir Lone", "className": "3rd", "guardian": "Shabir Ahmad Lone", "motherName": "Afroza Begum", "dob": "04-01-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_3rd_404", "admNo": "404", "name": "Sahiba Rashid", "className": "3rd", "guardian": "Abdul Rashid Wani", "motherName": "Rukhsana Begum", "dob": "21-06-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_3rd_405", "admNo": "405", "name": "Zehran Showkat", "className": "3rd", "guardian": "Showkat Ahmad Wani", "motherName": "Dilshada Begum", "dob": "19-06-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_3rd_406", "admNo": "406", "name": "Zeeshan Hilal Ganaie", "className": "3rd", "guardian": "Hilal Ahmad Ganaie", "motherName": "Dilroza Begum", "dob": "04-02-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_3rd_407", "admNo": "407", "name": "Aira Javid", "className": "3rd", "guardian": "Javid Ahmad Yatoo", "motherName": "Posha Begum", "dob": "13-04-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_3rd_408", "admNo": "408", "name": "Burhan Javid Ganaie", "className": "3rd", "guardian": "Javid Ahmad Ganaie", "motherName": "Aarifa Begum", "dob": "04-08-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_3rd_409", "admNo": "409", "name": "Aisha Naseer", "className": "3rd", "guardian": "Naseer Ahmad Wani", "motherName": "Jawhara Begum", "dob": "02-01-2019", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_410", "admNo": "410", "name": "Mohd Salim", "className": "3rd", "guardian": "Jahangir Ahmad Wani", "motherName": "Firdousa Begum", "dob": "22-05-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_3rd_411", "admNo": "411", "name": "Hoorain Jahangir", "className": "3rd", "guardian": "Jahangir Ahmad Wani", "motherName": "Firdousa Begum", "dob": "22-05-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_3rd_412", "admNo": "412", "name": "Fatima Hilal", "className": "3rd", "guardian": "Hilal Ahmad Mir", "motherName": "Meena Bano", "dob": "15-04-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_413", "admNo": "413", "name": "Arhan Aijaz", "className": "3rd", "guardian": "Aijaz Ahmad Yatoo", "motherName": "Gulshana Begum", "dob": "20-02-2019", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_3rd_414", "admNo": "414", "name": "Reyan Manzoor", "className": "3rd", "guardian": "Manzoor Ahmad Wani", "motherName": "Masrat Begum", "dob": "11-04-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_379", "admNo": "379", "name": "Rehana Showkat", "className": "4th", "guardian": "Showkat Ahmad Mir", "motherName": "Kulsooma Begum", "dob": "18-05-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_380", "admNo": "380", "name": "Mohammad Asrar Wani", "className": "4th", "guardian": "Mushtaq Ahmad Wani", "motherName": "Dilshada", "dob": "21-02-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_381", "admNo": "381", "name": "Muteen Aijaz", "className": "4th", "guardian": "Aijaz Ahmad Wani", "motherName": "Rifat Begum", "dob": "26-02-2018", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_383", "admNo": "383", "name": "Burhan Aijaz", "className": "4th", "guardian": "Aijaz Ahmad Dar", "motherName": "Jamsheeda", "dob": "28-05-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_384", "admNo": "384", "name": "Aisha Lateef", "className": "4th", "guardian": "Lateef Ahmad Wani", "motherName": "Naseema Begum", "dob": "13-05-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_387", "admNo": "387", "name": "Aamina Qayoom", "className": "4th", "guardian": "Abdul Qayoom Mir", "motherName": "Mehbooba Begum", "dob": "25-05-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_388", "admNo": "388", "name": "Momin Mushtaq", "className": "4th", "guardian": "Mushtaq Ahmad Ganie", "motherName": "Nelofar", "dob": "03-08-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_4th_390", "admNo": "390", "name": "Mohammad Fawad Dar", "className": "4th", "guardian": "Shabir Ahmad Dar", "motherName": "Jabeena", "dob": "18-04-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_4th_391", "admNo": "391", "name": "Mahroosa Mushtaq", "className": "4th", "guardian": "Mushtaq Ahmad Wani", "motherName": "Rozeena Begum", "dob": "30-12-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_392", "admNo": "392", "name": "Burhan Majeed", "className": "4th", "guardian": "Abdul Majeed Mir", "motherName": "Rayeesa Begum", "dob": "07-02-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_4th_415", "admNo": "415", "name": "Mohammad Azhar Mir", "className": "4th", "guardian": "Irshad Ahmad Mir", "motherName": "Sumeena Begum", "dob": "21-08-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_4th_416", "admNo": "416", "name": "Soliha Irshad", "className": "4th", "guardian": "Irshad Ahmad Mir", "motherName": "Gulshana", "dob": "05-04-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt-01_4th_433", "admNo": "433", "name": "Imrose Sajad Wani", "className": "4th", "guardian": "Sajad Ahmad Wani", "motherName": "Zameeda Begum", "dob": "28-07-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_369", "admNo": "369", "name": "Zuhaib Mohsin", "className": "5th", "guardian": "Mohsin Hassan Wani", "motherName": "Maqsooda Begum", "dob": "07-11-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_370", "admNo": "370", "name": "Huzaif Mehraj", "className": "5th", "guardian": "Mehraj-ud-din Wani", "motherName": "Rifat Begum", "dob": "05-11-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_371", "admNo": "371", "name": "Asima Aijaz", "className": "5th", "guardian": "Aijaz Ahmad Yatoo", "motherName": "Gulshana Begum", "dob": "17-04-2018", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_372", "admNo": "372", "name": "Usman Hilal", "className": "5th", "guardian": "Hilal Ahmad Mir", "motherName": "Meema Bano", "dob": "21-11-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_373", "admNo": "373", "name": "Aqsa Naseer", "className": "5th", "guardian": "Naseer Ahmad Yatoo", "motherName": "Nusrat Begum", "dob": "17-12-2015", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_374", "admNo": "374", "name": "Sana Sameer", "className": "5th", "guardian": "Sameer Ahmad Wani", "motherName": "Aasiya Begum", "dob": "18-02-2016", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_375", "admNo": "375", "name": "Sobiha Yatoo", "className": "5th", "guardian": "Ghulam Ahmad Yatoo", "motherName": "Fatima Begum", "dob": "28-04-2016", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_355", "admNo": "355", "name": "Humaira Mudasir", "className": "6th", "guardian": "Mudasir Ahmad Wani", "motherName": "Yasmeena Begum", "dob": "22-04-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_356", "admNo": "356", "name": "Aayat Mehraj", "className": "6th", "guardian": "Mehraj-ud-din Bhat", "motherName": "Afroza", "dob": "30-07-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_357", "admNo": "357", "name": "Toiba Aashiq", "className": "6th", "guardian": "Aashiq Rashid Ganaie", "motherName": "Firdousa Begum", "dob": "15-05-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_358", "admNo": "358", "name": "Hazim Tariq", "className": "6th", "guardian": "Tariq Ahmad Dar", "motherName": "Shahzada Begum", "dob": "27-07-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_359", "admNo": "359", "name": "Mohammad Hazim Wani", "className": "6th", "guardian": "Farooq Ahmad Wani", "motherName": "Mumtaza Begum", "dob": "20-05-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_360", "admNo": "360", "name": "Aaberu Reyaz", "className": "6th", "guardian": "Reyaz Ahmad Mir", "motherName": "Tahira Begum", "dob": "07-10-2014", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_362", "admNo": "362", "name": "Aiman Shafi", "className": "6th", "guardian": "Mohammad Shafi Wani", "motherName": "Shaheena Begum", "dob": "08-04-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_363", "admNo": "363", "name": "Merab Mushtaq", "className": "6th", "guardian": "Mushtaq Ahmad Ganie", "motherName": "Nelofar Begum", "dob": "06-04-2014", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_364", "admNo": "364", "name": "Saniah Waseem", "className": "6th", "guardian": "Waseem Akbar Wani", "motherName": "Mubeena Begum", "dob": "09-11-2016", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_366", "admNo": "366", "name": "Azim Nabi", "className": "6th", "guardian": "Ghulam Nabi Malik", "motherName": "Shaheena Begum", "dob": "03-02-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_367", "admNo": "367", "name": "Muhammad Haziq Mir", "className": "6th", "guardian": "Mushtaq Ahmad Mir", "motherName": "Nayeema", "dob": "27-09-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_377", "admNo": "377", "name": "Uzair Farooq Wani", "className": "6th", "guardian": "Farooq Ahmad Wani", "motherName": "Lateefa Begum", "dob": "09-09-2017", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_161", "admNo": "161", "name": "Muqadas Javid", "className": "7th", "guardian": "Javid Ahmad Yatoo", "motherName": "Posha Begum", "dob": "25-07-2016", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_162", "admNo": "162", "name": "Momin Irshad", "className": "7th", "guardian": "Irshad Ahmad Mir", "motherName": "Gulshana", "dob": "27-03-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_163", "admNo": "163", "name": "Aqsa Majeed", "className": "7th", "guardian": "Abdul Majeed Wani", "motherName": "Afroza Begum", "dob": "10-08-2016", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_164", "admNo": "164", "name": "Mir Kifayat Naseer", "className": "7th", "guardian": "Naseer Ahmad Mir", "motherName": "Afroza Begum", "dob": "11-08-2016", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_165", "admNo": "165", "name": "Shamikha Samee", "className": "7th", "guardian": "Samee Ullah Wani", "motherName": "Mysara Amin", "dob": "18-08-2014", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_166", "admNo": "166", "name": "Areesha Muzzafar", "className": "7th", "guardian": "Mohd Muzzafar Wani", "motherName": "Kulsuma Begum", "dob": "27-02-2015", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_167", "admNo": "167", "name": "Safiya Sameer", "className": "7th", "guardian": "Sameer Ahmad Wani", "motherName": "Asiya Begum", "dob": "04-04-2014", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_168", "admNo": "168", "name": "Midhat Mushtaq", "className": "7th", "guardian": "Mushtaq Ahmad Wani", "motherName": "Rozeena Begum", "dob": "15-05-2013", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_169", "admNo": "169", "name": "Azra Ashraf", "className": "7th", "guardian": "Mohammad Ashraf Ganie", "motherName": "Ulfat Begum", "dob": "23-07-2017", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_170", "admNo": "170", "name": "Junaid Rafi", "className": "7th", "guardian": "Mohd Rafi Ganai", "motherName": "Visha Begum", "dob": "08-07-2013", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_171", "admNo": "171", "name": "Falak Rafi", "className": "7th", "guardian": "Mohd Rafi Ganaie", "motherName": "Visha Begum", "dob": "08-07-2013", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_172", "admNo": "172", "name": "Zubair Ahmad Mir", "className": "7th", "guardian": "Ghulam Mohd Mir", "motherName": "Haneefa Begum", "dob": "01-01-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_151", "admNo": "151", "name": "Andleeb Sajad", "className": "8th", "guardian": "Sajad Ahmad Wani", "motherName": "Zameeda Begum", "dob": "15-07-2015", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_152", "admNo": "152", "name": "Aqeela Naseer", "className": "8th", "guardian": "Naseer Ahmad Wani", "motherName": "Jawhara Begum", "dob": "13-05-2015", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_153", "admNo": "153", "name": "Arbeena Javid", "className": "8th", "guardian": "Javid Ahmad Ganaie", "motherName": "Aarifa Begum", "dob": "21-07-2015", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_154", "admNo": "154", "name": "Hashim Hilal Ganaie", "className": "8th", "guardian": "Hilal Ahmad Ganaie", "motherName": "Dilroza Begum", "dob": "21-06-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_155", "admNo": "155", "name": "Tazim Imtiyaz", "className": "8th", "guardian": "Imtiyaz Ahmad Wani", "motherName": "Jabeena Begum", "dob": "02-03-2013", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_156", "admNo": "156", "name": "Shahid Nabi", "className": "8th", "guardian": "Ghulam Nabi Ahanger", "motherName": "Nasreena Begum", "dob": "20-07-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_157", "admNo": "157", "name": "Waris Muzaffar Mir", "className": "8th", "guardian": "Mohammad Muzaffar Mir", "motherName": "Maryama Begum", "dob": "29-07-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_158", "admNo": "158", "name": "Aafiya Farooq", "className": "8th", "guardian": "Farooq Ahmad Wani", "motherName": "Mumtaza Akhtar", "dob": "13-07-2014", "gender": "Female", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_159", "admNo": "159", "name": "Bhat Ayaan Gul", "className": "8th", "guardian": "Ghulam Mohammad Bhat", "motherName": "Naseema Begum", "dob": "04-08-2015", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_160", "admNo": "160", "name": "Danish Ashraf Ganie", "className": "8th", "guardian": "Mohammad Ashraf Ganie", "motherName": "Mumtaza Begum", "dob": "31-03-2013", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}, {"id": "abmt_173", "admNo": "173", "name": "Furqan Ahmad Wani", "className": "8th", "guardian": "Javid Ahmad Wani", "motherName": "Jameela Begum", "dob": "05-09-2013", "gender": "Male", "phone": "", "monthlyFee": 0, "feeStatus": "Pending", "feeMonth": "Session 2026-27", "receiptNo": "", "paidDate": ""}], "attendance": {}, "diaries": [], "marks": {}, "homeworkDone": {}}, "ALAMDAR-03": {"code": "ALAMDAR-03", "name": "Alamdar Inst. Of Edu.", "meta": "Hamray • Classes Nursery to 5th • Session 2026-27", "status": "Active", "pins": {"admin": "1234", "teacher": "2222", "parent": "0000"}, "receiptCounter": 100, "timetable": [], "staffCheckins": [], "students": [], "attendance": {}, "diaries": [], "marks": {}, "homeworkDone": {}}}};
 
-      const DEFAULT_CLOUD_CFG = { provider: 'firebase', firebaseUrl: 'https://edupulse-mw-default-rtdb.asia-southeast1.firebasedatabase.app', firebaseAuth: '', supabaseUrl: '', supabaseKey: '' };
+      const DEFAULT_CLOUD_CFG = {
+        provider: 'firebase',
+        firebaseUrl: 'https://edupulse-mw-default-rtdb.asia-southeast1.firebasedatabase.app',
+        firebaseAuth: '',
+        supabaseUrl: '',
+        supabaseKey: ''
+      };
 
       let platform = normalizePlatform(loadLocal(STORAGE_KEY, DEFAULT_PLATFORM));
       let cloudCfg = loadLocal(CLOUD_CFG_KEY, DEFAULT_CLOUD_CFG);
@@ -914,8 +941,17 @@
       let currentTeacherTab = 'attendance';
       let pendingDeleteId = null;
       let lastDocumentCopyText = '';
+      let lastDocumentPrintTitle = 'EduPulse_Document';
       let chartEnrollment = null;
       let chartFees = null;
+
+      function fbKey(str) {
+        return String(str || '')
+          .trim()
+          .toLowerCase()
+          .replace(/[.#$\[\]\/\s]+/g, '_')
+          .replace(/^_+|_+$/g, '') || 'item';
+      }
 
       function toArraySafe(val) {
         if (Array.isArray(val)) return val.filter((x) => x !== null && x !== undefined);
@@ -923,21 +959,76 @@
         return [];
       }
 
+      function dedupeById(arr) {
+        const map = new Map();
+        arr.forEach((item, idx) => {
+          if (!item || typeof item !== 'object') return;
+          const key = item.id || `row_${idx}`;
+          map.set(key, item);
+        });
+        return Array.from(map.values());
+      }
+
+      function deduplicateStudents(students, schoolCode) {
+        const schoolSlug = fbKey(schoolCode || 'sch').replace(/_/g, '');
+        const exactIndexMap = new Map();
+        const seenIds = new Set();
+        const cleaned = [];
+
+        students.forEach((raw, idx) => {
+          if (!raw || typeof raw !== 'object') return;
+          const st = { ...raw };
+          const exactSig = `${st.id || ''}|${(st.name || '').trim().toLowerCase()}|${st.className || ''}|${st.admNo || ''}`;
+
+          if (exactIndexMap.has(exactSig)) {
+            const existingIdx = exactIndexMap.get(exactSig);
+            cleaned[existingIdx] = { ...st, id: cleaned[existingIdx].id };
+            return;
+          }
+
+          if (!st.id || seenIds.has(st.id)) {
+            const clsSlug = fbKey(st.className || 'cls');
+            const admSlug = fbKey(st.admNo || idx);
+            let candidate = `${schoolSlug}_${clsSlug}_${admSlug}`;
+            let n = 2;
+            while (seenIds.has(candidate)) {
+              candidate = `${schoolSlug}_${clsSlug}_${admSlug}_${n++}`;
+            }
+            st.id = candidate;
+          }
+          seenIds.add(st.id);
+          exactIndexMap.set(exactSig, cleaned.length);
+          cleaned.push(st);
+        });
+
+        return cleaned;
+      }
+
+      function toIdMap(arr) {
+        const out = Object.create(null);
+        (arr || []).forEach((item, idx) => {
+          if (!item || typeof item !== 'object') return;
+          const key = fbKey(item.id || `item_${idx}`);
+          out[key] = item;
+        });
+        return out;
+      }
+
       function normalizeSchool(sc) {
         if (!sc || typeof sc !== 'object') return sc;
-        sc.students = toArraySafe(sc.students);
-        sc.timetable = toArraySafe(sc.timetable);
-        sc.diaries = toArraySafe(sc.diaries);
-        sc.staffCheckins = toArraySafe(sc.staffCheckins);
+        sc.students = deduplicateStudents(toArraySafe(sc.students), sc.code);
+        sc.timetable = dedupeById(toArraySafe(sc.timetable));
+        sc.diaries = dedupeById(toArraySafe(sc.diaries));
+        sc.staffCheckins = dedupeById(toArraySafe(sc.staffCheckins));
         sc.attendance = (sc.attendance && typeof sc.attendance === 'object' && !Array.isArray(sc.attendance)) ? sc.attendance : {};
         sc.marks = (sc.marks && typeof sc.marks === 'object' && !Array.isArray(sc.marks)) ? sc.marks : {};
         sc.homeworkDone = (sc.homeworkDone && typeof sc.homeworkDone === 'object' && !Array.isArray(sc.homeworkDone)) ? sc.homeworkDone : {};
         sc.pins = (sc.pins && typeof sc.pins === 'object') ? sc.pins : { admin: '1234', teacher: '2222', parent: '0000' };
         sc.teacherPins = (sc.teacherPins && typeof sc.teacherPins === 'object') ? sc.teacherPins : {};
-        // Only Firebase-incompatible names travel as values rather than keys.
+        // Restore Firebase-incompatible teacher names stored as entries
         for (const entry of toArraySafe(sc.teacherPinEntries)) {
-          if (entry && typeof entry.name === 'string' && typeof entry.pin === 'string') {
-            Object.defineProperty(sc.teacherPins, entry.name, { value: entry.pin, enumerable: true, writable: true, configurable: true });
+          if (entry && typeof entry.name === 'string' && entry.pin != null) {
+            Object.defineProperty(sc.teacherPins, entry.name, { value: String(entry.pin), enumerable: true, writable: true, configurable: true });
           }
         }
         delete sc.teacherPinEntries;
@@ -969,6 +1060,7 @@
       function saveLocal() {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(platform)); } catch (err) {}
       }
+
       function saveCloudCfgLocal() {
         try { localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudCfg)); } catch (err) {}
       }
@@ -990,6 +1082,7 @@
           fallbackCopy(text, successMsg);
         }
       }
+
       function fallbackCopy(text, successMsg) {
         const ta = document.createElement('textarea');
         ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
@@ -1019,10 +1112,40 @@
 
       function triggerPrintUniversal() {
         if (window.AndroidBridge && typeof window.AndroidBridge.printPage === 'function') {
-          try { window.AndroidBridge.printPage(); return; } catch (err) {}
+          try {
+            window.AndroidBridge.printPage(lastDocumentPrintTitle || 'EduPulse_Document');
+            return;
+          } catch (err) {
+            try { window.AndroidBridge.printPage(); return; } catch (err2) {}
+          }
         }
         window.print();
       }
+
+      // Android hardware/gesture Back button hook called from MainActivity.java
+      window.handleAndroidBack = function () {
+        const modalIds = [
+          'modalDocumentView', 'modalConfirmDelete', 'modalAddStudent',
+          'modalCloudDb', 'modalEditFee', 'modalBulkClassFee',
+          'modalEditTeacher', 'modalChangePin'
+        ];
+        for (const id of modalIds) {
+          const el = document.getElementById(id);
+          if (el && !el.classList.contains('hidden')) {
+            closeModal(id);
+            return true;
+          }
+        }
+        if (activeSession.role === 'admin' && currentAdminTab !== 'dashboard') {
+          switchAdminSubtab('dashboard');
+          return true;
+        }
+        if (activeSession.role === 'superadmin' && currentSaTab !== 'schools') {
+          switchSaSubtab('schools');
+          return true;
+        }
+        return false;
+      };
 
       // ===================== MULTI-TENANT CLOUD SYNC =====================
       function updateCloudBadge() {
@@ -1049,23 +1172,32 @@
         const entries = [];
         for (const [name, pin] of Object.entries(school.teacherPins || {})) {
           if (!name || /[.#$\[\]\/\x00-\x1f\x7f]/.test(name) || new Blob([name]).size > 768) {
-            entries.push({ name, pin });
+            entries.push({ name, pin: String(pin) });
           } else {
-            safePins[name] = pin;
+            safePins[name] = String(pin);
           }
         }
-        const result = { ...school, teacherPins: safePins };
+        const result = {
+          ...school,
+          students: toIdMap(school.students),
+          timetable: toIdMap(school.timetable),
+          diaries: toIdMap(school.diaries),
+          staffCheckins: toIdMap(school.staffCheckins),
+          teacherPins: safePins
+        };
         if (entries.length) result.teacherPinEntries = entries;
         return result;
       }
 
       function firebasePlatformPayload(source) {
         const schools = Object.create(null);
-        for (const [code, school] of Object.entries(source.schools)) schools[code] = firebaseSchoolPayload(school);
+        for (const [code, school] of Object.entries(source.schools || {})) {
+          schools[code] = firebaseSchoolPayload(school);
+        }
         return { ...source, schools };
       }
 
-      async function syncModule(subPath, payload, silent) {
+      async function syncModule(subPath, payload, silent, method = 'PUT') {
         saveLocal();
         if (cloudCfg.provider !== 'firebase' || !cloudCfg.firebaseUrl) {
           return pushToCloud(silent);
@@ -1077,11 +1209,9 @@
           if (!base.startsWith('https://')) throw new Error('Invalid Firebase URL');
           const authQ = cloudCfg.firebaseAuth ? `?auth=${encodeURIComponent(cloudCfg.firebaseAuth)}` : '';
           const path = `/schools_platform_v1/schools/${encodeURIComponent(schoolCode)}/${subPath}.json`;
-          const res = await fetch(`${base}${path}${authQ}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
+          const fetchOpts = { method, headers: { 'Content-Type': 'application/json' } };
+          if (method !== 'DELETE') fetchOpts.body = JSON.stringify(payload);
+          const res = await fetch(`${base}${path}${authQ}`, fetchOpts);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           if (!silent) showToast(`Synced ${schoolCode} to Firebase!`, 'success');
           return true;
@@ -1132,11 +1262,46 @@
         return false;
       }
 
+      async function fetchSuperAdminPinFromCloud() {
+        if (cloudCfg.provider !== 'firebase' || !cloudCfg.firebaseUrl) return;
+        try {
+          const base = cloudCfg.firebaseUrl.replace(/\/+$/, '');
+          if (!base.startsWith('https://')) return;
+          const authQ = cloudCfg.firebaseAuth ? `?auth=${encodeURIComponent(cloudCfg.firebaseAuth)}` : '';
+          const res = await fetch(`${base}/schools_platform_v1/superAdminPin.json${authQ}`);
+          if (!res.ok) return;
+          const pin = await res.json();
+          if (pin != null && String(pin).trim()) {
+            platform.superAdminPin = String(pin).trim();
+            saveLocal();
+          }
+        } catch (err) {}
+      }
+
+      async function fetchSingleSchoolFromCloud(schoolCode) {
+        if (cloudCfg.provider !== 'firebase' || !cloudCfg.firebaseUrl || !schoolCode) return null;
+        try {
+          const base = cloudCfg.firebaseUrl.replace(/\/+$/, '');
+          if (!base.startsWith('https://')) return null;
+          const authQ = cloudCfg.firebaseAuth ? `?auth=${encodeURIComponent(cloudCfg.firebaseAuth)}` : '';
+          const res = await fetch(`${base}/schools_platform_v1/schools/${encodeURIComponent(schoolCode)}.json${authQ}`);
+          if (!res.ok) return null;
+          const data = await res.json();
+          if (data && typeof data === 'object' && !Array.isArray(data) && data.code) {
+            platform.schools[schoolCode] = normalizeSchool(data);
+            saveLocal();
+            return platform.schools[schoolCode];
+          }
+        } catch (err) {}
+        return null;
+      }
+
       async function pullFromCloud(silent) {
         if (cloudCfg.provider === 'local') {
           if (!silent) showToast('Configure Firebase or Supabase in Settings first.', 'info');
           return;
         }
+        if (!activeSession.role) return;
         const schoolCode = activeSession.schoolCode;
         const isSchoolScoped = activeSession.role !== 'superadmin' && Boolean(schoolCode);
         try {
@@ -1148,14 +1313,14 @@
             const res = await fetch(`${base}${path}${authQ}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
-            if (isSchoolScoped && data && typeof data === 'object' && !Array.isArray(data)) {
+            if (isSchoolScoped && data && typeof data === 'object' && !Array.isArray(data) && data.code) {
               platform.schools[schoolCode] = normalizeSchool(data);
               saveLocal(); renderAll();
-              if (!silent) showToast(`Pulled ${schoolCode} from Firebase!`, 'success');
+              if (!silent) showToast(`Refreshed ${schoolCode} from Firebase!`, 'success');
             } else if (!isSchoolScoped && data && data.schools) {
               platform = normalizePlatform(data);
               saveLocal(); renderAll();
-              if (!silent) showToast('Pulled all schools from Firebase!', 'success');
+              if (!silent) showToast('Refreshed all schools from Firebase!', 'success');
             }
           } else if (cloudCfg.provider === 'supabase') {
             const base = cloudCfg.supabaseUrl.replace(/\/+$/, '');
@@ -1170,11 +1335,11 @@
               if (isSchoolScoped) platform.schools[schoolCode] = normalizeSchool(rows[0].data);
               else platform = normalizePlatform(rows[0].data);
               saveLocal(); renderAll();
-              if (!silent) showToast('Pulled latest records from Supabase!', 'success');
+              if (!silent) showToast('Refreshed latest records from Supabase!', 'success');
             }
           }
         } catch (err) {
-          if (!silent) showToast(`Cloud pull failed: ${err.message}`, 'error');
+          if (!silent) showToast(`Cloud refresh failed: ${err.message}`, 'error');
         }
       }
 
@@ -1232,7 +1397,7 @@
         }
 
         renderAll();
-        if (cloudCfg.provider !== 'local') pullFromCloud(true);
+        if (cloudCfg.provider !== 'local' && !(opts && opts.skipPull)) pullFromCloud(true);
       }
 
       function logoutToLogin() {
@@ -1268,8 +1433,9 @@
             const opt = document.createElement('option'); opt.value = s; opt.textContent = s; sel.appendChild(opt);
           });
         });
-        document.getElementById('attDateInput').value = TODAY;
-        document.getElementById('diaryDateInput').value = TODAY;
+        const today = getTodayISO();
+        document.getElementById('attDateInput').value = today;
+        document.getElementById('diaryDateInput').value = today;
       }
 
       function populateStudentDropdowns() {
@@ -1310,7 +1476,10 @@
         let totalStu = 0; let totalFees = 0;
         schools.forEach((s) => {
           totalStu += (s.students || []).length;
-          (s.students || []).forEach((st) => { if (st.feeStatus === 'Paid') totalFees += Number(st.monthlyFee) || 0; });
+          (s.students || []).forEach((st) => {
+            const paid = Number(st.totalPaid) || (st.feeStatus === 'Paid' ? (Number(st.monthlyFee) || 0) : 0);
+            totalFees += paid;
+          });
         });
 
         document.getElementById('saKpiTotalSchools').textContent = schools.length;
@@ -1480,23 +1649,30 @@
       // ===================== RENDER: SCHOOL ADMIN =====================
       function renderDashboard() {
         const sc = currentSchool(); if (!sc) return;
+        const today = getTodayISO();
         const total = sc.students.length;
         const uniqueClasses = new Set(sc.students.map((s) => s.className)).size;
         document.getElementById('kpiTotalStudents').textContent = total;
         document.getElementById('kpiClassesCount').textContent = `Across ${uniqueClasses} active class${uniqueClasses === 1 ? '' : 'es'}`;
 
-        const todayMap = (sc.attendance && sc.attendance[TODAY]) || {};
+        const todayMap = (sc.attendance && sc.attendance[today]) || {};
         let present = 0; let absent = 0;
         sc.students.forEach((s) => { if (todayMap[s.id] === 'P') present++; else if (todayMap[s.id] === 'A') absent++; });
         document.getElementById('kpiAttendancePct').textContent = `${total > 0 ? Math.round((present / total) * 100) : 0}%`;
         document.getElementById('kpiAttendanceDetail').textContent = `${present} Present • ${absent} Absent`;
 
         let collected = 0; let pending = 0;
-        sc.students.forEach((s) => { const mFee = Number(s.monthlyFee) || 0; const bal = Number(s.feeBalance) || 0; const paid = Number(s.totalPaid) || (s.feeStatus === 'Paid' ? mFee : 0); collected += paid; pending += (s.feeStatus === 'Paid' ? bal : (mFee + bal)); });
+        sc.students.forEach((s) => {
+          const mFee = Number(s.monthlyFee) || 0;
+          const bal = Number(s.feeBalance) || 0;
+          const paid = Number(s.totalPaid) || (s.feeStatus === 'Paid' ? mFee : 0);
+          collected += paid;
+          pending += (s.feeStatus === 'Paid' ? bal : (mFee + bal));
+        });
         document.getElementById('kpiFeesCollected').textContent = `₹${collected.toLocaleString('en-IN')}`;
         document.getElementById('kpiFeesPending').textContent = `₹${pending.toLocaleString('en-IN')} pending`;
 
-        const todayCheckins = (sc.staffCheckins || []).filter((c) => c.date === TODAY);
+        const todayCheckins = (sc.staffCheckins || []).filter((c) => c.date === today);
         document.getElementById('kpiStaffCheckins').textContent = todayCheckins.length;
         document.getElementById('kpiDiariesSub').textContent = `${sc.diaries.length} daily diaries logged`;
 
@@ -1533,7 +1709,7 @@
         const sc = currentSchool(); if (!sc) return;
         const query = (document.getElementById('studentSearchInput').value || '').trim().toLowerCase();
         const clsFilter = document.getElementById('studentClassFilter').value;
-        const filtered = sc.students.filter((s) => (clsFilter === 'ALL' || s.className === clsFilter) && (!query || s.name.toLowerCase().includes(query) || s.admNo.toLowerCase().includes(query) || s.guardian.toLowerCase().includes(query)));
+        const filtered = sc.students.filter((s) => (clsFilter === 'ALL' || s.className === clsFilter) && (!query || s.name.toLowerCase().includes(query) || String(s.admNo).toLowerCase().includes(query) || (s.guardian || '').toLowerCase().includes(query)));
         document.getElementById('studentsTableBody').innerHTML = !filtered.length
           ? '<tr><td colspan="7" class="py-8 text-center text-slate-400">No students match this filter.</td></tr>'
           : filtered.map((s) => `
@@ -1586,8 +1762,9 @@
       // ===================== RENDER: TEACHER & PARENT =====================
       function renderTeacherCheckInStatus() {
         const sc = currentSchool(); if (!sc) return;
+        const today = getTodayISO();
         const name = activeSession.teacherName || 'Teacher';
-        const match = (sc.staffCheckins || []).find((c) => c.date === TODAY && c.teacher === name);
+        const match = (sc.staffCheckins || []).find((c) => c.date === today && c.teacher === name);
         const statusEl = document.getElementById('teacherCheckInStatus');
         statusEl.textContent = match ? `Punched in at ${match.time} • ${match.location}` : 'Not punched in today';
         statusEl.className = match ? 'text-xs font-semibold text-emerald-700' : 'text-xs text-slate-500';
@@ -1596,7 +1773,7 @@
       function renderAttendanceList() {
         const sc = currentSchool(); if (!sc) return;
         const cls = document.getElementById('attClassSelect').value;
-        const date = document.getElementById('attDateInput').value || TODAY;
+        const date = document.getElementById('attDateInput').value || getTodayISO();
         const students = sc.students.filter((s) => s.className === cls);
         const dayMap = (sc.attendance && sc.attendance[date]) || {};
         document.getElementById('attendanceListContainer').innerHTML = !students.length
@@ -1611,7 +1788,7 @@
       function renderDiaryPreview() {
         const sc = currentSchool(); if (!sc) return;
         const cls = document.getElementById('diaryClassSelect').value;
-        const date = document.getElementById('diaryDateInput').value || TODAY;
+        const date = document.getElementById('diaryDateInput').value || getTodayISO();
         document.getElementById('diaryPreviewSubtitle').textContent = `Class ${cls} • ${date}`;
         const entries = sc.diaries.filter((d) => d.className === cls && d.date === date);
         document.getElementById('diaryEntriesList').innerHTML = !entries.length
@@ -1619,31 +1796,79 @@
           : entries.map((d) => `<div class="py-3 flex items-start justify-between gap-3"><div class="space-y-1"><span class="inline-block px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700">${escapeHtml(d.subject)}</span><p class="text-xs sm:text-sm text-slate-800"><strong>CW:</strong> ${escapeHtml(d.classwork)}</p><p class="text-xs sm:text-sm text-slate-700"><strong>HW:</strong> ${escapeHtml(d.homework)}</p></div><button type="button" class="btn-del-diary text-xs text-rose-500 shrink-0" data-id="${escapeHtml(d.id)}">Delete</button></div>`).join('');
       }
 
+      function wrapCanvasText(ctx, text, maxWidth) {
+        const words = String(text || '').split(/\s+/);
+        const lines = [];
+        let line = '';
+        for (const word of words) {
+          const test = line ? `${line} ${word}` : word;
+          if (ctx.measureText(test).width > maxWidth && line) {
+            lines.push(line);
+            line = word;
+          } else {
+            line = test;
+          }
+        }
+        if (line) lines.push(line);
+        return lines.length ? lines : ['—'];
+      }
+
       function renderDiaryCanvas() {
         const sc = currentSchool(); if (!sc) return;
         const cls = document.getElementById('diaryClassSelect').value;
-        const date = document.getElementById('diaryDateInput').value || TODAY;
+        const date = document.getElementById('diaryDateInput').value || getTodayISO();
         const entries = sc.diaries.filter((d) => d.className === cls && d.date === date);
         if (!entries.length) { showToast('Add at least one diary entry first.', 'error'); return; }
+
         const canvas = document.getElementById('diaryExportCanvas');
-        const width = 900; const height = 210 + entries.length * 115;
-        canvas.width = width; canvas.height = height;
+        const width = 900;
+        const maxTextWidth = width - 104;
+        const lineHeight = 22;
         const ctx = canvas.getContext('2d');
+        ctx.font = '15px Inter, sans-serif';
+
+        // Pre-measure wrapped lines so long homework is never clipped
+        const blocks = entries.map((d) => {
+          const cwLines = wrapCanvasText(ctx, `CW: ${d.classwork}`, maxTextWidth);
+          const hwLines = wrapCanvasText(ctx, `HW: ${d.homework}`, maxTextWidth);
+          const boxHeight = 46 + (cwLines.length + hwLines.length) * lineHeight + 14;
+          return { subject: d.subject, cwLines, hwLines, boxHeight };
+        });
+
+        const totalBlocksHeight = blocks.reduce((acc, b) => acc + b.boxHeight + 14, 0);
+        const height = 160 + totalBlocksHeight + 52;
+        canvas.width = width;
+        canvas.height = height;
+
         ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, width, height);
         ctx.fillStyle = '#047857'; ctx.fillRect(0, 0, width, 125);
         ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px Inter, sans-serif'; ctx.fillText(sc.name, 40, 52);
         ctx.font = '16px Inter, sans-serif'; ctx.fillStyle = '#d1fae5';
         ctx.fillText(`ALL-SUBJECTS DAILY DIARY  •  CLASS ${cls}  •  DATE: ${date}`, 40, 88);
-        let y = 160;
-        entries.forEach((d, idx) => {
-          ctx.fillStyle = idx % 2 === 0 ? '#f8fafc' : '#ffffff'; ctx.fillRect(30, y - 24, width - 60, 100);
-          ctx.strokeStyle = '#e2e8f0'; ctx.strokeRect(30, y - 24, width - 60, 100);
-          ctx.fillStyle = '#059669'; ctx.font = 'bold 18px Inter, sans-serif'; ctx.fillText(d.subject.toUpperCase(), 48, y + 2);
-          ctx.fillStyle = '#0f172a'; ctx.font = '15px Inter, sans-serif'; ctx.fillText(`CW: ${d.classwork.slice(0, 85)}`, 48, y + 30);
-          ctx.fillStyle = '#334155'; ctx.fillText(`HW: ${d.homework.slice(0, 85)}`, 48, y + 56);
-          y += 115;
+
+        let y = 148;
+        blocks.forEach((b, idx) => {
+          ctx.fillStyle = idx % 2 === 0 ? '#f8fafc' : '#ffffff';
+          ctx.fillRect(30, y, width - 60, b.boxHeight);
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.strokeRect(30, y, width - 60, b.boxHeight);
+
+          ctx.fillStyle = '#059669'; ctx.font = 'bold 18px Inter, sans-serif';
+          ctx.fillText(String(b.subject || '').toUpperCase(), 48, y + 28);
+
+          let textY = y + 54;
+          ctx.font = '15px Inter, sans-serif';
+          ctx.fillStyle = '#0f172a';
+          b.cwLines.forEach((ln) => { ctx.fillText(ln, 48, textY); textY += lineHeight; });
+          ctx.fillStyle = '#334155';
+          b.hwLines.forEach((ln) => { ctx.fillText(ln, 48, textY); textY += lineHeight; });
+
+          y += b.boxHeight + 14;
         });
-        ctx.fillStyle = '#64748b'; ctx.font = '13px Inter, sans-serif'; ctx.fillText(sc.meta + '  •  EduPulse by Monotheist MW', 40, height - 24);
+
+        ctx.fillStyle = '#64748b'; ctx.font = '13px Inter, sans-serif';
+        ctx.fillText(sc.meta + '  •  EduPulse by Monotheist MW', 40, height - 22);
+
         const filename = `${sc.code}_Diary_Class_${cls}_${date}.png`;
         const base64Data = canvas.toDataURL('image/png').split(',')[1];
         return { filename, base64Data, caption: `*${sc.name}* — Class ${cls} Daily Diary (${date})` };
@@ -1678,7 +1903,12 @@
       }
 
       function computeGrade(pct) {
-        if (pct >= 90) return 'A+'; if (pct >= 80) return 'A'; if (pct >= 70) return 'B+'; if (pct >= 60) return 'B'; if (pct >= 45) return 'C'; return 'Needs Improvement';
+        if (pct >= 90) return 'A+';
+        if (pct >= 80) return 'A';
+        if (pct >= 70) return 'B+';
+        if (pct >= 60) return 'B';
+        if (pct >= 45) return 'C';
+        return 'Needs Improvement';
       }
 
       function renderMarksForm() {
@@ -1692,18 +1922,73 @@
 
       function updateMarksSummaryLive() {
         let total = 0; let count = 0;
-        document.querySelectorAll('.mark-input').forEach((inp) => { const v = parseFloat(inp.value); if (!isNaN(v)) { total += Math.min(100, Math.max(0, v)); count++; } });
-        const max = SUBJECTS.length * 100; const pct = (total / max) * 100;
+        document.querySelectorAll('.mark-input').forEach((inp) => {
+          const raw = inp.value.trim();
+          if (raw === '') return;
+          const v = parseFloat(raw);
+          if (!isNaN(v)) {
+            total += Math.min(100, Math.max(0, v));
+            count++;
+          }
+        });
+        const max = (count > 0 ? count : SUBJECTS.length) * 100;
+        const pct = max > 0 ? (total / max) * 100 : 0;
         document.getElementById('examSummaryTotal').textContent = `${total} / ${max}`;
         document.getElementById('examSummaryPct').textContent = `${pct.toFixed(1)}%`;
         document.getElementById('examSummaryGrade').textContent = count > 0 ? computeGrade(pct) : '—';
         document.getElementById('examSummaryStatus').textContent = count > 0 ? (pct >= 40 ? 'Promoted' : 'Review Required') : '—';
       }
 
+      function renderParentMarksCard(sc, student, selectedKey) {
+        const termKeys = Object.keys(sc.marks || {}).filter((k) => k.startsWith(`${student.id}__`));
+        const marksBox = document.getElementById('parentMarksSummary');
+        const termSelect = document.getElementById('parentTermSelect');
+        const badge = document.getElementById('parentMarksBadge');
+
+        if (!termKeys.length) {
+          if (termSelect) termSelect.classList.add('hidden');
+          badge.classList.remove('hidden');
+          badge.textContent = 'No Exam Data';
+          marksBox.innerHTML = '<p class="text-sm text-slate-400 py-4 text-center">Marks not published yet.</p>';
+          return;
+        }
+
+        const activeKey = (selectedKey && termKeys.includes(selectedKey)) ? selectedKey : termKeys[0];
+        if (termSelect && termKeys.length > 1) {
+          termSelect.innerHTML = termKeys.map((k) => {
+            const label = k.split('__')[1] || k;
+            return `<option value="${escapeHtml(k)}" ${k === activeKey ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+          }).join('');
+          termSelect.classList.remove('hidden');
+          badge.classList.add('hidden');
+        } else {
+          if (termSelect) termSelect.classList.add('hidden');
+          badge.classList.remove('hidden');
+          badge.textContent = activeKey.split('__')[1] || activeKey;
+        }
+
+        const rec = sc.marks[activeKey] || {};
+        const enteredSubjects = SUBJECTS.filter((sub) => rec[sub] !== undefined && rec[sub] !== '');
+        const listToShow = enteredSubjects.length ? enteredSubjects : SUBJECTS;
+        let sum = 0;
+        const rows = listToShow.map((sub) => {
+          const m = Math.min(100, Math.max(0, Number(rec[sub]) || 0));
+          sum += m;
+          return `<div class="flex justify-between py-1.5 border-b border-slate-100 text-xs sm:text-sm"><span class="text-slate-600">${escapeHtml(sub)}</span><span class="font-semibold text-slate-900">${m} / 100</span></div>`;
+        }).join('');
+        const max = listToShow.length * 100;
+        const pct = max > 0 ? (sum / max) * 100 : 0;
+        marksBox.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6">${rows}</div><div class="mt-4 p-3 rounded-xl bg-emerald-50 flex flex-wrap justify-between gap-2 text-sm font-bold text-emerald-900"><span>Grand Total: ${sum} / ${max}</span><span>${pct.toFixed(1)}% • Grade ${computeGrade(pct)}</span></div>`;
+      }
+
       function renderParentPortal() {
         const sc = currentSchool(); if (!sc) return;
-        const student = sc.students.find((s) => s.id === activeSession.studentId) || sc.students[0];
-        if (!student) return;
+        const student = sc.students.find((s) => s.id === activeSession.studentId);
+        if (!student) {
+          showToast('Student record not found. Please sign in again.', 'error');
+          logoutToLogin();
+          return;
+        }
         document.getElementById('parentAdmBadge').textContent = student.admNo;
         document.getElementById('parentClassBadge').textContent = `Class ${student.className}`;
         document.getElementById('parentStudentName').textContent = student.name;
@@ -1733,19 +2018,8 @@
           }).join('');
         document.getElementById('parentHwProgress').textContent = `${doneCount} / ${classDiaries.length} Done`;
 
-        const termKeys = Object.keys(sc.marks || {}).filter((k) => k.startsWith(`${student.id}__`));
-        const marksBox = document.getElementById('parentMarksSummary');
-        if (!termKeys.length) {
-          document.getElementById('parentMarksBadge').textContent = 'No Exam Data';
-          marksBox.innerHTML = '<p class="text-sm text-slate-400 py-4 text-center">Marks not published yet.</p>';
-        } else {
-          const activeKey = termKeys[0]; const rec = sc.marks[activeKey];
-          document.getElementById('parentMarksBadge').textContent = activeKey.split('__')[1];
-          let sum = 0;
-          const rows = SUBJECTS.map((sub) => { const m = Number(rec[sub]) || 0; sum += m; return `<div class="flex justify-between py-1.5 border-b border-slate-100 text-xs sm:text-sm"><span class="text-slate-600">${escapeHtml(sub)}</span><span class="font-semibold text-slate-900">${m} / 100</span></div>`; }).join('');
-          const pct = (sum / (SUBJECTS.length * 100)) * 100;
-          marksBox.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6">${rows}</div><div class="mt-4 p-3 rounded-xl bg-emerald-50 flex flex-wrap justify-between gap-2 text-sm font-bold text-emerald-900"><span>Grand Total: ${sum} / ${SUBJECTS.length * 100}</span><span>${pct.toFixed(1)}% • Grade ${computeGrade(pct)}</span></div>`;
-        }
+        const termSel = document.getElementById('parentTermSelect');
+        renderParentMarksCard(sc, student, termSel ? termSel.value : null);
       }
 
       // ===================== MODALS & RENDER ALL =====================
@@ -1754,8 +2028,11 @@
 
       function openReceiptModal(student) {
         const sc = currentSchool(); if (!sc) return;
-        lastDocumentCopyText = `*${sc.name}*\nFee Receipt: ${student.receiptNo}\nStudent: ${student.name} (${student.admNo}, Class ${student.className})\nMonth: ${student.feeMonth}\nAmount Paid: ₹${student.monthlyFee}\nDate: ${student.paidDate}`;
-        document.getElementById('documentViewContent').innerHTML = `<div class="text-center border-b border-slate-200 pb-3"><h2 class="text-lg font-extrabold text-emerald-800">${escapeHtml(sc.name)}</h2><p class="text-xs text-slate-500">${escapeHtml(sc.meta)}</p><span class="inline-block mt-2 px-3 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">OFFICIAL FEE RECEIPT</span></div><dl class="space-y-2 text-sm mt-4"><div class="flex justify-between"><dt class="text-slate-500">Receipt No</dt><dd class="font-mono font-bold">${escapeHtml(student.receiptNo)}</dd></div><div class="flex justify-between"><dt class="text-slate-500">Student</dt><dd class="font-bold">${escapeHtml(student.name)} (${escapeHtml(student.admNo)})</dd></div><div class="flex justify-between"><dt class="text-slate-500">Class / Month</dt><dd>Class ${escapeHtml(student.className)} • ${escapeHtml(student.feeMonth)}</dd></div><div class="flex justify-between pt-3 border-t border-slate-200 text-base"><dt class="font-bold">Amount Paid</dt><dd class="font-extrabold text-emerald-700">₹${Number(student.monthlyFee).toLocaleString('en-IN')}</dd></div></dl>`;
+        const paidAmt = Number(student.lastPaymentAmount) || Number(student.monthlyFee) || 0;
+        const remBal = Number(student.feeBalance) || 0;
+        lastDocumentPrintTitle = `FeeReceipt_${student.receiptNo || student.admNo}`;
+        lastDocumentCopyText = `*${sc.name}*\nFee Receipt: ${student.receiptNo}\nStudent: ${student.name} (${student.admNo}, Class ${student.className})\nMonth: ${student.feeMonth}\nAmount Paid: ₹${paidAmt}\nRemaining Balance: ₹${remBal}\nDate: ${student.paidDate}`;
+        document.getElementById('documentViewContent').innerHTML = `<div class="text-center border-b border-slate-200 pb-3"><h2 class="text-lg font-extrabold text-emerald-800">${escapeHtml(sc.name)}</h2><p class="text-xs text-slate-500">${escapeHtml(sc.meta)}</p><span class="inline-block mt-2 px-3 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">OFFICIAL FEE RECEIPT</span></div><dl class="space-y-2 text-sm mt-4"><div class="flex justify-between"><dt class="text-slate-500">Receipt No</dt><dd class="font-mono font-bold">${escapeHtml(student.receiptNo)}</dd></div><div class="flex justify-between"><dt class="text-slate-500">Date</dt><dd>${escapeHtml(student.paidDate || getTodayISO())}</dd></div><div class="flex justify-between"><dt class="text-slate-500">Student</dt><dd class="font-bold">${escapeHtml(student.name)} (${escapeHtml(student.admNo)})</dd></div><div class="flex justify-between"><dt class="text-slate-500">Class / Period</dt><dd>Class ${escapeHtml(student.className)} • ${escapeHtml(student.feeMonth)}</dd></div><div class="flex justify-between"><dt class="text-slate-500">Remaining Balance</dt><dd class="font-semibold ${remBal > 0 ? 'text-rose-600' : 'text-slate-700'}">₹${remBal.toLocaleString('en-IN')}</dd></div><div class="flex justify-between pt-3 border-t border-slate-200 text-base"><dt class="font-bold">Amount Paid</dt><dd class="font-extrabold text-emerald-700">₹${paidAmt.toLocaleString('en-IN')}</dd></div></dl>`;
         openModal('modalDocumentView');
       }
 
@@ -1765,10 +2042,21 @@
         const term = document.getElementById('examTermSelect').value;
         if (!student) return;
         let sum = 0; const rows = [];
-        document.querySelectorAll('.mark-input').forEach((inp) => { const v = Math.min(100, Math.max(0, parseFloat(inp.value) || 0)); sum += v; rows.push({ sub: inp.getAttribute('data-subject'), val: v }); });
-        const max = SUBJECTS.length * 100; const pct = (sum / max) * 100;
-        lastDocumentCopyText = `*${sc.name} — ${term} Marks Card*\nStudent: ${student.name} (${student.admNo})\nTotal: ${sum}/${max} (${pct.toFixed(1)}%) • Grade ${computeGrade(pct)}`;
-        document.getElementById('documentViewContent').innerHTML = `<div class="text-center border-b border-slate-200 pb-3"><h2 class="text-lg font-extrabold text-emerald-800">${escapeHtml(sc.name)}</h2><p class="text-xs text-slate-500">${escapeHtml(sc.meta)}</p><span class="inline-block mt-2 px-3 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">DIGITAL MARKS CARD — ${escapeHtml(term.toUpperCase())}</span></div><table class="w-full text-xs sm:text-sm mt-3"><thead><tr class="border-b text-slate-500"><th class="py-1.5 text-left">Subject</th><th class="py-1.5 text-right">Marks</th><th class="py-1.5 text-right">Max</th></tr></thead><tbody class="divide-y">${rows.map((r) => `<tr><td class="py-1.5">${escapeHtml(r.sub)}</td><td class="py-1.5 text-right font-semibold">${r.val}</td><td class="py-1.5 text-right text-slate-400">100</td></tr>`).join('')}</tbody></table><div class="mt-3 p-3 rounded-xl bg-emerald-50 flex justify-between text-xs sm:text-sm font-bold text-emerald-900"><span>Total: ${sum}/${max} (${pct.toFixed(1)}%)</span><span>Grade ${computeGrade(pct)}</span></div>`;
+        document.querySelectorAll('.mark-input').forEach((inp) => {
+          const raw = inp.value.trim();
+          if (raw === '') return;
+          const v = Math.min(100, Math.max(0, parseFloat(raw) || 0));
+          sum += v;
+          rows.push({ sub: inp.getAttribute('data-subject'), val: v });
+        });
+        if (!rows.length) {
+          SUBJECTS.forEach((sub) => rows.push({ sub, val: 0 }));
+        }
+        const max = rows.length * 100;
+        const pct = max > 0 ? (sum / max) * 100 : 0;
+        lastDocumentPrintTitle = `MarksCard_${student.className}_${student.name}_${term}`;
+        lastDocumentCopyText = `*${sc.name} — ${term} Marks Card*\nStudent: ${student.name} (${student.admNo}, Class ${student.className})\nTotal: ${sum}/${max} (${pct.toFixed(1)}%) • Grade ${computeGrade(pct)}`;
+        document.getElementById('documentViewContent').innerHTML = `<div class="text-center border-b border-slate-200 pb-3"><h2 class="text-lg font-extrabold text-emerald-800">${escapeHtml(sc.name)}</h2><p class="text-xs text-slate-500">${escapeHtml(sc.meta)}</p><span class="inline-block mt-2 px-3 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">DIGITAL MARKS CARD — ${escapeHtml(term.toUpperCase())}</span></div><div class="flex justify-between text-xs text-slate-600 mt-3 pb-2 border-b border-slate-100"><span><strong>Student:</strong> ${escapeHtml(student.name)}</span><span><strong>Adm:</strong> ${escapeHtml(student.admNo)} • <strong>Class:</strong> ${escapeHtml(student.className)}</span></div><table class="w-full text-xs sm:text-sm mt-3"><thead><tr class="border-b text-slate-500"><th class="py-1.5 text-left">Subject</th><th class="py-1.5 text-right">Marks</th><th class="py-1.5 text-right">Max</th></tr></thead><tbody class="divide-y">${rows.map((r) => `<tr><td class="py-1.5">${escapeHtml(r.sub)}</td><td class="py-1.5 text-right font-semibold">${r.val}</td><td class="py-1.5 text-right text-slate-400">100</td></tr>`).join('')}</tbody></table><div class="mt-3 p-3 rounded-xl bg-emerald-50 flex justify-between text-xs sm:text-sm font-bold text-emerald-900"><span>Total: ${sum}/${max} (${pct.toFixed(1)}%)</span><span>Grade ${computeGrade(pct)}</span></div>`;
         openModal('modalDocumentView');
       }
 
@@ -1854,38 +2142,60 @@
           });
         });
 
-        document.getElementById('formLogin').addEventListener('submit', (e) => {
+        document.getElementById('formLogin').addEventListener('submit', async (e) => {
           e.preventDefault();
           const pin = document.getElementById('loginPinInput').value.trim();
           const err = document.getElementById('loginErrorMsg');
+          const submitBtn = e.target.querySelector('button[type="submit"]');
           err.classList.add('hidden');
 
           if (loginRoleSelected === 'superadmin') {
-            if (pin !== platform.superAdminPin) { err.textContent = 'Incorrect Founder / Super Admin PIN.'; err.classList.remove('hidden'); return; }
+            if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Checking...'; }
+            try { await fetchSuperAdminPinFromCloud(); } finally {
+              if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Sign In'; }
+            }
+            if (pin !== String(platform.superAdminPin)) {
+              err.textContent = 'Incorrect Founder / Super Admin PIN.';
+              err.classList.remove('hidden');
+              return;
+            }
             enterPortal('superadmin');
             return;
           }
 
           const code = document.getElementById('loginSchoolCodeInput').value.trim().toUpperCase();
+          if (!code) { err.textContent = 'Please enter your School Code.'; err.classList.remove('hidden'); return; }
+
+          if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Checking...'; }
+          try { await fetchSingleSchoolFromCloud(code); } finally {
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Sign In'; }
+          }
+
           const sc = platform.schools[code];
           if (!sc) { err.textContent = `School Code "${code}" not found.`; err.classList.remove('hidden'); return; }
           if (sc.status === 'Paused') { err.textContent = `${sc.name} is currently paused. Contact the Platform Founder.`; err.classList.remove('hidden'); return; }
 
           if (loginRoleSelected === 'admin') {
-            if (pin !== sc.pins.admin) { err.textContent = 'Incorrect Admin PIN.'; err.classList.remove('hidden'); return; }
-            enterPortal('admin', { schoolCode: code });
+            if (pin !== String(sc.pins.admin)) { err.textContent = 'Incorrect Admin PIN.'; err.classList.remove('hidden'); return; }
+            enterPortal('admin', { schoolCode: code, skipPull: true });
           } else if (loginRoleSelected === 'teacher') {
-            const tName = document.getElementById('loginTeacherNameInput').value.trim() || 'Class Teacher';
-            const customPin = sc.teacherPins && sc.teacherPins[tName];
-            const validPin = customPin || sc.pins.teacher;
-            if (pin !== validPin && pin !== sc.pins.teacher) { err.textContent = 'Incorrect Teacher PIN.'; err.classList.remove('hidden'); return; }
-            enterPortal('teacher', { schoolCode: code, teacherName: tName });
+            const tName = document.getElementById('loginTeacherNameInput').value.trim();
+            if (!tName) { err.textContent = 'Please enter your Teacher Name.'; err.classList.remove('hidden'); return; }
+            const pinEntry = Object.entries(sc.teacherPins || {}).find(([k]) => k.trim().toLowerCase() === tName.toLowerCase());
+            const ttMatch = (sc.timetable || []).find((t) => (t.teacher || '').trim().toLowerCase() === tName.toLowerCase());
+            const canonicalName = (pinEntry && pinEntry[0]) || (ttMatch && ttMatch.teacher) || tName;
+            const validPin = pinEntry ? String(pinEntry[1]) : String(sc.pins.teacher);
+            if (pin !== validPin) { err.textContent = 'Incorrect Teacher PIN.'; err.classList.remove('hidden'); return; }
+            enterPortal('teacher', { schoolCode: code, teacherName: canonicalName, skipPull: true });
           } else {
             const adm = document.getElementById('loginAdmNoInput').value.trim().toLowerCase();
-            const stu = sc.students.find((s) => s.admNo.toLowerCase() === adm);
-            const validParentPin = (stu && stu.parentPin) ? stu.parentPin : sc.pins.parent;
-            if (!stu || (pin !== validParentPin && pin !== sc.pins.parent)) { err.textContent = 'Invalid Admission No or Parent PIN.'; err.classList.remove('hidden'); return; }
-            enterPortal('parent', { schoolCode: code, studentId: stu.id });
+            const matches = sc.students.filter((s) => String(s.admNo).trim().toLowerCase() === adm);
+            if (matches.length === 0) { err.textContent = 'Admission No not found.'; err.classList.remove('hidden'); return; }
+            if (matches.length > 1) { err.textContent = `Multiple students share Admission No "${adm}". Contact school admin to assign unique admission numbers.`; err.classList.remove('hidden'); return; }
+            const stu = matches[0];
+            const validParentPin = stu.parentPin ? String(stu.parentPin) : String(sc.pins.parent);
+            if (pin !== validParentPin) { err.textContent = 'Incorrect Parent PIN.'; err.classList.remove('hidden'); return; }
+            enterPortal('parent', { schoolCode: code, studentId: stu.id, skipPull: true });
           }
         });
 
@@ -1903,6 +2213,7 @@
             meta: document.getElementById('newSchoolMeta').value.trim(),
             status: 'Active',
             pins: { admin: document.getElementById('newSchoolAdminPin').value.trim() || '1234', teacher: '2222', parent: '0000' },
+            teacherPins: {},
             receiptCounter: 100, timetable: [], staffCheckins: [], students: [], attendance: {}, diaries: [], marks: {}, homeworkDone: {}
           };
           e.target.reset();
@@ -1942,7 +2253,7 @@
           const subj = document.getElementById('saNewTeacherSubject').value.trim();
           const pin = document.getElementById('saNewTeacherPin').value.trim();
           if (!sc.timetable) sc.timetable = [];
-          sc.timetable.push({ id: `tt_${Date.now()}`, teacher: name, className: cls, subject: subj });
+          sc.timetable.push({ id: `tt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, teacher: name, className: cls, subject: subj });
           if (pin) {
             if (!sc.teacherPins) sc.teacherPins = {};
             sc.teacherPins[name] = pin;
@@ -2072,7 +2383,8 @@
         document.getElementById('btnOpenCloudModal').addEventListener('click', openCloudSetup);
         document.getElementById('btnBannerCloudSetup').addEventListener('click', openCloudSetup);
         document.getElementById('btnSaCloudConfig').addEventListener('click', openCloudSetup);
-        document.getElementById('btnSyncNow').addEventListener('click', () => pushToCloud(false));
+        // Safe refresh: pulls latest cloud data without overwriting Firebase with stale cache
+        document.getElementById('btnSyncNow').addEventListener('click', () => pullFromCloud(false));
         document.querySelectorAll('.provider-btn').forEach((b) => b.addEventListener('click', () => selectCloudProviderUI(b.getAttribute('data-provider'))));
         document.getElementById('btnCopySql').addEventListener('click', () => copyText(document.getElementById('supabaseSqlSnippet').textContent, 'Supabase SQL copied!'));
 
@@ -2113,7 +2425,7 @@
         });
 
         document.getElementById('btnExportJson').addEventListener('click', () => {
-          saveFileUniversal(`edupulse_backup_${TODAY}.json`, JSON.stringify(platform, null, 2), 'application/json', false);
+          saveFileUniversal(`edupulse_backup_${getTodayISO()}.json`, JSON.stringify(platform, null, 2), 'application/json', false);
         });
         document.getElementById('importJsonInput').addEventListener('change', (e) => {
           const file = e.target.files && e.target.files[0]; if (!file) return;
@@ -2136,23 +2448,49 @@
         });
         document.getElementById('formAddStudent').addEventListener('submit', (e) => {
           e.preventDefault(); const sc = currentSchool(); if (!sc) return;
-          sc.students.push({
-            id: `stu_${Date.now()}`, admNo: document.getElementById('newAdmNo').value.trim(),
-            name: document.getElementById('newStudentName').value.trim(), className: document.getElementById('newStudentClass').value,
-            guardian: document.getElementById('newGuardianName').value.trim(), phone: document.getElementById('newGuardianPhone').value.trim(),
-            monthlyFee: Number(document.getElementById('newMonthlyFee').value) || 0, feeStatus: 'Pending', feeMonth: 'Nov 2026', receiptNo: '', paidDate: ''
-          });
-          pushToCloud(true); e.target.reset(); closeModal('modalAddStudent'); renderAll(); showToast('Student admitted!', 'success');
+          const admNo = document.getElementById('newAdmNo').value.trim();
+          if (sc.students.some((s) => String(s.admNo).trim().toLowerCase() === admNo.toLowerCase())) {
+            showToast(`Admission No "${admNo}" already exists in ${sc.code}.`, 'error');
+            return;
+          }
+          const newStu = {
+            id: `stu_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            admNo,
+            name: document.getElementById('newStudentName').value.trim(),
+            className: document.getElementById('newStudentClass').value,
+            guardian: document.getElementById('newGuardianName').value.trim(),
+            phone: document.getElementById('newGuardianPhone').value.trim(),
+            monthlyFee: Number(document.getElementById('newMonthlyFee').value) || 0,
+            feeBalance: 0,
+            feeStatus: 'Pending',
+            feeMonth: new Date().toLocaleString('en-IN', { month: 'short', year: 'numeric' }),
+            receiptNo: '',
+            paidDate: ''
+          };
+          sc.students.push(newStu);
+          syncModule('students/' + encodeURIComponent(fbKey(newStu.id)), newStu, true, 'PUT');
+          e.target.reset(); closeModal('modalAddStudent'); renderAll(); showToast('Student admitted!', 'success');
         });
 
         document.getElementById('formAddTimetable').addEventListener('submit', (e) => {
           e.preventDefault(); const sc = currentSchool(); if (!sc) return;
-          sc.timetable.push({ id: `tt_${Date.now()}`, teacher: document.getElementById('ttTeacherInput').value.trim(), className: document.getElementById('ttClassSelect').value, subject: document.getElementById('ttSubjectSelect').value });
-          document.getElementById('ttTeacherInput').value = ''; syncModule('timetable', sc.timetable, true); renderTimetable(); showToast('Timetable assigned!', 'success');
+          const entry = {
+            id: `tt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            teacher: document.getElementById('ttTeacherInput').value.trim(),
+            className: document.getElementById('ttClassSelect').value,
+            subject: document.getElementById('ttSubjectSelect').value
+          };
+          sc.timetable.push(entry);
+          document.getElementById('ttTeacherInput').value = '';
+          syncModule('timetable/' + encodeURIComponent(fbKey(entry.id)), entry, true, 'PUT');
+          renderTimetable(); showToast('Timetable assigned!', 'success');
         });
         document.getElementById('timetableTableBody').addEventListener('click', (e) => {
           const btn = e.target.closest('.btn-del-tt'); const sc = currentSchool(); if (!btn || !sc) return;
-          sc.timetable = sc.timetable.filter((t) => t.id !== btn.getAttribute('data-id')); pushToCloud(true); renderTimetable();
+          const delId = btn.getAttribute('data-id');
+          sc.timetable = sc.timetable.filter((t) => t.id !== delId);
+          syncModule('timetable/' + encodeURIComponent(fbKey(delId)), null, true, 'DELETE');
+          renderTimetable();
         });
 
         document.getElementById('studentSearchInput').addEventListener('input', renderStudentsTable);
@@ -2169,7 +2507,13 @@
         });
         document.getElementById('btnConfirmDelete').addEventListener('click', () => {
           const sc = currentSchool();
-          if (sc && pendingDeleteId) { sc.students = sc.students.filter((s) => s.id !== pendingDeleteId); pendingDeleteId = null; pushToCloud(true); renderAll(); showToast('Student removed.', 'info'); }
+          if (sc && pendingDeleteId) {
+            const delId = pendingDeleteId;
+            sc.students = sc.students.filter((s) => s.id !== delId);
+            pendingDeleteId = null;
+            syncModule('students/' + encodeURIComponent(fbKey(delId)), null, true, 'DELETE');
+            renderAll(); showToast('Student removed.', 'info');
+          }
           closeModal('modalConfirmDelete');
         });
 
@@ -2178,9 +2522,19 @@
           const collectBtn = e.target.closest('.btn-collect-fee');
           if (collectBtn) {
             const stu = sc.students.find((s) => s.id === collectBtn.getAttribute('data-id')); if (!stu) return;
+            const today = getTodayISO();
+            const year = new Date().getFullYear();
+            const totalSettled = (Number(stu.monthlyFee) || 0) + (Number(stu.feeBalance) || 0);
             sc.receiptCounter = (sc.receiptCounter || 100) + 1;
-            stu.feeStatus = 'Paid'; stu.receiptNo = `${sc.code.split('-')[0]}-2026-${sc.receiptCounter}`; stu.paidDate = TODAY;
-            pushToCloud(true); renderAll(); openReceiptModal(stu); showToast(`Collected • ${stu.receiptNo}`, 'success'); return;
+            stu.feeStatus = 'Paid';
+            stu.feeBalance = 0;
+            stu.lastPaymentAmount = totalSettled;
+            stu.totalPaid = (Number(stu.totalPaid) || 0) + totalSettled;
+            stu.receiptNo = `${sc.code.split('-')[0]}-${year}-${sc.receiptCounter}`;
+            stu.paidDate = today;
+            syncModule('receiptCounter', sc.receiptCounter, true, 'PUT');
+            syncModule('students/' + encodeURIComponent(fbKey(stu.id)), stu, true, 'PUT');
+            renderAll(); openReceiptModal(stu); showToast(`Collected • ${stu.receiptNo}`, 'success'); return;
           }
           const editBtn = e.target.closest('.btn-edit-fee');
           if (editBtn) {
@@ -2224,16 +2578,18 @@
           if (payNow > 0) {
             const rem = Math.max(0, (m + b) - payNow);
             stu.feeBalance = rem;
+            stu.lastPaymentAmount = payNow;
             stu.totalPaid = (Number(stu.totalPaid) || 0) + payNow;
             stu.feeStatus = rem === 0 ? 'Paid' : 'Pending';
             sc.receiptCounter = (sc.receiptCounter || 100) + 1;
-            stu.receiptNo = `${sc.code.split('-')[0]}-2026-${sc.receiptCounter}`;
-            stu.paidDate = TODAY;
+            stu.receiptNo = `${sc.code.split('-')[0]}-${new Date().getFullYear()}-${sc.receiptCounter}`;
+            stu.paidDate = getTodayISO();
+            syncModule('receiptCounter', sc.receiptCounter, true, 'PUT');
           } else {
             stu.feeBalance = b;
             stu.feeStatus = (m + b) === 0 ? 'Paid' : 'Pending';
           }
-          syncModule('students', sc.students, false);
+          syncModule('students/' + encodeURIComponent(fbKey(stu.id)), stu, false, 'PUT');
           closeModal('modalEditFee');
           renderAll();
           if (payNow > 0) openReceiptModal(stu);
@@ -2246,10 +2602,15 @@
           const cls = document.getElementById('bulkFeeClassSelect').value;
           const amt = Math.max(0, Number(document.getElementById('bulkFeeAmountInput').value) || 0);
           let count = 0;
+          const patch = {};
           sc.students.forEach((st) => {
-            if (st.className === cls) { st.monthlyFee = amt; count++; }
+            if (st.className === cls) {
+              st.monthlyFee = amt;
+              patch[fbKey(st.id)] = st;
+              count++;
+            }
           });
-          syncModule('students', sc.students, false);
+          if (count > 0) syncModule('students', patch, false, 'PATCH');
           closeModal('modalBulkClassFee');
           renderAll();
           showToast(`Updated monthly fee to ₹${amt} for ${count} Class ${cls} students!`, 'success');
@@ -2262,14 +2623,18 @@
         document.getElementById('btnTeacherPunchIn').addEventListener('click', () => {
           const sc = currentSchool(); if (!sc) return;
           const teacher = activeSession.teacherName || 'Teacher';
+          const today = getTodayISO();
           const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           function savePunch(loc) {
-            sc.staffCheckins = (sc.staffCheckins || []).filter((c) => !(c.date === TODAY && c.teacher === teacher));
-            sc.staffCheckins.push({ id: `sc_${Date.now()}`, date: TODAY, teacher, time: timeStr, location: loc });
-            syncModule('staffCheckins', sc.staffCheckins, true); renderTeacherCheckInStatus(); showToast(`Punched in at ${timeStr}!`, 'success');
+            const checkinId = `sc_${today}_${fbKey(teacher)}`;
+            const rec = { id: checkinId, date: today, teacher, time: timeStr, location: loc };
+            sc.staffCheckins = (sc.staffCheckins || []).filter((c) => !(c.date === today && c.teacher === teacher));
+            sc.staffCheckins.push(rec);
+            syncModule('staffCheckins/' + encodeURIComponent(checkinId), rec, true, 'PUT');
+            renderTeacherCheckInStatus(); showToast(`Punched in at ${timeStr}!`, 'success');
           }
           if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition((pos) => savePunch(`GPS ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`), () => savePunch('Campus Check-In'), { timeout: 4000 });
+            navigator.geolocation.getCurrentPosition((pos) => savePunch(`GPS ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`), () => savePunch('Campus Check-In'), { timeout: 6000 });
           } else { savePunch('Campus Check-In'); }
         });
 
@@ -2277,14 +2642,14 @@
         document.getElementById('attDateInput').addEventListener('change', renderAttendanceList);
         document.getElementById('attendanceListContainer').addEventListener('click', (e) => {
           const btn = e.target.closest('.att-toggle'); const sc = currentSchool(); if (!btn || !sc) return;
-          const date = document.getElementById('attDateInput').value || TODAY;
+          const date = document.getElementById('attDateInput').value || getTodayISO();
           if (!sc.attendance[date]) sc.attendance[date] = {};
           sc.attendance[date][btn.getAttribute('data-id')] = btn.getAttribute('data-val');
           renderAttendanceList();
         });
         document.getElementById('btnMarkAllPresent').addEventListener('click', () => {
           const sc = currentSchool(); if (!sc) return;
-          const cls = document.getElementById('attClassSelect').value; const date = document.getElementById('attDateInput').value || TODAY;
+          const cls = document.getElementById('attClassSelect').value; const date = document.getElementById('attDateInput').value || getTodayISO();
           if (!sc.attendance[date]) sc.attendance[date] = {};
           sc.students.filter((s) => s.className === cls).forEach((s) => { sc.attendance[date][s.id] = 'P'; });
           renderAttendanceList(); showToast(`Marked Class ${cls} Present.`, 'info');
@@ -2292,15 +2657,19 @@
         document.getElementById('btnSaveAttendance').addEventListener('click', () => {
           const sc = currentSchool(); if (!sc) return;
           const cls = document.getElementById('attClassSelect').value;
-          const dt = document.getElementById('attDateInput').value || TODAY;
+          const dt = document.getElementById('attDateInput').value || getTodayISO();
           if (!sc.attendance[dt]) sc.attendance[dt] = {};
-          sc.students.filter((s) => s.className === cls).forEach((s) => { if (!sc.attendance[dt][s.id]) sc.attendance[dt][s.id] = 'P'; });
-          syncModule('attendance/' + encodeURIComponent(dt), sc.attendance[dt], false);
+          const classPatch = {};
+          sc.students.filter((s) => s.className === cls).forEach((s) => {
+            if (!sc.attendance[dt][s.id]) sc.attendance[dt][s.id] = 'P';
+            classPatch[s.id] = sc.attendance[dt][s.id];
+          });
+          syncModule('attendance/' + encodeURIComponent(dt), classPatch, false, 'PATCH');
           renderAttendanceList();
         });
         document.getElementById('btnCopyAbsenteeAlerts').addEventListener('click', () => {
           const sc = currentSchool(); if (!sc) return;
-          const cls = document.getElementById('attClassSelect').value; const date = document.getElementById('attDateInput').value || TODAY;
+          const cls = document.getElementById('attClassSelect').value; const date = document.getElementById('attDateInput').value || getTodayISO();
           const dm = (sc.attendance && sc.attendance[date]) || {};
           const abs = sc.students.filter((s) => s.className === cls && dm[s.id] === 'A');
           if (!abs.length) { showToast('No absent students found.', 'info'); return; }
@@ -2311,21 +2680,31 @@
         document.getElementById('diaryDateInput').addEventListener('change', renderDiaryPreview);
         document.getElementById('btnAddDiaryEntry').addEventListener('click', () => {
           const sc = currentSchool(); if (!sc) return;
-          const className = document.getElementById('diaryClassSelect').value; const date = document.getElementById('diaryDateInput').value || TODAY;
+          const className = document.getElementById('diaryClassSelect').value; const date = document.getElementById('diaryDateInput').value || getTodayISO();
           const subject = document.getElementById('diarySubjectSelect').value;
           const classwork = document.getElementById('diaryClassworkInput').value.trim(); const homework = document.getElementById('diaryHomeworkInput').value.trim();
           if (!classwork && !homework) { showToast('Enter Classwork or Homework.', 'error'); return; }
-          sc.diaries.push({ id: `d_${Date.now()}`, date, className, subject, classwork: classwork || '—', homework: homework || '—' });
+          const entry = {
+            id: `d_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            date, className, subject,
+            classwork: classwork || '—',
+            homework: homework || '—'
+          };
+          sc.diaries.push(entry);
           document.getElementById('diaryClassworkInput').value = ''; document.getElementById('diaryHomeworkInput').value = '';
-          syncModule('diaries', sc.diaries, true); renderDiaryPreview(); showToast(`Saved ${subject} diary!`, 'success');
+          syncModule('diaries/' + encodeURIComponent(fbKey(entry.id)), entry, true, 'PUT');
+          renderDiaryPreview(); showToast(`Saved ${subject} diary!`, 'success');
         });
         document.getElementById('diaryEntriesList').addEventListener('click', (e) => {
           const btn = e.target.closest('.btn-del-diary'); const sc = currentSchool(); if (!btn || !sc) return;
-          sc.diaries = sc.diaries.filter((d) => d.id !== btn.getAttribute('data-id')); syncModule('diaries', sc.diaries, true); renderDiaryPreview();
+          const delId = btn.getAttribute('data-id');
+          sc.diaries = sc.diaries.filter((d) => d.id !== delId);
+          syncModule('diaries/' + encodeURIComponent(fbKey(delId)), null, true, 'DELETE');
+          renderDiaryPreview();
         });
         document.getElementById('btnCopyDiaryText').addEventListener('click', () => {
           const sc = currentSchool(); if (!sc) return;
-          const cls = document.getElementById('diaryClassSelect').value; const date = document.getElementById('diaryDateInput').value || TODAY;
+          const cls = document.getElementById('diaryClassSelect').value; const date = document.getElementById('diaryDateInput').value || getTodayISO();
           const entries = sc.diaries.filter((d) => d.className === cls && d.date === date);
           if (!entries.length) { showToast('No diary entries to copy.', 'error'); return; }
           copyText(`*${sc.name}*\nDaily Diary — Class ${cls} (${date})\n\n${entries.map((d) => `*${d.subject}*\nCW: ${d.classwork}\nHW: ${d.homework}`).join('\n\n')}`, 'Diary copied for WhatsApp!');
@@ -2341,22 +2720,38 @@
           const stuId = document.getElementById('examStudentSelect').value; const term = document.getElementById('examTermSelect').value;
           if (!stuId) return;
           const rec = {};
-          document.querySelectorAll('.mark-input').forEach((inp) => { const v = parseFloat(inp.value); if (!isNaN(v)) rec[inp.getAttribute('data-subject')] = Math.min(100, Math.max(0, v)); });
-          sc.marks[`${stuId}__${term}`] = rec; syncModule('marks/' + encodeURIComponent(`${stuId}__${term}`), rec, false);
+          document.querySelectorAll('.mark-input').forEach((inp) => {
+            const raw = inp.value.trim();
+            if (raw === '') return;
+            const v = parseFloat(raw);
+            if (!isNaN(v)) rec[inp.getAttribute('data-subject')] = Math.min(100, Math.max(0, v));
+          });
+          sc.marks[`${stuId}__${term}`] = rec;
+          syncModule('marks/' + encodeURIComponent(`${stuId}__${term}`), rec, false, 'PUT');
         });
         document.getElementById('btnPreviewMarksCard').addEventListener('click', openMarksCardModal);
 
         document.getElementById('parentDiaryList').addEventListener('change', (e) => {
           const cb = e.target.closest('.parent-hw-check'); const sc = currentSchool(); if (!cb || !sc) return;
           if (!sc.homeworkDone) sc.homeworkDone = {};
-          sc.homeworkDone[cb.getAttribute('data-hwkey')] = cb.checked; syncModule('homeworkDone/' + encodeURIComponent(cb.getAttribute('data-hwkey')), cb.checked, true); renderParentPortal();
+          sc.homeworkDone[cb.getAttribute('data-hwkey')] = cb.checked;
+          syncModule('homeworkDone/' + encodeURIComponent(cb.getAttribute('data-hwkey')), cb.checked, true, 'PUT');
+          renderParentPortal();
         });
+
+        const parentTermSel = document.getElementById('parentTermSelect');
+        if (parentTermSel) {
+          parentTermSel.addEventListener('change', () => {
+            const sc = currentSchool(); if (!sc) return;
+            const student = sc.students.find((s) => s.id === activeSession.studentId);
+            if (student) renderParentMarksCard(sc, student, parentTermSel.value);
+          });
+        }
       }
 
       populateStaticDropdowns();
       bindEvents();
       updateCloudBadge();
-      pullFromCloud(true);
       if (typeof lucide !== 'undefined') lucide.createIcons();
     })();
   </script>
