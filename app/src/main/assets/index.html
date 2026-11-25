@@ -1,70 +1,291 @@
 ```html
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="h-full">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Download EduPulse v2.3.0 — by Monotheist MW</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>EduPulse v2.3 — School ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] } } }
+    };
+  </script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; }
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
     .oxford-bg { background: linear-gradient(135deg, #07152B 0%, #0E2749 55%, #091B36 100%); }
+    .oxford-card { border: 1.5px solid rgba(212, 175, 55, 0.45); box-shadow: 0 4px 18px -6px rgba(11, 31, 58, 0.12); }
+    .gold-border { border: 1.5px solid #D4AF37; }
+    .gold-text { color: #D4AF37; }
+    .oxford-btn { background: #0B1F3A; color: #F9E6A7; border: 1px solid #D4AF37; }
+    .oxford-btn:hover { background: #132F57; }
+    @media print {
+      .no-print, #loginScreen, #appHeader, #bottomNav, #toastContainer { display: none !important; }
+      body { background: #ffffff !important; color: #0f172a !important; }
+      #modalDoc { position: static !important; background: transparent !important; display: block !important; padding: 0 !important; }
+      #printCard { box-shadow: none !important; border: none !important; max-width: 100% !important; padding: 0 !important; }
+    }
   </style>
 </head>
-<body class="min-h-screen oxford-bg text-slate-900 flex items-center justify-center p-4">
-  <main class="w-full max-w-lg bg-white rounded-3xl shadow-2xl border-2 border-[#D4AF37] overflow-hidden">
-    <div class="oxford-bg text-white p-6 sm:p-8 text-center space-y-2.5 border-b-2 border-[#D4AF37]">
-      <div class="w-16 h-16 mx-auto rounded-2xl bg-[#D4AF37]/15 border-2 border-[#D4AF37] text-[#F5D77F] font-extrabold text-2xl flex items-center justify-center shadow">
-        EP
-      </div>
-      <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#D4AF37]/20 text-[#F5D77F] border border-[#D4AF37]/60">
-        Version 2.3.0 • Latest Official Release
-      </span>
-      <h1 class="text-2xl font-extrabold tracking-tight">EduPulse Android App</h1>
-      <p class="text-xs sm:text-sm text-slate-300">
-        Smart School ERP by Monotheist MW • Live Cloud Sync
-      </p>
-    </div>
+<body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
 
-    <div class="p-6 sm:p-8 space-y-5">
-      <div class="space-y-3">
-        <a
-          href="https://github.com/themonotheistmw/edupulsedownload/releases/latest/download/app-release.apk"
-          download="app-release.apk"
-          class="block w-full text-center py-3.5 px-4 rounded-2xl bg-[#0B1F3A] hover:bg-[#132F57] text-[#F9E6A7] border border-[#D4AF37] font-bold text-sm sm:text-base shadow-md transition"
-        >
-          Download EduPulse v2.3.0 (app-release.apk)
-        </a>
-        <a
-          href="https://github.com/themonotheistmw/edupulsedownload/releases/latest"
-          class="block w-full text-center py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm transition"
-        >
-          View Latest Release on GitHub
-        </a>
-      </div>
+  <!-- Toast Container -->
+  <div id="toastContainer" role="status" aria-live="polite" class="no-print fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-[calc(100%-2rem)] pointer-events-none"></div>
 
-      <div class="rounded-2xl bg-amber-50/70 border border-[#D4AF37]/50 p-4 space-y-2">
-        <h2 class="text-xs font-extrabold uppercase tracking-wide text-[#0B1F3A]">
-          Simple Install Steps
-        </h2>
-        <ol class="list-decimal list-inside text-xs sm:text-sm text-slate-800 space-y-1.5">
-          <li>Tap <strong>Download EduPulse v2.3.0</strong> above and wait for <code>app-release.apk</code> to finish downloading.</li>
-          <li>Open the downloaded file from your browser or <strong>Downloads</strong> folder.</li>
-          <li>If Android asks permission, tap <strong>Settings → Allow from this source</strong> (or <strong>Install anyway</strong> if Play Protect prompts), then tap <strong>Install</strong>.</li>
-          <li>Sign in using the <strong>School Code</strong> and <strong>Passcode</strong> provided by your school administration.</li>
-        </ol>
-      </div>
-
-      <div class="text-center text-xs text-slate-500 space-y-1 pt-1">
-        <p>
-          <a href="https://themonotheistmw.github.io/edupulsedownload/privacy.html" class="font-semibold text-[#0B1F3A] underline">
-            Privacy Policy (India DPDP Act 2023)
-          </a>
+  <!-- ===================== SCHOOL LOGIN SCREEN ===================== -->
+  <section id="loginScreen" class="min-h-screen flex items-center justify-center p-4 oxford-bg">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 gold-border rounded-3xl shadow-2xl overflow-hidden">
+      <div class="p-7 oxford-bg text-white border-b-2 border-[#D4AF37]">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-[#D4AF37]/15 border-2 border-[#D4AF37] text-[#F5D77F] flex items-center justify-center font-extrabold text-xl shadow-sm">EP</div>
+            <div>
+              <h1 class="text-xl font-extrabold tracking-tight">EduPulse</h1>
+              <p class="text-xs text-[#E8CF82]">by Monotheist MW • Smart School ERP</p>
+            </div>
+          </div>
+          <button id="btnLoginTheme" type="button" aria-label="Toggle dark mode" class="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 transition">
+            <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          </button>
+        </div>
+        <p class="text-xs text-emerald-50/90 mt-4 leading-relaxed">
+          Select your role and sign in with your School Code and Passcode.
         </p>
-        <p class="text-slate-400">EduPulse v2.3.0 • by Monotheist MW</p>
+      </div>
+
+      <form id="formLogin" class="p-7 space-y-4">
+        <div id="loginError" class="hidden rounded-xl p-3 text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800"></div>
+
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+          <button type="button" data-login-role="admin" class="login-role-pill py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition">Admin</button>
+          <button type="button" data-login-role="teacher" class="login-role-pill py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 transition">Teacher</button>
+          <button type="button" data-login-role="parent" class="login-role-pill py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 transition">Student</button>
+        </div>
+
+        <div>
+          <label for="loginSchoolCode" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">School Code</label>
+          <input id="loginSchoolCode" type="text" required placeholder="Enter school code" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm uppercase font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <div id="loginTeacherGroup" class="hidden">
+          <label for="loginTeacherName" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Teacher Name</label>
+          <input id="loginTeacherName" type="text" placeholder="Enter your name" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <div id="loginAdmGroup" class="hidden">
+          <label for="loginAdmNo" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Admission Number</label>
+          <input id="loginAdmNo" type="text" placeholder="Enter admission number" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <div>
+          <label for="loginPasscode" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Passcode</label>
+          <input id="loginPasscode" type="password" inputmode="numeric" minlength="6" required placeholder="Enter 6+ digit passcode" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <button id="btnSignIn" type="submit" class="w-full py-3.5 rounded-xl oxford-btn active:scale-[0.99] font-bold text-sm shadow-md flex items-center justify-center gap-2 transition">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>Sign In</span>
+        </button>
+
+        <p class="text-center text-[11px] text-slate-400 pt-1">EduPulse v2.3.0 • Encrypted Cloud Sync</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===================== MAIN SCHOOL APP SHELL ===================== -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col">
+    <!-- Sticky Mobile-First Top Bar -->
+    <header id="appHeader" class="no-print sticky top-0 z-30 oxford-bg text-white border-b-2 border-[#D4AF37] shadow-md">
+      <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="schoolAvatar" class="w-10 h-10 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37] text-[#F5D77F] flex items-center justify-center font-extrabold text-base shrink-0 shadow-sm">E</div>
+          <div class="min-w-0">
+            <h1 id="headerSchoolName" class="text-sm sm:text-base font-extrabold truncate leading-tight">School Workspace</h1>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span id="headerRolePill" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#D4AF37]/20 text-[#F5D77F] border border-[#D4AF37]/50">Role</span>
+              <span id="headerLastSync" class="text-[10px] text-slate-400 font-mono truncate">Syncing...</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="syncPill" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+            <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span id="syncLabel" class="hidden sm:inline">Connecting</span>
+          </span>
+          <button id="btnAppTheme" type="button" aria-label="Toggle dark mode" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          </button>
+          <button id="btnSignOut" type="button" aria-label="Sign out" class="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Version / Sync Warning Banner -->
+    <div id="bannerAlert" class="hidden no-print bg-amber-500 text-slate-950 px-4 py-2 text-xs font-bold text-center"></div>
+
+    <!-- Main Dynamic View -->
+    <main id="mainContent" class="flex-1 max-w-5xl w-full mx-auto px-4 pt-4 pb-24"></main>
+
+    <!-- Fixed Thumb-Friendly Bottom Navigation -->
+    <nav id="bottomNav" class="no-print fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 safe-bottom">
+      <div id="bottomNavItems" class="max-w-5xl mx-auto flex items-center justify-around px-1 pt-1.5 pb-1"></div>
+    </nav>
+  </div>
+
+  <!-- ===================== MODAL: ADD / EDIT STUDENT ===================== -->
+  <div id="modalStudent" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="modalStudentTitle" class="text-base font-bold">New Admission</h3>
+        <button type="button" data-close="modalStudent" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="formStudent" class="space-y-3">
+        <input type="hidden" id="stuEditKey" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="stuAdmNo" class="block text-xs font-semibold text-slate-500 mb-1">Admission No *</label>
+            <input id="stuAdmNo" type="text" required placeholder="Unique no" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+          </div>
+          <div>
+            <label for="stuClass" class="block text-xs font-semibold text-slate-500 mb-1">Class *</label>
+            <select id="stuClass" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
+          </div>
+        </div>
+        <div>
+          <label for="stuName" class="block text-xs font-semibold text-slate-500 mb-1">Student Full Name *</label>
+          <input id="stuName" type="text" required placeholder="Enter full name" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="stuGuardian" class="block text-xs font-semibold text-slate-500 mb-1">Guardian Name *</label>
+            <input id="stuGuardian" type="text" required placeholder="Guardian name" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+          </div>
+          <div>
+            <label for="stuPhone" class="block text-xs font-semibold text-slate-500 mb-1">Phone</label>
+            <input id="stuPhone" type="tel" placeholder="Mobile number" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="stuMonthlyFee" class="block text-xs font-semibold text-slate-500 mb-1">Tuition Fee (₹)</label>
+            <input id="stuMonthlyFee" type="number" min="0" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+          </div>
+          <div>
+            <label for="stuTransportFee" class="block text-xs font-semibold text-slate-500 mb-1">Transport Fee (₹)</label>
+            <input id="stuTransportFee" type="number" min="0" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="stuArrears" class="block text-xs font-semibold text-slate-500 mb-1">Balance / Arrears (₹)</label>
+            <input id="stuArrears" type="number" min="0" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+          </div>
+          <div>
+            <label for="stuStatus" class="block text-xs font-semibold text-slate-500 mb-1">Student Status</label>
+            <select id="stuStatus" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold">
+              <option value="Active">Active</option>
+              <option value="Left">Transferred / Left</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close="modalStudent" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Cancel</button>
+          <button type="submit" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white">Save Student</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: RECORD PAYMENT ===================== -->
+  <div id="modalPay" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Collect Fee Payment</h3>
+          <p id="payStudentInfo" class="text-xs text-slate-500"></p>
+        </div>
+        <button type="button" data-close="modalPay" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="formPay" class="space-y-3">
+        <input type="hidden" id="payStuKey" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="payType" class="block text-xs font-semibold text-slate-500 mb-1">Entry Type</label>
+            <select id="payType" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">
+              <option value="PAYMENT">Fee Payment</option>
+              <option value="WAIVER">Concession / Waiver</option>
+            </select>
+          </div>
+          <div>
+            <label for="payMode" class="block text-xs font-semibold text-slate-500 mb-1">Mode</label>
+            <select id="payMode" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="Bank">Bank Transfer</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="payCategory" class="block text-xs font-semibold text-slate-500 mb-1">Fee Category</label>
+            <select id="payCategory" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold">
+              <option value="Tuition">Tuition</option>
+              <option value="Transport">Transport / Bus</option>
+              <option value="Admission">Admission</option>
+              <option value="Exam">Exam</option>
+              <option value="Books">Books / Uniform</option>
+            </select>
+          </div>
+          <div>
+            <label for="payRupees" class="block text-xs font-semibold text-slate-500 mb-1">Amount (₹) *</label>
+            <input id="payRupees" type="number" min="1" step="1" required placeholder="Amount" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold" />
+          </div>
+        </div>
+        <div>
+          <label for="payNote" class="block text-xs font-semibold text-slate-500 mb-1">Remarks / Waiver Reason</label>
+          <input id="payNote" type="text" placeholder="Optional note or sibling discount reason" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close="modalPay" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Cancel</button>
+          <button id="btnPaySubmit" type="submit" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white">Issue Receipt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: PRINTABLE DOCUMENT ===================== -->
+  <div id="modalDoc" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+    <div id="printCard" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
+      <div id="docBody"></div>
+      <div class="no-print flex flex-wrap justify-end gap-2 pt-3 border-t border-[#D4AF37]/40">
+        <button id="btnSaveDocPng" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold oxford-btn">Save / Share PNG</button>
+        <button id="btnCopyDoc" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">Copy Text</button>
+        <button id="btnPrintDoc" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#D4AF37] text-[#0B1F3A]">Print / Download</button>
+        <button type="button" data-close="modalDoc" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Close</button>
       </div>
     </div>
-  </main>
-</body>
-</html>
-```
+  </div>
+
+  
+  <!-- ===================== MODAL: BULK SET CLASS FEE ===================== -->
+  <div id="modalBulkFee" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Bulk Set Class Monthly Fee</h3>
+        <button type="button" data-close="modalBulkFee" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="formBulkFee" class="space-y-3">
+        <div>
+          <label for="bulkFeeClass" class="block text-xs font-semibold text-
