@@ -1,6 +1,6 @@
 # EduPulse by Monotheist MW
 
-EduPulse 3.2.1 includes two separately installable Android apps. Download the APKs and SHA-256 checksums from the [GitHub release](https://github.com/themonotheistmw/edupulse-android/releases/tag/v3.2.1). This repository requires GitHub access.
+EduPulse 3.2.2 includes two separately installable Android apps. Download the APKs and SHA-256 checksums from the [GitHub release](https://github.com/themonotheistmw/edupulse-android/releases/tag/v3.2.2). This repository requires GitHub access.
 
 | App | Who uses it | Package |
 | --- | --- | --- |

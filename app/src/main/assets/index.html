@@ -99,7 +99,7 @@
           <span>Sign In</span>
         </button>
 
-        <p class="text-center text-[11px] text-slate-400 pt-1">EduPulse v3.2.1 • School ERP</p>
+        <p class="text-center text-[11px] text-slate-400 pt-1">EduPulse v3.2.2 • School ERP</p>
       </form>
     </div>
   </section>
@@ -479,6 +479,7 @@
 
   <canvas id="diaryCanvas" class="hidden"></canvas>
 
+  <script src="fee-posting.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -503,7 +504,7 @@
     const runTransaction = (r, fn) => r.transaction(fn);
     const serverTimestamp = () => firebase.database.ServerValue.TIMESTAMP;
 
-    const APP_VERSION = '3.2.1';
+    const APP_VERSION = '3.2.2';
     const CLASSES = ['Nursery', 'LKG', 'UKG', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
     const SUBJECTS = ['English', 'Math', 'Science', 'Social Science', 'Urdu', 'Kashmiri', 'Computer Science', 'Islamic Studies', 'Arabic', 'Alquran'];
     const TERMS = ['F1', 'F2', 'F3', 'Term 1', 'Term 2'];
@@ -2266,7 +2267,7 @@
         for (let i = 0; i < targets.length; i++) {
           const s = targets[i];
           statusEl.textContent = `Checking ${i + 1} of ${targets.length} (${s.name})...`;
-          const passcode = String(Math.floor(100000 + Math.random() * 900000));
+          const passcode = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
           const authEmail = `parent.${slug(state.schoolId)}.${slug(s.admNo)}@edupulse.app`;
           try {
             const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(firebaseConfig.apiKey)}`, {
@@ -2945,6 +2946,7 @@
         document.getElementById('payStuKey').value = b.dataset.pay;
         document.getElementById('payStudentInfo').textContent = `${s.name} • Adm ${s.admNo || '—'} • Class ${s.className} • Due: ${formatINR(s.feeBalance)}`;
         document.getElementById('formPay').reset();
+        document.getElementById('formPay')._feeKey = null;
         openModal('modalPay');
       }));
       main.querySelectorAll('[data-hist]').forEach((b) => b.addEventListener('click', () => openReceiptsModal(b.dataset.hist)));
@@ -3021,6 +3023,7 @@
           const pay = list[Number(b.dataset.voidRcp)];
           document.getElementById('voidStuKey').value = stuKey;
           document.getElementById('voidReceiptNo').value = pay.receiptNo || '';
+          document.getElementById('voidReceiptNo').dataset.originalId = pay._key;
           document.getElementById('voidAmountPaise').value = Math.abs(Number(pay.amountPaise) || 0);
           document.getElementById('voidSummary').textContent = `Reverse receipt ${pay.receiptNo} (${formatINR(Math.abs(pay.amountPaise || 0) / 100)}) for ${s.name}? This adds a linked REVERSAL entry and restores balance.`;
           document.getElementById('voidReason').value = '';
@@ -3988,24 +3991,9 @@
           const entryType = document.getElementById('payType').value || 'PAYMENT';
           const payMode = document.getElementById('payMode').value || 'Cash';
           const payCat = document.getElementById('payCategory').value || 'Tuition';
-          const tx = await runTransaction(ref(db, `schools_platform_v1/schools/${state.schoolId}/receiptCounter`), (c) => (Number(c) || 100) + 1);
-          const prefix = entryType === 'WAIVER' ? 'WVR' : state.schoolId.split('-')[0];
-          const receiptNo = `${prefix}-${todayIST().slice(0, 4)}-${tx.snapshot.val()}`;
-          const payId = `pay_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-          const noteText = `[${payCat}${entryType === 'PAYMENT' ? ' • ' + payMode : ''}] ${document.getElementById('payNote').value.trim()}`.trim();
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/payments/${stuKey}/${payId}`), {
-            id: payId, type: entryType, mode: payMode, category: payCat, amountPaise: rupees * 100, receiptNo,
-            notes: noteText, recordedBy: state.user.uid, recordedAt: serverTimestamp(), paidDate: todayIST()
-          });
-          const newBal = Math.max(0, (Number(stu.feeBalance) || 0) - rupees);
-          const stuPatch = { feeBalance: newBal, feeStatus: newBal === 0 ? 'Paid' : 'Pending' };
-          if (entryType === 'PAYMENT') {
-            stuPatch.totalPaid = (Number(stu.totalPaid) || 0) + rupees;
-            stuPatch.lastPaymentAmount = rupees;
-            stuPatch.receiptNo = receiptNo;
-            stuPatch.paidDate = todayIST();
-          }
-          await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${stuKey}`), stuPatch);
+          const notes = `[${payCat}${entryType === 'PAYMENT' ? ' • ' + payMode : ''}] ${document.getElementById('payNote').value.trim()}`.trim();
+          const request = feeRequest(e.target, db, { type: entryType, mode: payMode, category: payCat, amountPaise: rupees * 100, notes });
+          const receiptNo = await postSchoolFee(db, state.schoolId, stuKey, request, state.user.uid, todayIST());
           await writeAudit(entryType === 'WAIVER' ? 'RECORD_WAIVER' : 'RECORD_PAYMENT', stuKey, { receiptNo, rupees, payMode, payCat });
           closeModal('modalPay'); showToast(`${entryType === 'WAIVER' ? 'Waiver' : 'Receipt'} ${receiptNo} recorded!`);
         } catch (err) { showToast(err.message, 'error'); } finally { btn.disabled = false; }
@@ -4072,19 +4060,14 @@
         if (!stu || !paise || !reason) return;
         setSyncPill('syncing');
         try {
-          const payId = `rev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-          const rupees = Math.round(paise / 100);
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/payments/${stuKey}/${payId}`), {
-            id: payId, type: 'REVERSAL', amountPaise: paise, receiptNo: `REV-${origRcp}`,
-            notes: `Reversal of ${origRcp}: ${reason}`, recordedBy: state.user.uid, recordedAt: serverTimestamp(), paidDate: todayIST()
-          });
-          const restoredBal = (Number(stu.feeBalance) || 0) + rupees;
-          await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${stuKey}`), {
-            feeBalance: restoredBal, totalPaid: Math.max(0, (Number(stu.totalPaid) || 0) - rupees), feeStatus: 'Pending'
-          });
+          const originalId = document.getElementById('voidReceiptNo').dataset.originalId;
+          const rupees = paise / 100;
+          const request = { id: 'rev_' + originalId, originalId, type: 'REVERSAL', receiptNo: 'REV-' + origRcp,
+            amountPaise: paise, notes: `Reversal of ${origRcp}: ${reason}` };
+          await postSchoolFee(db, state.schoolId, stuKey, request, state.user.uid, todayIST());
           await writeAudit('VOID_RECEIPT', stuKey, { origRcp, rupees, reason });
           closeModal('modalVoid');
-          showToast(`Reversed ${origRcp} and restored ${formatINR(rupees)} balance.`);
+          showToast(`Reversed ${origRcp} and updated the student balance.`);
         } catch (err) { showToast(err.message, 'error'); }
       });
 
