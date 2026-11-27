@@ -1,10 +1,20 @@
 # EduPulse by Monotheist MW
 
-**EduPulse by Monotheist MW** (`com.monotheistmw.edupulse`) is a multi-school cloud management platform connecting Principals, Teachers, and Parents in one lightweight Android app.
+EduPulse 3.2.1 includes two separately installable Android apps. Download the APKs and SHA-256 checksums from the [GitHub release](https://github.com/themonotheistmw/edupulse-android/releases/tag/v3.2.1). This repository requires GitHub access.
 
-## Key Capabilities
-- **Multi-School Ready:** Isolated workspaces per school via School Code login.
-- **Principal & Admin:** Live KPI dashboard, admissions directory, digital fee receipts, timetable mapping, and staff GPS check-in audits.
-- **Teachers:** GPS self-attendance, one-tap class attendance with WhatsApp absentee alerts, PNG-exportable All-Subjects Daily Diary, and 10-subject digital marks cards.
-- **Parents & Students:** Daily attendance tracking, interactive homework checklists, digital marks cards, and fee receipts.
-- **Live Cloud Sync:** Pre-configured with real-time Firebase cloud synchronization and offline fallback.
+| App | Who uses it | Package |
+| --- | --- | --- |
+| EduPulse School | Administrators, accountants, teachers, students and parents | `com.monotheistmw.edupulse` |
+| EduPulse Founder | The registered Founder, with the full school management portal | `com.monotheistmw.edupulse.founder` |
+
+### Sign in
+
+Open the School app, choose the role assigned by your school, and enter your school code and passcode. Teachers and accountants also enter their name. Students and parents enter the student's admission number. The Founder app uses its own email and password sign-in and checks the registered Founder UID.
+
+The apps load their interfaces inside Android WebView and require internet access for Firebase and third-party scripts. Updates from the previous file-based WebView may require a fresh sign-in. If Android declines an update because of a signing mismatch, verify the installed version and signing certificate before removing the old app.
+
+### Source and builds
+
+The school interface lives in `app/src/main/assets/`. The Founder web interface in `founder/web/index.html` also serves as the Founder APK's bundled entry point. The release download and privacy page sources live in `website/`.
+
+Use Gradle 8.7, JDK 17 and Android SDK 34. Run `gradle :app:assembleRelease` for School or `gradle :app:assembleRelease -PedupulseFounder=true` for Founder. Both commands use the same output directory, so copy the first APK before building the second. GitHub Actions builds each edition separately, checks the packaged entry page and package identity, signs the APKs, and verifies the signing certificate.

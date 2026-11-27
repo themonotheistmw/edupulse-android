@@ -2,17 +2,27 @@ plugins {
     id 'com.android.application'
 }
 
+def founderEdition = providers.gradleProperty('edupulseFounder').map { it.toBoolean() }.getOrElse(false)
+
 android {
     namespace 'com.monotheistmw.edupulse'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.monotheistmw.edupulse"
+        applicationId = founderEdition ? 'com.monotheistmw.edupulse.founder' : 'com.monotheistmw.edupulse'
+        manifestPlaceholders = [
+            launcherIcon: founderEdition ? '@drawable/ic_launcher_edupulse' : '@mipmap/ic_school',
+            launcherLabel: founderEdition ? 'EduPulse Founder' : '@string/app_name'
+        ]
         minSdk 24
         targetSdk 34
-        versionCode 12
-versionName "3.2.0"
-        
+        versionCode 13
+        versionName "3.2.1"
+
+    }
+
+    if (founderEdition) {
+        sourceSets.main.assets.srcDirs = [rootProject.file('founder/web')]
     }
 
     signingConfigs {

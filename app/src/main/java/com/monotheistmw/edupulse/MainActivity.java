@@ -23,9 +23,11 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -33,23 +35,41 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
+import androidx.webkit.WebViewAssetLoader;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int LOCATION_PERMISSION_REQUEST = 1002;
-    private static final String ASSET_BASE_URL = "file:///android_asset/";
+    private static final int MAX_SAVE_BYTES = 10 * 1024 * 1024; // 10 MB cap
+    private static final String ASSET_ORIGIN = "https://appassets.androidplatform.net";
+    private static final String START_URL = ASSET_ORIGIN + "/assets/index.html";
+
+    private static final Set<String> ALLOWED_EXTERNAL_SCHEMES = new HashSet<>(Arrays.asList(
+            "https", "tel", "mailto", "whatsapp"
+    ));
+    private static final Set<String> ALLOWED_SAVE_MIMES = new HashSet<>(Arrays.asList(
+            "image/png",
+            "application/pdf",
+            "application/json",
+            "text/csv",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    ));
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private FrameLayout rootContainer;
     private WebView webView;
+    private WebViewAssetLoader assetLoader;
     private ValueCallback<Uri[]> filePathCallback;
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
@@ -61,22 +81,15 @@ public class MainActivity extends Activity {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             Window window = getWindow();
-            window.setStatusBarColor(Color.parseColor("#047857"));
+            window.setStatusBarColor(Color.parseColor("#0B1F3A"));
         }
 
         rootContainer = new FrameLayout(this);
-        rootContainer.setBackgroundColor(Color.parseColor("#047857"));
+        rootContainer.setBackgroundColor(Color.parseColor("#0B1F3A"));
         rootContainer.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
-
-        webView = new WebView(this);
-        webView.setLayoutParams(new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-        ));
-        rootContainer.addView(webView);
         setContentView(rootContainer);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
@@ -96,11 +109,31 @@ public class MainActivity extends Activity {
             });
         }
 
+        assetLoader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
+
+        initWebView();
+        cleanupOldSharedFiles();
+    }
+
+    private void initWebView() {
+        webView = new WebView(this);
+        webView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        rootContainer.addView(webView);
+
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setGeolocationEnabled(true);
-        settings.setAllowFileAccess(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
@@ -108,21 +141,39 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
         webView.setWebViewClient(new WebViewClient() {
             @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request != null ? request.getUrl() : null;
-                return handleExternalUrl(uri != null ? uri.toString() : null);
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (request == null || request.getUrl() == null) return null;
+                return assetLoader.shouldInterceptRequest(request.getUrl());
             }
 
             @Override
-            @SuppressWarnings("deprecation")
-            public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return handleExternalUrl(url);
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request != null ? request.getUrl() : null;
+                return request == null || !request.isForMainFrame() || handleExternalUrl(uri);
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view != null) {
+                    rootContainer.removeView(view);
+                    view.removeJavascriptInterface("AndroidBridge");
+                    view.destroy();
+                }
+                webView = null;
+                Toast.makeText(MainActivity.this, "Recovering screen...", Toast.LENGTH_SHORT).show();
+                initWebView();
+                return true;
             }
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                // Only grant GPS to our trusted app asset origin
+                if (!ASSET_ORIGIN.equals(origin) && !(ASSET_ORIGIN + "/").equals(origin)) {
+                    callback.invoke(origin, false, false);
+                    return;
+                }
                 if (hasLocationPermission()) {
                     callback.invoke(origin, true, false);
                 } else {
@@ -133,10 +184,7 @@ public class MainActivity extends Activity {
                     pendingGeoCallback = callback;
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                         requestPermissions(
-                                new String[]{
-                                        Manifest.permission.ACCESS_FINE_LOCATION,
-                                        Manifest.permission.ACCESS_COARSE_LOCATION
-                                },
+                                new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION},
                                 LOCATION_PERMISSION_REQUEST
                         );
                     } else {
@@ -164,8 +212,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        cleanupOldSharedFiles();
-        webView.loadUrl(ASSET_BASE_URL + "index.html");
+        webView.loadUrl(START_URL);
     }
 
     private boolean hasLocationPermission() {
@@ -176,13 +223,19 @@ public class MainActivity extends Activity {
                 || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
-    private boolean handleExternalUrl(String url) {
-        if (url == null || url.startsWith(ASSET_BASE_URL)) {
+    private boolean handleExternalUrl(Uri uri) {
+        if (uri == null) return true;
+        if ("https".equals(uri.getScheme()) && "appassets.androidplatform.net".equals(uri.getEncodedAuthority())
+                && "/assets/index.html".equals(uri.getPath())) {
             return false;
         }
+        String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
+        if (!ALLOWED_EXTERNAL_SCHEMES.contains(scheme)) {
+            Toast.makeText(this, "Blocked unsupported link scheme.", Toast.LENGTH_SHORT).show();
+            return true;
+        }
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-            startActivity(intent);
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
         } catch (Exception e) {
             Toast.makeText(this, "No app available to open this link.", Toast.LENGTH_SHORT).show();
         }
@@ -234,13 +287,7 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == LOCATION_PERMISSION_REQUEST && pendingGeoCallback != null) {
-            boolean granted = false;
-            for (int result : grantResults) {
-                if (result == PackageManager.PERMISSION_GRANTED) {
-                    granted = true;
-                    break;
-                }
-            }
+            boolean granted = hasLocationPermission();
             pendingGeoCallback.invoke(pendingGeoOrigin, granted, false);
             pendingGeoCallback = null;
             pendingGeoOrigin = null;
@@ -265,12 +312,12 @@ public class MainActivity extends Activity {
             return;
         }
         webView.evaluateJavascript(
-                "(function(){ return (typeof window.handleAndroidBack === 'function' && window.handleAndroidBack()) ? 'handled' : 'unhandled'; })()",
+                "(function(){ return (typeof window.handleAndroidBack === 'function' && window.handleAndroidBack()) ? true : false; })()",
                 value -> {
-                    if (value != null && value.contains("handled")) {
+                    if ("true".equals(value)) {
                         return;
                     }
-                    if (webView.canGoBack()) {
+                    if (webView != null && webView.canGoBack()) {
                         webView.goBack();
                         return;
                     }
@@ -288,17 +335,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (webView != null) {
-            webView.onPause();
-        }
+        if (webView != null) webView.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (webView != null) {
-            webView.onResume();
-        }
+        if (webView != null) webView.onResume();
     }
 
     @Override
@@ -314,9 +357,7 @@ public class MainActivity extends Activity {
         }
         ioExecutor.shutdown();
         if (webView != null) {
-            if (rootContainer != null) {
-                rootContainer.removeView(webView);
-            }
+            if (rootContainer != null) rootContainer.removeView(webView);
             webView.stopLoading();
             webView.removeJavascriptInterface("AndroidBridge");
             webView.destroy();
@@ -329,15 +370,25 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void saveFile(String filename, String content, String mimeType, boolean isBase64) {
             final String safeName = sanitizeFilename(filename, "edupulse_export");
-            final String safeMime = (mimeType == null || mimeType.trim().isEmpty())
-                    ? "application/octet-stream"
-                    : mimeType.trim();
+            final String safeMime = (mimeType == null) ? "" : mimeType.trim().toLowerCase();
+            if (!ALLOWED_SAVE_MIMES.contains(safeMime)) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Blocked unsupported file type.", Toast.LENGTH_SHORT).show());
+                return;
+            }
+            if (content != null && content.length() > MAX_SAVE_BYTES * 2) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "File exceeds 10 MB limit.", Toast.LENGTH_SHORT).show());
+                return;
+            }
 
             ioExecutor.execute(() -> {
                 try {
                     byte[] bytes = isBase64
                             ? Base64.decode(stripDataUriPrefix(content), Base64.DEFAULT)
                             : (content != null ? content : "").getBytes(StandardCharsets.UTF_8);
+
+                    if (bytes.length > MAX_SAVE_BYTES) {
+                        throw new IOException("File exceeds 10 MB limit");
+                    }
 
                     String savedMessage;
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -346,13 +397,9 @@ public class MainActivity extends Activity {
                         values.put(MediaStore.Downloads.MIME_TYPE, safeMime);
                         values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
                         Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                        if (uri == null) {
-                            throw new IOException("Could not create file in Downloads");
-                        }
+                        if (uri == null) throw new IOException("Could not create file in Downloads");
                         try (OutputStream os = getContentResolver().openOutputStream(uri)) {
-                            if (os == null) {
-                                throw new IOException("Could not open output stream");
-                            }
+                            if (os == null) throw new IOException("Could not open output stream");
                             os.write(bytes);
                         }
                         savedMessage = "Saved to Downloads: " + safeName;
@@ -362,19 +409,13 @@ public class MainActivity extends Activity {
                         File dir = hasLegacyWrite
                                 ? Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
                                 : getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                        if (dir == null) {
-                            dir = getFilesDir();
-                        }
-                        if (!dir.exists() && !dir.mkdirs()) {
-                            throw new IOException("Could not create Downloads folder");
-                        }
+                        if (dir == null) dir = getFilesDir();
+                        if (!dir.exists() && !dir.mkdirs()) throw new IOException("Could not create Downloads folder");
                         File file = new File(dir, safeName);
                         try (FileOutputStream fos = new FileOutputStream(file)) {
                             fos.write(bytes);
                         }
-                        savedMessage = hasLegacyWrite
-                                ? "Saved to Downloads: " + safeName
-                                : "Saved file: " + file.getName();
+                        savedMessage = "Saved to Downloads: " + safeName;
                     }
 
                     final String msg = savedMessage;
@@ -388,25 +429,24 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void shareImageToWhatsApp(String filename, String base64Data, String caption) {
-            final String safeName = sanitizeFilename(filename, "edupulse_diary.png");
+            final String uniqueName = System.currentTimeMillis() + "_" + sanitizeFilename(filename, "edupulse_share.png");
             final String safeCaption = caption != null ? caption : "";
+            if (base64Data != null && base64Data.length() > MAX_SAVE_BYTES * 2) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Image exceeds 10 MB limit.", Toast.LENGTH_SHORT).show());
+                return;
+            }
 
             ioExecutor.execute(() -> {
                 try {
                     byte[] bytes = Base64.decode(stripDataUriPrefix(base64Data), Base64.DEFAULT);
+                    if (bytes.length > MAX_SAVE_BYTES) throw new IOException("Image exceeds 10 MB limit");
                     File sharedDir = new File(getCacheDir(), "shared");
-                    if (!sharedDir.exists() && !sharedDir.mkdirs()) {
-                        throw new IOException("Could not create share cache folder");
-                    }
-                    File outFile = new File(sharedDir, safeName);
+                    if (!sharedDir.exists() && !sharedDir.mkdirs()) throw new IOException("Could not create share cache folder");
+                    File outFile = new File(sharedDir, uniqueName);
                     try (FileOutputStream fos = new FileOutputStream(outFile)) {
                         fos.write(bytes);
                     }
-                    final Uri uri = FileProvider.getUriForFile(
-                            MainActivity.this,
-                            getPackageName() + ".fileprovider",
-                            outFile
-                    );
+                    final Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", outFile);
 
                     runOnUiThread(() -> {
                         Intent intent = new Intent(Intent.ACTION_SEND);
@@ -425,7 +465,7 @@ public class MainActivity extends Activity {
                                 startActivity(intent);
                             } catch (Exception ex2) {
                                 intent.setPackage(null);
-                                startActivity(Intent.createChooser(intent, "Share Daily Diary PNG"));
+                                startActivity(Intent.createChooser(intent, "Share via WhatsApp"));
                             }
                         }
                     });

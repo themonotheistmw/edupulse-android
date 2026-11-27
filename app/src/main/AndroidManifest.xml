@@ -25,8 +25,9 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@drawable/ic_launcher_edupulse"
-        android:label="@string/app_name"
+        android:icon="${launcherIcon}"
+        android:roundIcon="${launcherIcon}"
+        android:label="${launcherLabel}"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
@@ -42,7 +43,7 @@
         </provider>
 
         <activity
-            android:name=".MainActivity"
+            android:name="com.monotheistmw.edupulse.MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:exported="true">
             <intent-filter>

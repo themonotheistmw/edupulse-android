@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>EduPulse v3.2 — Masterpiece School ERP</title>
+  <title>EduPulse School</title>
+  <link rel="icon" href="school-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -27,6 +28,7 @@
     .oxford-btn:hover { background: #132F57; }
     .tile-card { border: 1.5px solid rgba(212, 175, 55, 0.45); box-shadow: 0 6px 18px -8px rgba(11, 31, 58, 0.16); transition: transform 0.12s ease, border-color 0.15s ease; }
     .tile-card:active { transform: scale(0.97); border-color: #D4AF37; }
+    .hidden { display: none; }
     @media print {
       .no-print, #loginScreen, #appHeader, #bottomNav, #toastContainer { display: none !important; }
       body { background: #ffffff !important; color: #0f172a !important; }
@@ -46,7 +48,7 @@
       <div class="p-7 oxford-bg text-white border-b-2 border-[#D4AF37]">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-2xl bg-[#D4AF37]/15 border-2 border-[#D4AF37] text-[#F5D77F] flex items-center justify-center font-extrabold text-xl shadow-sm">EP</div>
+            <img src="school-icon.png" alt="" width="48" height="48" class="shrink-0" />
             <div>
               <h1 class="text-xl font-extrabold tracking-tight">EduPulse</h1>
               <p class="text-xs text-[#E8CF82]">by Monotheist MW • Smart School ERP</p>
@@ -97,7 +99,7 @@
           <span>Sign In</span>
         </button>
 
-        <p class="text-center text-[11px] text-slate-400 pt-1">EduPulse v3.2.0 • Masterpiece School ERP</p>
+        <p class="text-center text-[11px] text-slate-400 pt-1">EduPulse v3.2.1 • School ERP</p>
       </form>
     </div>
   </section>
@@ -501,7 +503,7 @@
     const runTransaction = (r, fn) => r.transaction(fn);
     const serverTimestamp = () => firebase.database.ServerValue.TIMESTAMP;
 
-    const APP_VERSION = '3.2.0';
+    const APP_VERSION = '3.2.1';
     const CLASSES = ['Nursery', 'LKG', 'UKG', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
     const SUBJECTS = ['English', 'Math', 'Science', 'Social Science', 'Urdu', 'Kashmiri', 'Computer Science', 'Islamic Studies', 'Arabic', 'Alquran'];
     const TERMS = ['F1', 'F2', 'F3', 'Term 1', 'Term 2'];
@@ -516,6 +518,16 @@
       appId: "1:603841155713:web:46deabf60b6524fcbbb380"
     };
 
+    if (!window.firebase?.auth || !window.firebase?.database) {
+      const message = document.getElementById('loginError');
+      message.textContent = 'EduPulse could not connect. Check your internet connection and tap Retry.';
+      message.classList.remove('hidden');
+      const retry = document.getElementById('btnSignIn');
+      retry.textContent = 'Retry';
+      retry.type = 'button';
+      retry.onclick = () => location.reload();
+      throw new Error('Firebase SDK unavailable');
+    }
     const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
     const auth = getAuth(app);
     if (location.protocol === 'file:' || location.protocol === 'content:') {
@@ -564,6 +576,8 @@
     function esc(s) {
       return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
+
+    const emptySchoolState = JSON.stringify(state.school);
 
     function todayIST() {
       return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -719,6 +733,17 @@
     function subscribeSchool() {
       clearUnsubs();
       const base = `schools_platform_v1/schools/${state.schoolId}`;
+
+      const showPaused = async () => {
+        clearUnsubs();
+        await signOut(auth);
+        const err = document.getElementById('loginError');
+        err.textContent = 'School access was revoked. Contact your school administrator.';
+        err.classList.remove('hidden');
+      };
+      state.unsubs.push(onValue(ref(db, `${base}/status`), (snap) => {
+        if (snap.val() === 'Paused') showPaused();
+      }, showPaused));
 
       state.unsubs.push(onValue(ref(db, '.info/connected'), (snap) => {
         state.connected = Boolean(snap.val());
@@ -4203,6 +4228,9 @@
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         state.user = null; clearUnsubs();
+        state.school = JSON.parse(emptySchoolState);
+        state.studentId = ''; state.schoolId = ''; state.role = null;
+        document.getElementById('loginPasscode').value = '';
         document.getElementById('appShell').classList.add('hidden');
         document.getElementById('loginScreen').classList.remove('hidden');
         refreshIcons();
@@ -4211,7 +4239,7 @@
       try {
         const roleSnap = await get(ref(db, `user_roles/${user.uid}`));
         const roleData = roleSnap.val();
-        if (!roleData || !roleData.schoolId || !roleData.role) {
+        if (!roleData?.schoolId || !['admin', 'teacher', 'accountant', 'parent'].includes(roleData.role) || (roleData.role === 'parent' && !roleData.studentId)) {
           await signOut(auth);
           const err = document.getElementById('loginError');
           err.textContent = 'No school role assigned to this account yet. Ask your Founder to assign your role.';
