@@ -102,7 +102,12 @@ async function main() {
       }
       return current;
     }, undefined, false);
-    if (!result.committed) throw Error('School changed; no reset was applied. Preview again.');
+    if (!result.committed) {
+      const latest = (await schoolRef.once('value')).val();
+      throw Error(fingerprint(latest) === fingerprint(school)
+        ? 'Transaction aborted without a detected school change; no reset was applied. Contact support before retrying.'
+        : 'School data changed during the transaction; no reset was applied. Preview again.');
+    }
     // Disable staff/accountant/admin roles from this school without deleting Auth identities.
     for (const uid of roleRemove) {
       const ref = db.ref('user_roles/' + uid);
