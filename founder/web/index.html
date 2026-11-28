@@ -45,7 +45,7 @@
             <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center font-extrabold text-lg">EP</div>
             <div>
               <h1 class="text-lg font-extrabold tracking-tight">EduPulse Founder</h1>
-              <p class="text-xs text-[#F5D77F]">Private Multi-School Control • v3.2.2</p>
+              <p class="text-xs text-[#F5D77F]">Private Multi-School Control • v3.2.3</p>
             </div>
           </div>
           <button id="btnLoginTheme" type="button" aria-label="Toggle theme" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition">
@@ -192,7 +192,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="stuAdmNo" class="block text-xs font-semibold text-slate-500 mb-1">Admission No *</label>
-            <input id="stuAdmNo" type="text" required placeholder="Unique admission no" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuAdmNo" type="text" placeholder="Admission number (if assigned)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuClass" class="block text-xs font-semibold text-slate-500 mb-1">Class *</label>
@@ -241,7 +241,7 @@
         <input type="hidden" id="payStudentId" />
         <div>
           <label for="payAmount" class="block text-xs font-semibold text-slate-500 mb-1">Amount Received (₹) *</label>
-          <input id="payAmount" type="number" min="1" step="1" required placeholder="Enter amount in rupees" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold" />
+          <input id="payAmount" type="number" min="1" step="1" required placeholder="Amount in whole rupees" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold" />
         </div>
         <div>
           <label for="payNotes" class="block text-xs font-semibold text-slate-500 mb-1">Notes / Mode</label>
@@ -258,6 +258,8 @@
     </div>
   </div>
 
+  <script src="school-export.js"></script>
+  <script src="session-close.js"></script>
   <script src="fee-posting.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -469,7 +471,7 @@
       const payments = [];
       Object.entries(sc.payments || {}).forEach(([sk, pMap]) => {
         Object.values(pMap || {}).forEach((p) => {
-          if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, Math.round((Number(p.amountPaise) || 0) / 100), stuMap[sk]?.className || '', p.notes || '']);
+          if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, (Number(p.amountPaise) || 0) / 100, stuMap[sk]?.className || '', p.notes || '']);
         });
       });
       const attendance = [];
@@ -795,7 +797,7 @@
       XLSX.utils.book_append_sheet(wb, wsStu, 'Students & Fees');
 
       const payRows = [['Receipt No', 'Paid Date', 'Admission No', 'Student Name', 'Amount (INR)', 'Class', 'Mode / Notes']];
-      payments.forEach((p) => payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', Math.round((Number(p.amountPaise) || 0) / 100), p.stuClass || '', p.notes || '']));
+      payments.forEach((p) => payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', (Number(p.amountPaise) || 0) / 100, p.stuClass || '', p.notes || '']));
       if (payments.length) payRows.push(['TOTAL', '', '', { f: `COUNTA(A2:A${lastPayRow})` }, { f: `SUM(E2:E${lastPayRow})` }, '', '']);
       const wsPay = XLSX.utils.aoa_to_sheet(payRows);
       wsPay['!cols'] = [{ wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 24 }, { wch: 15 }, { wch: 10 }, { wch: 24 }];
@@ -945,6 +947,7 @@
       document.getElementById('btnAddStudentModal')?.addEventListener('click', () => {
         document.getElementById('modalStudentTitle').textContent = `Add Student (${code})`;
         document.getElementById('stuEditId').value = '';
+        document.getElementById('stuBalance').readOnly = false;
         document.getElementById('formStudent').reset();
         openModal('modalStudent');
       });
@@ -960,6 +963,7 @@
         document.getElementById('stuGuardian').value = s.guardian || '';
         document.getElementById('stuPhone').value = s.phone || '';
         document.getElementById('stuMonthlyFee').value = Number(s.monthlyFee) || 0;
+        document.getElementById('stuBalance').readOnly = true;
         document.getElementById('stuBalance').value = Number(s.feeBalance) || 0;
         openModal('modalStudent');
       }));
@@ -1171,6 +1175,32 @@
       }));
     }
 
+    async function issueSchoolLogin(email, password, roleRecord) {
+      const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:';
+      const key = '?key=' + encodeURIComponent(firebaseConfig.apiKey);
+      const request = (operation, body) => fetch(endpoint + operation + key, {
+        method: 'POST', headers: { 'Content-Type':'application/json' }, body: JSON.stringify(body)
+      });
+      const response = await request('signUp', { email, password, returnSecureToken:true });
+      const account = await response.json();
+      if (!response.ok || !account.localId || !account.idToken) {
+        const error = new Error(account.error?.message || 'Account creation could not be confirmed.');
+        if (account.error?.message === 'EMAIL_EXISTS') error.code = 'auth/email-already-in-use';
+        throw error;
+      }
+      try {
+        await set(ref(db, 'user_roles/' + account.localId), roleRecord);
+      } catch (error) {
+        // Only compensate a definitive denial. A lost acknowledgment may mean the role was saved.
+        if (/permission.denied/i.test(error.code || error.message)) {
+          const removed = await request('delete', { idToken:account.idToken }).catch(() => null);
+          if (removed?.ok) throw Error('Role assignment was denied. The newly created login was removed.');
+        }
+        throw Error('Check Firebase Authentication and the role for UID ' + account.localId + ' before retrying.');
+      }
+      return account.localId;
+    }
+
     function renderRoles(root) {
       const codes = Object.keys(state.schools);
       const rolesList = Object.entries(state.userRoles || {}).map(([uid, r]) => ({ uid, ...(r || {}) }));
@@ -1298,6 +1328,7 @@
         btn.textContent = 'Generating...';
         statusEl.classList.remove('hidden');
         let created = 0, skipped = 0;
+        const failures = [];
         const issuingUid = state.user.uid;
         try {
           for (let i = 0; i < targets.length && state.user?.uid === issuingUid; i++) {
@@ -1306,27 +1337,23 @@
             const passcode = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
             const authEmail = buildAuthEmail('parent', schoolId, String(s.admNo).trim());
             try {
-              const res = await fetch(
-                `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(firebaseConfig.apiKey)}`,
-                { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: authEmail, password: passcode, returnSecureToken: false }) }
-              );
-              const data = await res.json();
-              if (!res.ok || !data.localId) { skipped++; continue; }
-              const newUid = data.localId;
-              await set(ref(db, `user_roles/${newUid}`), { role: 'parent', schoolId, studentId: s._key, admNo: String(s.admNo).trim(), assignedAt: serverTimestamp() });
+              const newUid = await issueSchoolLogin(authEmail, passcode, { role:'parent', schoolId, studentId:s._key, admNo:String(s.admNo).trim(), assignedAt:serverTimestamp() });
               if (state.user?.uid === issuingUid) state.issuedPasscodes[newUid] = { passcode };
               created++;
-            } catch (_) { skipped++; }
+             } catch (error) {
+              if (error.code === 'auth/email-already-in-use') skipped++;
+              else failures.push(s.name + ': ' + error.message);
+            }
           }
-          await writeAudit(schoolId, 'BULK_CREATE_PARENTS', cls, { created, skipped });
-          showToast(`Created ${created} parent logins!`);
+          await writeAudit(schoolId, 'BULK_CREATE_PARENTS', cls, { created, skipped, failed:failures.length });
+          showToast(`Created ${created} parent logins. ${failures.length} need review.`);
         } finally {
           state.isBulkGenerating = false;
           renderActiveView();
           const refreshedStatus = document.getElementById('bulkStatusLine');
           if (refreshedStatus) {
             refreshedStatus.classList.remove('hidden');
-            refreshedStatus.textContent = `Done! Created ${created} parent logins${skipped ? ` (${skipped} already existed in Auth)` : ''}. Tap "Print / Copy Slips" below.`;
+            refreshedStatus.textContent = `Done! Created ${created} parent logins${skipped ? ` (${skipped} already existed in Auth)` : ''}. Tap "Print / Copy Slips" below. ${failures.join('; ')}`;
           }
         }
       });
@@ -1431,23 +1458,6 @@
         setSyncState('syncing');
 
         try {
-          const signUpRes = await fetch(
-            `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(firebaseConfig.apiKey)}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: authEmail, password: passcode, returnSecureToken: false })
-            }
-          );
-          const signUpData = await signUpRes.json();
-          if (!signUpRes.ok || !signUpData.localId) {
-            const codeMsg = signUpData?.error?.message || `HTTP ${signUpRes.status}`;
-            const err = new Error(codeMsg);
-            if (codeMsg === 'EMAIL_EXISTS') err.code = 'auth/email-already-in-use';
-            throw err;
-          }
-          const newUid = signUpData.localId;
-
           const payload = { role, schoolId, assignedAt: serverTimestamp() };
           if (role === 'parent') {
             payload.studentId = linkedStudentId;
@@ -1458,7 +1468,7 @@
             payload.displayName = 'Principal / Admin';
           }
 
-          await set(ref(db, `user_roles/${newUid}`), payload);
+          const newUid = await issueSchoolLogin(authEmail, passcode, payload);
           if (state.user?.uid === issuingUid) state.issuedPasscodes[newUid] = { passcode };
           await writeAudit(schoolId, 'CREATE_LOGIN', newUid, { role, identifier: identifier || 'admin' });
           e.target.reset();
@@ -1519,18 +1529,27 @@
       root.innerHTML = `
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4">
-            <h3 class="text-base font-bold">Encrypted-Ready JSON Backup</h3>
-            <p class="text-xs text-slate-500">Download a complete snapshot of all schools and user role mappings to keep offline.</p>
+            <h3 class="text-base font-bold">School data export</h3>
+            <p class="text-xs text-slate-500">Select a school. This unencrypted JSON file contains private school records. Store it somewhere protected.</p><select id="exportSchool" aria-label="School to export" class="p-2 rounded">${Object.keys(state.schools).map(code => `<option value="${esc(code)}" ${code === state.selectedSchoolCode ? 'selected' : ''}>${esc(code)}</option>`).join('')}</select><p></p>
             <button id="btnDownloadBackup" type="button" class="px-4 py-2.5 rounded-xl oxford-btn text-sm font-semibold inline-flex items-center gap-2">
               <i data-lucide="download" class="w-4 h-4"></i>
-              <span>Download Full Snapshot (${todayIST()})</span>
+              <span>Export selected school (${todayIST()})</span>
             </button>
           </div>
 
+          <form id="sessionClose" class="p-5 space-y-3 oxford-card rounded-xl">
+            <h3 class="font-bold">Review academic year</h3>
+            <p>Select a school above, then review its roster before submitting the year-end plan. Your Firebase operator applies it with tools/apply-session-close.cjs. Fee balances carry forward.</p>
+            <label>Ending session <input name="ending" required placeholder="2026-27"></label>
+            <label>New session <input name="next" required placeholder="2027-28"></label>
+            <label>Last class offered <select name="last">${CLASSES.map(c => `<option ${c === (state.schools[state.selectedSchoolCode]?.terminalClass || '8th') ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+            <button class="oxford-btn p-2" type="submit">Preview pupils</button>
+            <div id="sessionRoster"></div>
+          </form>
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4 lg:col-span-2">
             <div>
               <h3 class="text-base font-bold">Automatic Google Sheets Live Sync (Zero-Click)</h3>
-              <p class="text-xs text-slate-500 mt-0.5">Once linked for a school, every student, fee payment, attendance, and timetable update automatically updates your private interactive Google Sheet in Drive in the background.</p>
+              <p class="text-xs text-slate-500 mt-0.5">When enabled, the app sends school data to the configured webhook after eligible updates. Check the destination sheet to confirm delivery.</p>
             </div>
             <form id="formSheetAutoSync" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <select id="sheetCfgSchool" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold">
@@ -1544,7 +1563,7 @@
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4">
             <h3 class="text-base font-bold">Minimum Android APK Version Gate</h3>
-            <p class="text-xs text-slate-500">Blocks outdated APK versions from writing incompatible schemas to Firebase.</p>
+            <p class="text-xs text-slate-500">Displays an update reminder in older School apps.</p>
             <form id="formAppVersion" class="flex items-center gap-3">
               <input id="minAppVerInput" type="text" required value="${esc(state.appConfig.minAppVersion || '3.2.0')}" placeholder="e.g. 3.2.0" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono" />
               <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-semibold">Save</button>
@@ -1553,18 +1572,54 @@
         </div>
       `;
 
-      document.getElementById('btnDownloadBackup')?.addEventListener('click', () => {
-        const snapshot = {
-          exportedAtIST: `${todayIST()} ${timeIST()}`,
-          schools: state.schools,
-          user_roles: state.userRoles,
-          appConfig: state.appConfig
-        };
+      const closeForm = document.getElementById('sessionClose');
+      const rosterBox = document.getElementById('sessionRoster');
+      const schoolSelect = document.getElementById('exportSchool');
+      schoolSelect.onchange = () => { rosterBox.replaceChildren(); };
+      closeForm.onsubmit = async e => {
+        e.preventDefault();
+        const code = schoolSelect.value;
+        if (!code) return;
+        const schoolRef = ref(db, 'schools_platform_v1/schools/' + code);
+        try {
+          const baseline = (await get(schoolRef)).val();
+          if (!baseline) throw Error('School unavailable.');
+          const fields = new FormData(closeForm);
+          const ending = fields.get('ending').trim(), next = fields.get('next').trim(), last = fields.get('last');
+          const pupils = Object.entries(baseline.students || {}).filter(([,p]) => !['Left','Graduated','Transferred'].includes(p.status));
+          rosterBox.innerHTML = `<h4>${esc(code)} · ${esc(ending)} to ${esc(next)}</h4><p>Review results and choose an outcome for every pupil.</p>` +
+            pupils.map(([id,p]) => `<label class="block">${esc(p.name)} · ${esc(p.className)} · ${Object.keys(baseline.marks?.[id] || {}).length} recorded terms
+            <select data-outcome="${esc(id)}"><option value="">Choose outcome</option>${['Retain','Promote','Graduate','Transfer'].map(v => '<option>'+v+'</option>').join('')}</select></label>`).join('') +
+            '<button type="button" id="confirmClose" class="oxford-btn p-2">Submit reviewed outcomes</button>';
+          document.getElementById('confirmClose').onclick = async event => {
+            const btn = event.currentTarget; btn.disabled = true;
+            try {
+              const currentFields = new FormData(closeForm);
+              if (schoolSelect.value !== code || currentFields.get('ending').trim() !== ending || currentFields.get('next').trim() !== next || currentFields.get('last') !== last) throw Error('Settings changed. Preview the roster again.');
+              const choices = Object.fromEntries([...rosterBox.querySelectorAll('[data-outcome]')].map(el => [el.dataset.outcome,el.value]));
+              prepareSessionClose(baseline,ending,next,last,choices,CLASSES,state.user.uid,Date.now());
+              const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sessionFingerprintInput(baseline)));
+              const hash = Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+              await set(ref(db,'sessionCloseRequests/' + code),{ending,next,last,choices,classes:CLASSES,actor:state.user.uid,hash});
+              rosterBox.textContent = 'Year-end plan saved for ' + code + '. Your Firebase operator can now apply it.';
+            } catch(err) { showToast(err.message,'error'); } finally { btn.disabled = false; }
+          };
+        } catch(err) { showToast(err.message,'error'); }
+      };
+      document.getElementById('btnDownloadBackup')?.addEventListener('click', async () => {
+        const code = document.getElementById('exportSchool').value;
+        if (!code || !state.schools[code]) return;
+        const snapshot = createSchoolExport(code,state.schools[code],new Date().toISOString());
+        await writeAudit(code,'EXPORT_SCHOOL',code,{ formatVersion:snapshot.formatVersion });
+        if (window.AndroidBridge?.saveFile) {
+          window.AndroidBridge.saveFile('EduPulse_' + code + '_' + todayIST() + '.json', JSON.stringify(snapshot), 'application/json', false);
+          return;
+        }
         const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `edupulse_founder_backup_${todayIST()}.json`;
+        a.download = `EduPulse_${code}_${todayIST()}.json`;
         a.click();
         URL.revokeObjectURL(url);
         showToast('Backup downloaded.');
@@ -1678,7 +1733,7 @@
         const editKey = document.getElementById('stuEditId').value;
         const admNo = document.getElementById('stuAdmNo').value.trim();
         const duplicate = toArray(sc.students).some((s) => s._key !== editKey && String(s.admNo || '').trim().toLowerCase() === admNo.toLowerCase());
-        if (!admNo || duplicate) {
+        if (admNo && duplicate) {
           showToast('Admission number must be non-empty and unique in this school.', 'error');
           return;
         }
@@ -1698,7 +1753,16 @@
         };
         setSyncState('syncing');
         try {
-          await set(ref(db, `schools_platform_v1/schools/${code}/students/${key}`), payload);
+          const studentRef = ref(db, `schools_platform_v1/schools/${code}/students/${key}`);
+          if (editKey) {
+            const patch = {};
+            for (const [field, value] of Object.entries(payload)) {
+              if (field !== 'feeBalance' && field !== 'feeStatus' && value !== existing[field]) patch[field] = value;
+            }
+            await update(studentRef, patch);
+          } else {
+            await set(studentRef, payload);
+          }
           await writeAudit(code, editKey ? 'UPDATE_STUDENT' : 'ADD_STUDENT', key, { admNo, name: payload.name });
           closeModal('modalStudent');
           showToast(editKey ? 'Student updated live.' : 'Student added live.');
@@ -1716,8 +1780,8 @@
         const stu = sc?.students?.[stuKey];
         if (!stu) return;
 
-        const rupees = Math.round(Number(document.getElementById('payAmount').value) || 0);
-        if (rupees <= 0) { showToast('Enter a valid amount.', 'error'); return; }
+        const rupees = Number(document.getElementById('payAmount').value);
+        if (!Number.isSafeInteger(rupees * 100) || !Number.isInteger(rupees) || rupees <= 0) { showToast('Enter a positive whole-rupee amount.', 'error'); return; }
         const notes = document.getElementById('payNotes').value.trim();
 
         const submit = e.currentTarget.querySelector('[type=submit]');

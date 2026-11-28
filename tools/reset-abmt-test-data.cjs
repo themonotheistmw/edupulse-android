@@ -1,0 +1,93 @@
+// One-school test-data reset. Default is a read-only preview.
+// Requires firebase-admin and existing Firebase Admin credentials.
+// Usage: FIREBASE_DATABASE_URL=https://... node tools/reset-abmt-test-data.cjs
+// Apply only after inspecting preview:
+// FIREBASE_DATABASE_URL=https://... node tools/reset-abmt-test-data.cjs --apply --confirm=ABMT-01
+const { initializeApp, deleteApp } = require('firebase-admin/app');
+const { getDatabase } = require('firebase-admin/database');
+const { getAuth } = require('firebase-admin/auth');
+
+const SCHOOL = 'ABMT-01';
+const OWNER_EMAIL = 'mehrajwani771@gmail.com'; // Owner identity must also match Firebase Auth UID and school or Founder role.
+const OWNER_NAME = 'Mehraj Hasan Wani';
+const fields = ['payments', 'billedMonths', 'feeCharges', 'feeReceipts', 'receipts', 'feeLedger'];
+const feeFields = ['feeBalance', 'totalPaid', 'lastFeeEntry', 'lastPaymentAmount',
+  'lastPaymentDate', 'lastReceiptNo', 'feeStatus', 'monthlyFee', 'transportFee'];
+
+async function main() {
+  const apply = process.argv.includes('--apply');
+  if (apply && !process.argv.includes('--confirm=' + SCHOOL)) throw Error('Explicit --confirm=ABMT-01 is required.');
+  if (!process.env.FIREBASE_DATABASE_URL) throw Error('FIREBASE_DATABASE_URL is required.');
+  // Deliberately reject the placeholder rather than risk choosing an account by display name.
+  if (apply && OWNER_EMAIL.endsWith('.invalid')) throw Error('Configure and verify OWNER_EMAIL first.');
+  const app = initializeApp({ databaseURL: process.env.FIREBASE_DATABASE_URL });
+  try {
+    const db = getDatabase(app), auth = getAuth(app);
+    const schoolRef = db.ref('schools_platform_v1/schools/' + SCHOOL);
+    const [schoolSnap, rolesSnap, founderSnap] = await Promise.all([
+      schoolRef.once('value'), db.ref('user_roles').once('value'), db.ref('founders').once('value')
+    ]);
+    const school = schoolSnap.val();
+    if (!school) throw Error('School not found: ' + SCHOOL);
+    const roles = rolesSnap.val() || {};
+    const founders = founderSnap.val() || {};
+    let ownerUid = null;
+    if (!OWNER_EMAIL.endsWith('.invalid')) {
+      const user = await auth.getUserByEmail(OWNER_EMAIL);
+      ownerUid = user.uid;
+      if (founders[ownerUid] !== true && roles[ownerUid]?.schoolId !== SCHOOL)
+        throw Error('Owner has no Founder or ABMT school role; refusing cleanup.');
+    }
+    const staff = school.staff || {};
+    const staffKeep = Object.entries(staff).filter(([key, member]) =>
+      member && (member.uid === ownerUid || (member.name || '').trim().toLowerCase() === OWNER_NAME.toLowerCase()));
+    if (staffKeep.length > 1) throw Error('More than one matching staff profile: review manually.');
+    const staffRemove = Object.keys(staff).filter(key => !staffKeep.some(([keep]) => keep === key));
+    const roleRemove = Object.entries(roles).filter(([uid, role]) =>
+      uid !== ownerUid && role?.schoolId === SCHOOL && ['teacher', 'accountant', 'admin'].includes(role.role))
+      .map(([uid]) => uid);
+    const students = school.students || {};
+    const plan = {
+      school:SCHOOL, ownerUid: ownerUid || '(email not configured)', retainedStaff:staffKeep.map(([key])=>key),
+      staffProfilesToRemove:staffRemove, schoolRoleUidsToRevoke:roleRemove,
+      recordCollectionsToClear:fields.filter(k => school[k] != null),
+      pupilCount:Object.keys(students).length, pupilsWithFeeFields:Object.values(students).filter(s =>
+        s && feeFields.some(k => Object.prototype.hasOwnProperty.call(s,k))).length,
+      receiptCounterReset: school.receiptCounter != null,
+      classTeacherAssignmentsToClear: Object.keys(school.classTeachers || {}),
+      preserves: ['Firebase Auth users', 'founders', 'owner user_roles', 'students', 'attendance', 'marks']
+    };
+    console.log(JSON.stringify(plan,null,2));
+    if (!apply) { console.log('READ-ONLY PREVIEW. Nothing changed.'); return; }
+    if (!ownerUid) throw Error('Verified owner UID required.');
+    if (staffKeep.length !== 1) throw Error('Exactly one owner staff profile required for applying.');
+    const result = await schoolRef.transaction(current => {
+      if (JSON.stringify(current) !== JSON.stringify(school)) return; // abort on concurrent edit
+      for (const key of fields) delete current[key];
+      current.receiptCounter = 100;
+      current.staff = Object.fromEntries(staffKeep);
+      current.classTeachers = {}; // all old assignments must be reissued against verified accounts
+      for (const pupil of Object.values(current.students || {})) {
+        if (!pupil || typeof pupil !== 'object') continue;
+        for (const key of feeFields) delete pupil[key];
+        pupil.feeBalance = 0;
+        pupil.totalPaid = 0;
+        pupil.monthlyFee = 0;
+        pupil.transportFee = 0;
+        pupil.feeStatus = 'Cleared';
+      }
+      return current;
+    }, undefined, false);
+    if (!result.committed) throw Error('School changed; no reset was applied. Preview again.');
+    // Disable staff/accountant/admin roles from this school without deleting Auth identities.
+    for (const uid of roleRemove) {
+      const ref = db.ref('user_roles/' + uid);
+      const before = roles[uid];
+      const tx = await ref.transaction(current =>
+        JSON.stringify(current) === JSON.stringify(before) ? null : undefined,undefined,false);
+      if (!tx.committed) console.error('MANUAL REVIEW REQUIRED: role changed before revoke:', uid);
+    }
+    console.log('School test-data reset committed. Owner Auth user was not deleted.');
+  } finally { await deleteApp(app); }
+}
+main().catch(err => { console.error(err.message); process.exitCode = 1; });

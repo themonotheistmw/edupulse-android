@@ -31,7 +31,8 @@ async function postSchoolFee(db, school, student, request, actor, day) {
       if (!original || original.type !== 'PAYMENT' || original.amountPaise !== request.amountPaise ||
           request.receiptNo !== 'REV-' + original.receiptNo) throw Error('Original payment does not match.');
       if (Object.values(all).some(r => r.type === 'REVERSAL' && r.receiptNo === request.receiptNo)) throw Error('This receipt is already reversed.');
-      applied = original.balanceApplied ?? amount;
+      if (!Number.isFinite(original.balanceApplied)) throw Error('This older receipt needs a balance review before reversal.');
+      applied = original.balanceApplied;
     }
     const balance = reversing ? before + applied : before - applied;
     const total = reversing ? Math.max(0, paid - amount) : request.type === 'PAYMENT' ? paid + amount : paid;

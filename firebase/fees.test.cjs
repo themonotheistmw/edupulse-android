@@ -12,8 +12,8 @@ async function run() {
   const path = 'schools_platform_v1/schools/A';
   try {
     await env.withSecurityRulesDisabled(async c => c.database().ref().set({
-      founders:{owner:true},user_roles:{a:{schoolId:'A',role:'accountant'},b:{schoolId:'B',role:'accountant'},p:{schoolId:'A',role:'parent',studentId:'s'}},
-      schools_platform_v1:{schools:{A:{status:'Active',students:{s:{name:'Example',feeBalance:100,totalPaid:0},t:{name:'Second'}}}}},
+      founders:{owner:true},user_roles:{admin:{schoolId:'A',role:'admin'},teacher:{schoolId:'A',role:'teacher'},other:{schoolId:'A',role:'teacher'},a:{schoolId:'A',role:'accountant'},b:{schoolId:'B',role:'accountant'},p:{schoolId:'A',role:'parent',studentId:'s'}},
+      schools_platform_v1:{schools:{A:{status:'Active',students:{s:{name:'Example',className:'8th',feeBalance:100,totalPaid:0},t:{name:'Second'}}}}},
       founder_passcode_vault:{fixture:true}
     }));
     const acct=env.authenticatedContext('a').database(), owner=env.authenticatedContext('owner').database();
@@ -40,8 +40,85 @@ async function run() {
     await post(acct,'a',{id:'waiver',type:'WAIVER',amountPaise:1000});
     assert.equal((await student()).feeBalance,40);assert.equal((await student()).totalPaid,50);
     assert.equal(Object.keys((await owner.ref(path+'/payments/s').get()).val()).length,5);
+    await env.withSecurityRulesDisabled(async operator => {
+      await operator.database().ref(path+'/payments/s/legacy').set({type:'PAYMENT',amountPaise:250,receiptNo:'old'});
+    });
+    await assert.rejects(post(acct,'a',{id:'rev_legacy',originalId:'legacy',type:'REVERSAL',amountPaise:250,receiptNo:'REV-old'}),/balance review/);
+    const admin = env.authenticatedContext('admin').database();
+    const teacher = env.authenticatedContext('teacher').database();
+    const other = env.authenticatedContext('other').database();
+    await admin.ref(path+'/classTeachers/8th').set('teacher');
+    await admin.ref('user_roles').orderByChild('schoolId').equalTo('A').once('value');
+    await assertFails(admin.ref('user_roles').once('value'));
+    const register = meeting => ({['attendance/2026-11-28 '+meeting+'/s']:meeting==='Morning'?'P':'A',
+      ['attendanceByStudent/s/2026-11-28 '+meeting]:meeting==='Morning'?'P':'A'});
+    await admin.ref(path+'/classTeachers/8th').remove();
+    await assertFails(teacher.ref(path).update(register('Morning')));
+    await admin.ref(path+'/classTeachers/8th').set('teacher');
+    await teacher.ref(path).update(register('Morning'));
+    await teacher.ref(path).update(register('Afternoon'));
+    await assertFails(other.ref(path).update(register('Morning')));
+    assert.deepEqual((await owner.ref(path+'/attendanceByStudent/s').get()).val(),{'2026-11-28 Morning':'P','2026-11-28 Afternoon':'A'});
+    const bill = {'students/s/feeBalance':{'.sv':{increment:50}},'billedMonths/2026-11':{billedBy:'admin',billedAt:1,count:1}};
+    await admin.ref(path).update(bill);
+    await assertFails(admin.ref(path).update(bill));
+    assert.equal((await student()).feeBalance,90);
+    for(const module of ['admissions','examDatesheet','expenses','gatePasses','ledgerEntries','libraryBooks','libraryIssues','payroll','ptmSlots','staff','staffLeaves','studentLeaves','transport']){
+      await admin.ref(path+'/'+module).once('value');
+      await assertFails(env.authenticatedContext('b').database().ref(path+'/'+module).once('value'));
+    }
+    vm.runInContext(fs.readFileSync('../founder/web/session-close.js','utf8'),ctx);
+    await admin.ref(path+'/students/s/routeId').set('north');
+    await admin.ref(path+'/transport/north').set({routeName:'North'});
+    const family = env.authenticatedContext('p').database();
+    assert.equal((await family.ref(path+'/transport/north/routeName').once('value')).val(),'North');
+    await assertFails(family.ref(path+'/transport/south').once('value'));
+    await assertFails(family.ref(path+'/transport').once('value'));
+    const meeting = 'ptmSlots/one';
+    await admin.ref(path+'/'+meeting).set({className:'8th',availableClass:'8th',date:'test'});
+    const meetings = family.ref(path+'/ptmSlots');
+    await assertFails(meetings.once('value'));
+    await assertFails(meetings.orderByChild('availableClass').equalTo('7th').once('value'));
+    assert.equal((await meetings.orderByChild('availableClass').equalTo('8th').once('value')).numChildren(),1);
+    const booking = {availableClass:null,bookedByStudentId:'s',bookedByName:'Example'};
+    await assertFails(meetings.child('one').update({...booking,date:'changed'}));
+    await meetings.child('one').update(booking);
+    assert.equal((await meetings.orderByChild('availableClass').equalTo('8th').once('value')).numChildren(),0);
+    assert.equal((await meetings.orderByChild('bookedByStudentId').equalTo('s').once('value')).numChildren(),1);
+    await assertFails(meetings.child('one').update({bookedByName:'Changed'}));
+    const schoolRef = owner.ref(path);
+    const snapshot = (await schoolRef.once('value')).val();
+    const close = decisions => ctx.prepareSessionClose(snapshot,'2026','2027','8th',decisions,['7th','8th'],'owner',123);
+    assert.throws(()=>close({s:'Promote',t:'Retain'}), /outcome/);
+    assert.throws(()=>close({s:'Graduate'}), /roster/);
+    const reviewed = close({s:'Graduate',t:'Retain'});
+    await assertFails(admin.ref('sessionCloseRequests/A').set({actor:'admin'}));
+    await owner.ref('sessionCloseRequests/A').set({actor:'owner'});
+    await assertFails(ctx.commitSessionClose(schoolRef,snapshot,reviewed));
+    await env.withSecurityRulesDisabled(async operator => {
+    const operatorRef = operator.database().ref(path);
+    const tx = await ctx.commitSessionClose(operatorRef,snapshot,reviewed);
+    assert.equal(tx.committed,true);
+    assert.equal((await ctx.commitSessionClose(operatorRef,snapshot,reviewed)).committed,false);
+    const closed = tx.snapshot.val();
+    assert.equal(closed.students.s.feeBalance,90);
+    assert.equal(closed.students.s.status,'Left');
+    assert.deepEqual(closed.archives['2026'].attendance,snapshot.attendance);
+    assert.deepEqual(closed.payments,snapshot.payments);
+    assert.deepEqual(closed.billedMonths,snapshot.billedMonths);
+    assert.throws(()=>ctx.prepareSessionClose(closed,'2026','2027','8th',{},['8th'],'owner',123), /archived/);
+    vm.runInContext(fs.readFileSync('../founder/web/school-export.js','utf8'),ctx);
+    const exported = JSON.parse(JSON.stringify(ctx.createSchoolExport('A',{...closed,sheetsSyncConfig:{secret:'fixture'}},'test')));
+    assert.equal(exported.school.sheetsSyncConfig,undefined);
+    const recovery = operator.database().ref('schools_platform_v1/schools/isolated-recovery-test');
+    await recovery.set(exported.school);
+    const recovered = (await recovery.once('value')).val();
+    assert.deepEqual(recovered,closed);
+    });
     await owner.ref(path+'/status').set('Paused');
     await assertFails(acct.ref(path+'/receiptCounter').set(200));
+    await assertFails(teacher.ref(path).update(register('Morning')));
+    await assertFails(admin.ref(path+'/admissions/test').set({name:'test'}));
     console.log('Passed vault isolation, school scoping, atomic payments, concurrent posts, retry, waiver and reversal checks.');
   } finally { await env.cleanup(); }
 }

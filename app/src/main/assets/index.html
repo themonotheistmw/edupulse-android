@@ -38,6 +38,10 @@
   </style>
 </head>
 <body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
+  <a id="schoolRelease" hidden class="no-print" style="position:sticky;top:0;z-index:80;background:#ffdc75;color:#10233e;text-align:center;padding:10px;font-weight:700" aria-live="polite"></a>
+  <style>#schoolRelease:not([hidden]) {display:block}</style>
+  <script src="release-update.js"></script>
+
 
   <!-- Toast Container -->
   <div id="toastContainer" role="status" aria-live="polite" class="no-print fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-[calc(100%-2rem)] pointer-events-none"></div>
@@ -71,7 +75,7 @@
           <button type="button" data-login-role="admin" class="login-role-pill py-2 rounded-lg text-[11px] font-bold bg-[#0B1F3A] text-[#F9E6A7] shadow-sm transition">Admin</button>
           <button type="button" data-login-role="accountant" class="login-role-pill py-2 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition">Accounts</button>
           <button type="button" data-login-role="teacher" class="login-role-pill py-2 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition">Teacher</button>
-          <button type="button" data-login-role="parent" class="login-role-pill py-2 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition">Student</button>
+          <button type="button" data-login-role="parent" class="login-role-pill py-2 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition">Parent / Student</button>
         </div>
 
         <div>
@@ -99,7 +103,7 @@
           <span>Sign In</span>
         </button>
 
-        <p class="text-center text-[11px] text-slate-400 pt-1">EduPulse v3.2.2 • School ERP</p>
+        <p class="text-center text-[11px] text-slate-400 pt-1">EduPulse v3.2.3 • School ERP</p>
       </form>
     </div>
   </section>
@@ -115,6 +119,7 @@
             <h1 id="headerSchoolName" class="text-sm sm:text-base font-extrabold truncate leading-tight">School Workspace</h1>
             <div class="flex items-center gap-1.5 mt-0.5">
               <span id="headerRolePill" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#D4AF37]/20 text-[#F5D77F] border border-[#D4AF37]/50">Role</span>
+              <span id="sheetStatus" role="status" class="text-[10px] text-slate-300"></span>
               <span id="headerLastSync" class="text-[10px] text-slate-400 font-mono truncate">Syncing...</span>
             </div>
           </div>
@@ -160,7 +165,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="stuAdmNo" class="block text-xs font-semibold text-slate-500 mb-1">Admission No *</label>
-            <input id="stuAdmNo" type="text" required placeholder="Unique no" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuAdmNo" type="text" placeholder="Admission number (if assigned)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuClass" class="block text-xs font-semibold text-slate-500 mb-1">Class *</label>
@@ -254,7 +259,7 @@
           </div>
           <div>
             <label for="payRupees" class="block text-xs font-semibold text-slate-500 mb-1">Amount (₹) *</label>
-            <input id="payRupees" type="number" min="1" step="1" required placeholder="Amount" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold" />
+            <input id="payRupees" type="number" min="1" step="1" required placeholder="Amount in whole rupees" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold" />
           </div>
         </div>
         <div>
@@ -425,35 +430,9 @@
         <button type="button" data-close="modalPromote" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-900 dark:text-amber-200 space-y-1">
-        <p class="font-bold">What this wizard does safely:</p>
-        <p>1. Archives current students, marks, payments, attendance &amp; billed months under <code>archives/&lt;oldSession&gt;</code>.</p>
-        <p>2. Promotes Active students up 1 class (10th class moves to Alumni / Left).</p>
-        <p>3. Clears current-year marks, attendance &amp; diary for a clean new session.</p>
+        <p>Review each pupil with their marks before starting a new session. The Founder can review outcomes and close the year in Backups &amp; Version.</p>
+        <div id="promotionReview"></div>
       </div>
-      <form id="formPromote" class="space-y-3">
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="text-xs font-semibold text-slate-500">Ending Session</label>
-            <input id="promOldSession" type="text" required value="2026-27" placeholder="2026-27" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono" />
-          </div>
-          <div>
-            <label class="text-xs font-semibold text-slate-500">New Session</label>
-            <input id="promNewSession" type="text" required value="2027-28" placeholder="2027-28" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono" />
-          </div>
-        </div>
-        <label class="flex items-center gap-2 text-xs font-semibold">
-          <input id="promCarryArrears" type="checkbox" checked class="rounded" />
-          <span>Carry forward unpaid fee balances into new session</span>
-        </label>
-        <div>
-          <label class="text-xs font-semibold text-slate-500">Type <span class="font-mono font-bold text-rose-600">PROMOTE</span> to confirm</label>
-          <input id="promConfirm" type="text" required placeholder="PROMOTE" class="mt-1 w-full px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono uppercase" />
-        </div>
-        <div class="flex justify-end gap-2 pt-1">
-          <button type="button" data-close="modalPromote" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Cancel</button>
-          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white">Archive &amp; Promote</button>
-        </div>
-      </form>
     </div>
   </div>
 
@@ -504,7 +483,8 @@
     const runTransaction = (r, fn) => r.transaction(fn);
     const serverTimestamp = () => firebase.database.ServerValue.TIMESTAMP;
 
-    const APP_VERSION = '3.2.2';
+    const APP_VERSION = window.AndroidBridge?.installedVersion?.() || '3.2.3';
+    if (typeof watchSchoolReleases === 'function') watchSchoolReleases(APP_VERSION);
     const CLASSES = ['Nursery', 'LKG', 'UKG', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
     const SUBJECTS = ['English', 'Math', 'Science', 'Social Science', 'Urdu', 'Kashmiri', 'Computer Science', 'Islamic Studies', 'Arabic', 'Alquran'];
     const TERMS = ['F1', 'F2', 'F3', 'Term 1', 'Term 2'];
@@ -553,6 +533,7 @@
       feeClass: 'ALL',
       attClass: '6th',
       attDate: todayIST(),
+      attMeeting: 'Morning',
       attDraft: {},
       diaryClass: '6th',
       diaryDate: todayIST(),
@@ -676,9 +657,13 @@
     let appSheetTimer = null;
     function scheduleAutoSheetSync() {
       const cfg = state.school?.sheetsSyncConfig;
-      if (!cfg || !cfg.enabled || !cfg.webhookUrl || !cfg.secret) return;
+      const uid = state.user?.uid, school = state.schoolId;
+      if (state.role !== 'admin' || !uid || !school || !cfg || !cfg.enabled || !cfg.webhookUrl || !cfg.secret) return;
       clearTimeout(appSheetTimer);
       appSheetTimer = setTimeout(async () => {
+        const stillCurrent = () => uid === state.user?.uid && school === state.schoolId && state.role === 'admin' && cfg === state.school.sheetsSyncConfig;
+        if (!stillCurrent()) return;
+        const sheetStatus = document.getElementById('sheetStatus');
         const students = toArr(state.school.students);
         const timetable = toArr(state.school.timetable);
         const checkins = toArr(state.school.staffCheckins);
@@ -686,7 +671,7 @@
         const payments = [];
         Object.entries(state.school.payments || {}).forEach(([sk, pMap]) => {
           Object.values(pMap || {}).forEach((p) => {
-            if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, Math.round((Number(p.amountPaise) || 0) / 100), stuMap[sk]?.className || '', p.notes || '']);
+            if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, (Number(p.amountPaise) || 0) / 100, stuMap[sk]?.className || '', p.notes || '']);
           });
         });
         const attendance = [];
@@ -706,7 +691,10 @@
         };
         try {
           await fetch(cfg.webhookUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
-        } catch {}
+          if (stillCurrent()) sheetStatus.textContent = 'Sheets delivery unconfirmed at ' + timeIST() + '. Check the destination sheet.';
+        } catch {
+          if (stillCurrent()) sheetStatus.textContent = 'Sheets request failed. Check the connection and webhook.';
+        }
       }, 2500);
     }
 
@@ -754,7 +742,7 @@
       state.unsubs.push(onValue(ref(db, 'schools_platform_v1/appConfig/minAppVersion'), (snap) => {
         const minVer = snap.val();
         const banner = document.getElementById('bannerAlert');
-        if (minVer && String(minVer) > APP_VERSION) {
+        if (minVer && newerSchoolRelease(minVer, APP_VERSION)) {
           banner.textContent = `Update required: EduPulse v${minVer} is available. Please install the latest APK.`;
           banner.classList.remove('hidden');
         } else {
@@ -763,7 +751,10 @@
       }));
 
       const bind = (subPath, targetKey) => {
-        state.unsubs.push(onValue(ref(db, `${base}/${subPath}`), (snap) => {
+        let source = ref(db, `${base}/${subPath}`);
+        if (subPath === 'libraryIssues' && state.role === 'parent') source = source.orderByChild('studentId').equalTo(state.studentId);
+        if (subPath === 'staffLeaves' && state.role === 'teacher') source = source.orderByChild('uid').equalTo(state.user.uid);
+        state.unsubs.push(onValue(source, (snap) => {
           state.school[targetKey] = snap.val() || (typeof state.school[targetKey] === 'string' ? '' : {});
           if (state.connected) setSyncPill('connected');
           renderApp();
@@ -785,8 +776,40 @@
 
       if (state.role === 'parent') {
         const sid = state.studentId;
+        const slots = ref(db,base + '/ptmSlots');
+        let className, stopOpenSlots, open = {}, booked = {};
+        const displaySlots = () => { state.school.ptmSlots = { ...open,...booked }; renderApp(); };
+        state.unsubs.push(onValue(slots.orderByChild('bookedByStudentId').equalTo(sid), snap => {
+          booked = snap.val() || {}; displaySlots();
+        }));
+        state.unsubs.push(() => { className = null; stopOpenSlots?.(); });
+        let routeId, stopRoute;
+        state.unsubs.push(() => { routeId = null; stopRoute?.(); });
         state.unsubs.push(onValue(ref(db, `${base}/students/${sid}`), (snap) => {
-          state.school.students = snap.val() ? { [sid]: snap.val() } : {};
+          const pupil = snap.val();
+          state.school.students = pupil ? { [sid]: pupil } : {};
+          if (className !== pupil?.className) {
+            stopOpenSlots?.();
+            className = pupil?.className;
+            open = {};
+            state.school.ptmSlots = { ...booked };
+            const selectedClass = className;
+            if (selectedClass) stopOpenSlots = onValue(slots.orderByChild('availableClass').equalTo(selectedClass), snap => {
+              if (className !== selectedClass) return;
+              open = snap.val() || {}; displaySlots();
+            });
+          }
+          if (routeId !== pupil?.routeId) {
+            stopRoute?.();
+            state.school.transport = {};
+            routeId = pupil?.routeId;
+            const subscribedRoute = routeId;
+            if (subscribedRoute) stopRoute = onValue(ref(db, base + '/transport/' + subscribedRoute), route => {
+              if (routeId !== subscribedRoute) return;
+              state.school.transport = route.exists() ? { [subscribedRoute]: route.val() } : {};
+              renderApp();
+            });
+          }
           if (state.connected) setSyncPill('connected');
           renderApp();
         }));
@@ -820,9 +843,7 @@
         }));
         bind('timetable', 'timetable');
         bind('examDatesheet', 'examDatesheet');
-        bind('transport', 'transport');
         bind('libraryIssues', 'libraryIssues');
-        bind('ptmSlots', 'ptmSlots');
       } else {
         bind('students', 'students');
         bind('timetable', 'timetable');
@@ -950,7 +971,7 @@
           else if (p?.type === 'REVERSAL') paise -= Math.abs(Number(p.amountPaise) || 0);
         });
       });
-      return Math.max(0, Math.round(paise / 100));
+      return paise / 100;
     }
 
     function todayCashBox() {
@@ -962,36 +983,44 @@
           const sign = p.type === 'PAYMENT' ? 1 : p.type === 'REVERSAL' ? -1 : 0;
           if (!sign) return;
           const amt = Math.abs(Number(p.amountPaise) || 0) * sign;
-          if ((p.mode || 'Cash') === 'Cash') cashP += amt;
+          const original = p.type === 'REVERSAL' ? (stuMap[p.originalId] || Object.values(stuMap).find(x => x.type === 'PAYMENT' && 'REV-' + x.receiptNo === p.receiptNo)) : p;
+          if ((original?.mode || 'Cash') === 'Cash') cashP += amt;
           else digitalP += amt;
         });
       });
-      return { cash: Math.round(cashP / 100), digital: Math.round(digitalP / 100), total: Math.round((cashP + digitalP) / 100) };
+      return { cash: cashP / 100, digital: digitalP / 100, total: (cashP + digitalP) / 100 };
     }
 
     function canTeacherAccessClass(cls) {
       const assigned = String(state.school.classTeachers?.[cls] || '').trim();
-      if (state.role === 'admin' || !assigned) return { allowed: true, assignedTo: assigned };
-      const me = String(state.displayName || '').trim().toLowerCase();
-      return { allowed: me === assigned.toLowerCase(), assignedTo: assigned };
+      if (state.role === 'admin') return { allowed: true, assignedTo: assigned };
+      return { allowed: Boolean(assigned) && state.user?.uid === assigned, assignedTo: assigned || 'Unassigned' };
     }
 
     function getTeacherDefaultClass(fallback) {
       if (state.role !== 'teacher') return fallback;
-      const me = String(state.displayName || '').trim().toLowerCase();
-      if (!me) return fallback;
-      const match = CLASSES.find((c) => String(state.school.classTeachers?.[c] || '').trim().toLowerCase() === me);
+      if (!state.user?.uid) return fallback;
+      const match = CLASSES.find((c) => state.school.classTeachers?.[c] === state.user?.uid);
       return match || fallback;
     }
 
-    function openClassTeachersModal() {
+    async function openClassTeachersModal() {
       const box = document.getElementById('classTeachersRows');
       if (!box) return;
+      let teachers;
+      try {
+        const result = await db.ref('user_roles').orderByChild('schoolId').equalTo(state.schoolId).once('value');
+        teachers = Object.entries(result.val() || {}).filter(([, role]) => role.role === 'teacher');
+      } catch (err) { showToast('Teacher list unavailable: ' + err.message, 'error'); return; }
       const map = state.school.classTeachers || {};
       box.innerHTML = CLASSES.map((cls) => `
         <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
           <span class="text-xs font-extrabold text-[#0B1F3A] dark:text-[#F5D77F] w-20 shrink-0">Class ${esc(cls)}</span>
-          <input type="text" data-ct-cls="${esc(cls)}" value="${esc(map[cls] || '')}" placeholder="Teacher name (blank = any)" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
+          <select aria-label="Teacher for ${esc(cls)}" data-ct-cls="${esc(cls)}" class="p-2 rounded">
+            <option value="">Unassigned · Principal only</option>
+            ${map[cls] && !teachers.some(([uid]) => uid === map[cls]) ? `<option selected value="${esc(map[cls])}">Reassign: ${esc(map[cls])}</option>` : ''}
+            ${teachers.map(([uid, role]) => `<option value="${esc(uid)}" ${map[cls] === uid ? 'selected' : ''}>${esc(role.displayName || 'Teacher')} · ${esc(uid.slice(-6))}</option>`).join('')}
+          </select>
         </div>
       `).join('');
       openModal('modalClassTeachers');
@@ -1820,7 +1849,7 @@
       main.innerHTML = `
         <div class="space-y-4">
           ${backBar}
-          <form id="formAddPtm" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
+          ${isAdmin ? `<form id="formAddPtm" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Publish PTM (Parent-Teacher Meeting) Slot</h3>
             <div class="grid grid-cols-2 gap-2">
               <input id="ptmDate" type="date" required value="${todayIST()}" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
@@ -1829,14 +1858,14 @@
               <input id="ptmTch" type="text" required value="${esc(state.displayName || 'Class Teacher')}" placeholder="Teacher Name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             </div>
             <button type="submit" class="w-full py-2 rounded-xl oxford-btn font-bold">+ Add PTM Slot</button>
-          </form>
+          </form>` : ''}
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">PTM Slots (${slots.length})</h3>
             ${slots.map((s) => `
               <div class="py-2 flex justify-between items-center border-b border-slate-100 dark:border-slate-800">
                 <div><p class="font-bold">Class ${esc(s.className)} • ${esc(s.date)} (${esc(s.timeRange)})</p><p class="text-[11px] text-slate-500">${esc(s.teacherName)} • ${s.bookedByName ? `Booked: ${esc(s.bookedByName)}` : 'Available'}</p></div>
-                <button type="button" data-del-ptm="${esc(s._key)}" class="text-rose-600 font-bold">Del</button>
+                ${isAdmin ? `<div>${!s.availableClass && !s.bookedByStudentId && !s.bookedByName ? `<button data-open-ptm="${esc(s._key)}">Open for booking</button>` : ''} <button type="button" data-del-ptm="${esc(s._key)}" class="text-rose-600 font-bold">Del</button></div>` : ''}
               </div>
             `).join('')}
           </div>
@@ -1865,10 +1894,16 @@
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/ptmSlots/${id}`), {
             id, date: document.getElementById('ptmDate').value, timeRange: document.getElementById('ptmTime').value.trim(),
-            className: document.getElementById('ptmCls').value, teacherName: document.getElementById('ptmTch').value.trim()
+            availableClass: document.getElementById('ptmCls').value, className: document.getElementById('ptmCls').value, teacherName: document.getElementById('ptmTch').value.trim()
           });
           showToast('PTM slot published!');
         } catch (err) { showToast(err.message, 'error'); }
+      });
+      main.querySelectorAll('[data-open-ptm]').forEach(b => b.onclick = async () => {
+        const id = b.dataset.openPtm;
+        try {
+          await update(ref(db, 'schools_platform_v1/schools/' + state.schoolId + '/ptmSlots/' + id),{availableClass:state.school.ptmSlots[id].className});
+        } catch (error) { showToast(error.message,'error'); }
       });
       main.querySelectorAll('[data-del-ptm]').forEach((b) => b.addEventListener('click', async () => {
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/ptmSlots/${b.dataset.delPtm}`)); } catch (err) { showToast(err.message, 'error'); }
@@ -1944,7 +1979,7 @@
       Object.entries(state.school.payments || {}).forEach(([stuKey, bag]) => {
         const stu = state.school.students?.[stuKey] || {};
         toArr(bag).forEach((p) => {
-          const amt = Math.round((Number(p.amountPaise) || 0) / 100);
+          const amt = (Number(p.amountPaise) || 0) / 100;
           if (!amt) return;
           if (p.type === 'WAIVER') return; // Waiver reduces balance, not cash movement
           const isRev = p.type === 'REVERSAL';
@@ -2180,126 +2215,15 @@
     }
 
     function renderAdminLoginsModule(main, backBar) {
-      const students = toArr(state.school.students).filter((s) => s.status !== 'Left' && s.admNo);
-      main.innerHTML = `
-        <div class="space-y-4">
-          ${backBar}
-          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3 text-xs">
-            <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Issue Staff / Student Login Passcode</h3>
-            <p class="text-[11px] text-slate-500">Create logins for your school's Accountants, Teachers, and Parents (min 6 digits).</p>
-            <form id="formAdminCreateLogin" class="space-y-2.5">
-              <div class="grid grid-cols-2 gap-2">
-                <select id="admLoginRole" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold">
-                  <option value="teacher">Teacher</option>
-                  <option value="accountant">Accountant</option>
-                  <option value="parent">Student / Parent</option>
-                </select>
-                <input id="admLoginPin" type="password" inputmode="numeric" minlength="6" required placeholder="6+ digit passcode" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono" />
-              </div>
-              <input id="admLoginId" type="text" required placeholder="Staff Name or Exact Admission No" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <button id="btnAdmCreateLogin" type="submit" class="w-full py-2.5 rounded-xl oxford-btn font-bold">Create Login</button>
-            </form>
-          </div>
-
-          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3 text-xs">
-            <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Bulk Parent Passcodes &amp; Printable Slips</h3>
-            <div class="grid grid-cols-2 gap-2">
-              <select id="admBulkCls" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="ALL">All Classes</option>
-                ${CLASSES.map((c) => `<option value="${c}">${c}</option>`).join('')}
-              </select>
-              <button id="btnAdmBulkGen" type="button" class="py-2 px-3 rounded-xl oxford-btn font-bold">Generate Missing</button>
-            </div>
-            <p id="admBulkStatus" class="hidden text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"></p>
-            <div id="admSlipsBox" class="hidden space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800"></div>
-          </div>
-        </div>
-      `;
+      main.innerHTML = `${backBar}<section class="p-4 oxford-card rounded-xl"><h2>School logins</h2><p>Ask the registered Founder to open User Roles &amp; Access and select this school. For a parent login, provide the admission number.</p></section>`;
       bindBackCampus(main);
-      const slug = (v) => String(v || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
-
-      document.getElementById('formAdminCreateLogin')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const role = document.getElementById('admLoginRole').value;
-        const identifier = document.getElementById('admLoginId').value.trim();
-        const passcode = document.getElementById('admLoginPin').value.trim();
-        const btn = document.getElementById('btnAdmCreateLogin');
-        if (!identifier || passcode.length < 6) return;
-
-        let linkedStudentId = '';
-        if (role === 'parent') {
-          const match = students.find((s) => String(s.admNo || '').trim().toLowerCase() === identifier.toLowerCase());
-          if (!match) { showToast(`No active student with Admission No "${identifier}". Add the student first.`, 'error'); return; }
-          linkedStudentId = match._key;
-        }
-        const authEmail = `${role}.${slug(state.schoolId)}.${slug(identifier)}@edupulse.app`;
-        btn.disabled = true; btn.textContent = 'Creating...';
-        try {
-          const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(firebaseConfig.apiKey)}`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: authEmail, password: passcode, returnSecureToken: false })
-          });
-          const data = await res.json();
-          if (!res.ok || !data.localId) throw new Error(data?.error?.message || 'Unable to create login');
-          const newUid = data.localId;
-          const payload = { role, schoolId: state.schoolId, assignedAt: serverTimestamp() };
-          if (role === 'parent') { payload.studentId = linkedStudentId; payload.admNo = identifier; }
-          else { payload.displayName = identifier; }
-          await set(ref(db, `user_roles/${newUid}`), payload);
-          await writeAudit('ADMIN_CREATE_LOGIN', newUid, { role, identifier });
-          e.target.reset();
-          showToast(`Login created! Passcode: ${passcode}`);
-        } catch (err) {
-          showToast(err.message === 'EMAIL_EXISTS' ? 'A login for this Staff/Student already exists.' : err.message, 'error');
-        } finally { btn.disabled = false; btn.textContent = 'Create Login'; }
-      });
-
-      document.getElementById('btnAdmBulkGen')?.addEventListener('click', async () => {
-        const cls = document.getElementById('admBulkCls').value;
-        const targets = students.filter((s) => cls === 'ALL' || s.className === cls);
-        if (!targets.length) { showToast('No students with Admission No in this class.', 'error'); return; }
-        const btn = document.getElementById('btnAdmBulkGen');
-        const statusEl = document.getElementById('admBulkStatus');
-        const slipsBox = document.getElementById('admSlipsBox');
-        btn.disabled = true; statusEl.classList.remove('hidden');
-        const createdSlips = [];
-        let skipped = 0;
-        for (let i = 0; i < targets.length; i++) {
-          const s = targets[i];
-          statusEl.textContent = `Checking ${i + 1} of ${targets.length} (${s.name})...`;
-          const passcode = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
-          const authEmail = `parent.${slug(state.schoolId)}.${slug(s.admNo)}@edupulse.app`;
-          try {
-            const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(firebaseConfig.apiKey)}`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: authEmail, password: passcode, returnSecureToken: false })
-            });
-            const data = await res.json();
-            if (!res.ok || !data.localId) { skipped++; continue; }
-            await set(ref(db, `user_roles/${data.localId}`), {
-              role: 'parent', schoolId: state.schoolId, studentId: s._key, admNo: String(s.admNo).trim(), assignedAt: serverTimestamp()
-            });
-            createdSlips.push({ name: s.name, className: s.className, admNo: s.admNo, pin: passcode });
-          } catch (_) { skipped++; }
-        }
-        btn.disabled = false;
-        statusEl.textContent = `Done! Created ${createdSlips.length} new parent logins${skipped ? ` (${skipped} already existed)` : ''}.`;
-        if (createdSlips.length) {
-          const plain = createdSlips.map((r) => `${state.school.name || state.schoolId}\n${r.name} (Class ${r.className})\nSchool Code: ${state.schoolId}\nAdm No: ${r.admNo}\nPasscode: ${r.pin}`).join('\n\n---\n\n');
-          slipsBox.classList.remove('hidden');
-          slipsBox.innerHTML = `
-            <div class="flex justify-between items-center"><span class="font-bold">${createdSlips.length} New Slips Ready</span><button id="btnCopyAdmSlips" type="button" class="px-3 py-1 rounded-lg oxford-btn font-bold">Copy All</button></div>
-            <div class="space-y-1.5">${createdSlips.map((r) => `<div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800 font-mono"><strong>${esc(r.name)}</strong> (${esc(r.className)}) • Adm ${esc(r.admNo)} • PIN <strong>${esc(r.pin)}</strong></div>`).join('')}</div>
-          `;
-          document.getElementById('btnCopyAdmSlips')?.addEventListener('click', () => copyText(plain, `Copied ${createdSlips.length} new parent slips!`));
-        }
-      });
     }
 
     function renderAdminHome(main) {
       const students = toArr(state.school.students).filter((s) => s.status !== 'Left');
       const box = todayCashBox();
-      const todayMap = state.school.attendance?.[todayIST()] || {};
+      const records = state.school.attendance || {};
+      const todayMap = records[todayIST() + ' Afternoon'] || records[todayIST() + ' Morning'] || records[todayIST()] || {};
       let present = 0, absent = 0;
       students.forEach((s) => { if (todayMap[s._key] === 'P') present++; else if (todayMap[s._key] === 'A') absent++; });
       const pct = students.length ? Math.round((present / students.length) * 100) : 0;
@@ -2344,7 +2268,7 @@
           { go: 'modal:classTeachers', title: 'Class Teachers', desc: 'Lock attendance per class', icon: 'user-check', badge: '' },
           { go: 'modal:holidays', title: 'Holiday Calendar', desc: 'Manage school holidays', icon: 'calendar-off', badge: '' },
           { go: 'action:excel', title: 'Excel Report (.xlsx)', desc: 'Download full workbook', icon: 'file-spreadsheet', badge: '' },
-          { go: 'modal:promote', title: 'New Session', desc: 'Archive & promote classes', icon: 'graduation-cap', badge: '' }
+          { go: 'modal:promote', title: 'New Session', desc: 'Review current enrolment', icon: 'graduation-cap', badge: '' }
         ];
 
         main.innerHTML = `
@@ -2389,7 +2313,7 @@
           else if (kind === 'modal') {
             if (target === 'classTeachers') openClassTeachersModal();
             else if (target === 'holidays') { document.getElementById('holDate').value = todayIST(); renderHolidayModalList(); openModal('modalHolidays'); }
-            else if (target === 'promote') { document.getElementById('promConfirm').value = ''; openModal('modalPromote'); }
+            else if (target === 'promote') { document.getElementById('promotionReview').innerHTML = toArr(state.school.students).filter(st => st.status !== 'Left').map(st => '<p>' + esc(st.className) + ' · ' + esc(st.name) + '</p>').join(''); openModal('modalPromote'); }
           } else if (kind === 'action' && target === 'excel') exportSchoolExcel();
         }));
         return;
@@ -2606,7 +2530,7 @@
       // Sheet 3: Payment Ledger
       const payRows = [['Receipt No', 'Paid Date', 'Admission No', 'Student Name', 'Amount (INR)', 'Class', 'Mode / Notes']];
       payments.forEach((p) => {
-        payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', Math.round((Number(p.amountPaise) || 0) / 100), p.stuClass || '', p.notes || '']);
+        payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', (Number(p.amountPaise) || 0) / 100, p.stuClass || '', p.notes || '']);
       });
       if (payments.length) {
         payRows.push(['TOTAL', '', '', { f: `COUNTA(A2:A${lastPayRow})` }, { f: `SUM(E2:E${lastPayRow})` }, '', '']);
@@ -2686,7 +2610,7 @@
           { go: 'sub:timetable', title: 'My Timetable', desc: `${myPeriods.length} periods today (${dayName})`, icon: 'calendar-days', badge: '' },
           { go: 'campus:leaves', title: 'Leave Desk', desc: 'Apply & approve student leaves', icon: 'calendar-check', badge: '' },
           { go: 'campus:library', title: 'Library', desc: 'Issue & return books', icon: 'library', badge: '' },
-          { go: 'campus:ptm', title: 'PTM Slots', desc: 'Publish parent slots', icon: 'users', badge: '' },
+          { go: 'campus:ptm', title: 'PTM Slots', desc: 'View parent meetings', icon: 'users', badge: '' },
           { go: 'sub:salary', title: 'My Salary Slips', desc: `${mySlips.length} slips available`, icon: 'wallet', badge: '' }
         ];
         main.innerHTML = `
@@ -2836,6 +2760,7 @@
       document.getElementById('btnNewStu')?.addEventListener('click', () => {
         document.getElementById('modalStudentTitle').textContent = 'New Admission';
         document.getElementById('stuEditKey').value = '';
+        document.getElementById('stuArrears').readOnly = false;
         document.getElementById('formStudent').reset();
         openModal('modalStudent');
       });
@@ -2860,6 +2785,7 @@
         document.getElementById('stuPhone').value = s.phone || '';
         document.getElementById('stuMonthlyFee').value = Number(s.monthlyFee) || 0;
         document.getElementById('stuTransportFee').value = Number(s.transportFee) || 0;
+        document.getElementById('stuArrears').readOnly = true;
         document.getElementById('stuArrears').value = Number(s.feeBalance) || 0;
         document.getElementById('stuStatus').value = s.status || 'Active';
         openModal('modalStudent');
@@ -2960,7 +2886,7 @@
       ctx.fillStyle = '#047857'; ctx.fillRect(0, 0, 900, 125);
       ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px Inter, sans-serif'; ctx.fillText(state.school.name || 'School Fee Receipt', 40, 54);
       ctx.fillStyle = '#d1fae5'; ctx.font = '16px Inter, sans-serif'; ctx.fillText('OFFICIAL FEE RECEIPT  •  ' + (pay.receiptNo || ''), 40, 90);
-      const amt = Math.round((Number(pay.amountPaise) || 0) / 100);
+      const amt = (Number(pay.amountPaise) || 0) / 100;
       const rows = [
         ['Receipt No', pay.receiptNo || '—'],
         ['Date', pay.paidDate || todayIST()],
@@ -3038,7 +2964,9 @@
       if (!state._attClassInit && state.role === 'teacher') { state.attClass = getTeacherDefaultClass(state.attClass); state._attClassInit = true; }
       const access = canTeacherAccessClass(state.attClass);
       const students = toArr(state.school.students).filter((s) => s.className === state.attClass && s.status !== 'Left');
-      const savedDay = state.school.attendance?.[state.attDate] || {};
+      const registerKey = state.attDate + ' ' + state.attMeeting;
+      const savedDay = state.school.attendance?.[registerKey] || {};
+      const unmarked = students.filter(s => !state.attDraft[s._key] && !savedDay[s._key]).length;
       const holidayToday = state.school.holidays?.[state.attDate];
       main.innerHTML = `
         <div class="space-y-3">
@@ -3046,18 +2974,19 @@
           ${!access.allowed ? `<div class="rounded-2xl p-3.5 bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300">Locked: Class ${esc(state.attClass)} attendance is assigned to ${esc(access.assignedTo)}. Only the assigned Class Teacher or Principal can enter attendance here.</div>` : ''}
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div class="flex gap-2">
-              <select id="attCls" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.attClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
-              <input id="attDt" type="date" value="${esc(state.attDate)}" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold" />
+              <select id="attMeeting" aria-label="Attendance meeting" class="rounded-xl text-xs"><option ${state.attMeeting === 'Morning' ? 'selected' : ''}>Morning</option><option ${state.attMeeting === 'Afternoon' ? 'selected' : ''}>Afternoon</option></select>
+              <select aria-label="Class" id="attCls" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.attClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+              <input aria-label="Register date" id="attDt" type="date" value="${esc(state.attDate)}" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold" />
             </div>
             <div class="flex gap-1.5">
-              <button id="btnAllP" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">All P</button>
-              <button id="btnCopyAbs" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300">WhatsApp Abs</button>
-              <button id="btnSaveAtt" type="button" ${access.allowed ? '' : 'disabled'} class="px-3.5 py-2 rounded-xl text-xs font-bold ${access.allowed ? 'oxford-btn' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">Save</button>
+              <button id="btnAllP" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Present All</button>
+              <button id="btnCopyAbs" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300">Copy absentees</button>
+              <button id="btnSaveAtt" type="button" ${students.length && !unmarked && access.allowed ? '' : 'disabled'} class="px-3.5 py-2 rounded-xl text-xs font-bold ${access.allowed ? 'oxford-btn' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">Save</button>
             </div>
           </div>
-          <div class="space-y-2">
-            ${students.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No students in Class ${esc(state.attClass)}.</p>` : students.map((s) => {
-              const val = state.attDraft[s._key] || savedDay[s._key] || 'P';
+          <p role="status">${unmarked} unmarked of ${students.length} pupils</p><div class="space-y-2">
+            ${students.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No active students in Class ${esc(state.attClass)}. Ask the school admin to check enrolment.</p>` : students.map((s) => {
+              const val = state.attDraft[s._key] || savedDay[s._key] || '';
               const btn = (code, activeCls) => `<button type="button" data-att="${esc(s._key)}" data-val="${code}" class="w-9 h-9 rounded-xl text-xs font-extrabold transition ${val === code ? activeCls : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${code}</button>`;
               return `
                 <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
@@ -3076,11 +3005,12 @@
           </div>
         </div>
       `;
+      document.getElementById('attMeeting').onchange = e => { state.attMeeting = e.target.value; state.attDraft = {}; renderAttendance(main); };
       document.getElementById('attCls')?.addEventListener('change', (e) => { state.attClass = e.target.value; state.attDraft = {}; renderAttendance(main); });
       document.getElementById('attDt')?.addEventListener('change', (e) => { state.attDate = e.target.value || todayIST(); state.attDraft = {}; renderAttendance(main); });
       main.querySelectorAll('[data-wa-abs]').forEach((b) => b.addEventListener('click', () => {
         const s = state.school.students?.[b.dataset.waAbs]; if (!s) return;
-        const msg = `Dear ${s.guardian || 'Parent'}, ${s.name} (Class ${s.className}) is marked ABSENT on ${state.attDate}. — ${state.school.name}`;
+        const msg = `Dear ${s.guardian || 'Parent'}, ${s.name} (Class ${s.className}) is marked ABSENT on ${registerKey}. — ${state.school.name}`;
         const digits = String(s.phone || '').replace(/\D/g, '');
         const phone = digits.length === 10 ? '91' + digits : digits;
         if (phone) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
@@ -3091,27 +3021,34 @@
       document.getElementById('btnSaveAtt')?.addEventListener('click', async () => {
         if (!access.allowed) { showToast(`Only ${access.assignedTo} or Principal can save Class ${state.attClass} attendance.`, 'error'); return; }
         const multiPatch = {};
+        if (unmarked || !students.length) return;
         students.forEach((s) => {
-          const v = state.attDraft[s._key] || savedDay[s._key] || 'P';
-          multiPatch[`attendance/${state.attDate}/${s._key}`] = v;
-          multiPatch[`attendanceByStudent/${s._key}/${state.attDate}`] = v;
+          const v = state.attDraft[s._key] || savedDay[s._key];
+          multiPatch[`attendance/${registerKey}/${s._key}`] = v;
+          multiPatch[`attendanceByStudent/${s._key}/${registerKey}`] = v;
         });
         setSyncPill('syncing');
         try {
           await update(ref(db, `schools_platform_v1/schools/${state.schoolId}`), multiPatch);
-          await writeAudit('SAVE_ATTENDANCE', `${state.attDate}_${state.attClass}`, { count: students.length });
+          await writeAudit('SAVE_ATTENDANCE', `${registerKey}_${state.attClass}`, { count: students.length });
           showToast('Attendance synced live!');
         } catch (err) { showToast(err.message, 'error'); }
       });
       document.getElementById('btnCopyAbs')?.addEventListener('click', () => {
         const abs = students.filter((s) => (state.attDraft[s._key] || savedDay[s._key]) === 'A');
         if (!abs.length) { showToast('No absent students.', 'info'); return; }
-        copyText(abs.map((s) => `Dear ${s.guardian || 'Parent'}, ${s.name} (Class ${s.className}) is ABSENT on ${state.attDate}. — ${state.school.name}`).join('\n\n'), `Copied ${abs.length} WhatsApp alerts!`);
+        copyText(abs.map((s) => `Dear ${s.guardian || 'Parent'}, ${s.name} (Class ${s.className}) is ABSENT on ${registerKey}. — ${state.school.name}`).join('\n\n'), `Copied ${abs.length} WhatsApp alerts!`);
       });
     }
 
+    const diaryDrafts = new Map();
     function renderDiary(main) {
       if (!state._diaryClassInit && state.role === 'teacher') { state.diaryClass = getTeacherDefaultClass(state.diaryClass); state._diaryClassInit = true; }
+      const draftKey = JSON.stringify([state.user.uid,state.schoolId,state.diaryClass,state.diaryDate]);
+      const draft = diaryDrafts.get(draftKey) || { cw:'', hw:'', subject:SUBJECTS[0], pending:false };
+      diaryDrafts.set(draftKey,draft);
+      const focused = document.activeElement;
+      const cursor = ['dCw','dHw'].includes(focused?.id) ? [focused.id,focused.selectionStart,focused.selectionEnd] : null;
       const entries = toArr(state.school.diaries).filter((d) => d.className === state.diaryClass && d.date === state.diaryDate);
       const myName = String(state.displayName || '').trim().toLowerCase();
       main.innerHTML = `
@@ -3152,6 +3089,21 @@
           </div>
         </div>
       `;
+      const cwInput = document.getElementById('dCw');
+      const hwInput = document.getElementById('dHw');
+      const subjectInput = document.getElementById('dSub');
+      cwInput.value = draft.cw;
+      hwInput.value = draft.hw;
+      subjectInput.value = draft.subject;
+      cwInput.oninput = () => { draft.cw = cwInput.value; };
+      hwInput.oninput = () => { draft.hw = hwInput.value; };
+      subjectInput.onchange = () => { draft.subject = subjectInput.value; };
+      for (const input of [cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = draft.pending;
+      if (cursor && !draft.pending) {
+        const input = document.getElementById(cursor[0]);
+        input.focus({ preventScroll:true });
+        input.setSelectionRange(cursor[1],cursor[2]);
+      }
       document.getElementById('dCls')?.addEventListener('change', (e) => { state.diaryClass = e.target.value; renderDiary(main); });
       document.getElementById('dDt')?.addEventListener('change', (e) => { state.diaryDate = e.target.value || todayIST(); renderDiary(main); });
       document.getElementById('formDiary')?.addEventListener('submit', async (e) => {
@@ -3159,14 +3111,22 @@
         const cw = document.getElementById('dCw').value.trim();
         const hw = document.getElementById('dHw').value.trim();
         if (!cw && !hw) { showToast('Enter classwork or homework.', 'error'); return; }
+        if (draft.pending) return;
+        draft.pending = true;
+        for (const input of [cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = true;
         const id = `d_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         setSyncPill('syncing');
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${id}`), {
             id, date: state.diaryDate, className: state.diaryClass, subject: document.getElementById('dSub').value, classwork: cw || '—', homework: hw || '—', postedBy: state.displayName || state.role
           });
+          diaryDrafts.delete(draftKey);
           showToast('Classwork & Homework saved live!');
         } catch (err) { showToast(err.message, 'error'); }
+        finally {
+          draft.pending = false;
+          if (state.user && state.activeTab === 'diary' && state.role !== 'parent') renderDiary(main);
+        }
       });
       main.querySelectorAll('[data-del-d]').forEach((b) => b.addEventListener('click', async () => {
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${b.dataset.delD}`)); showToast('Entry deleted.', 'info'); } catch (err) { showToast(err.message, 'error'); }
@@ -3514,7 +3474,7 @@
       let p = 0, a = 0, l = 0;
       dates.forEach((d) => { if (hist[d] === 'P') p++; else if (hist[d] === 'A') a++; else if (hist[d] === 'L') l++; });
       const attPct = dates.length ? Math.round((p / dates.length) * 100) : 0;
-      const todayAtt = hist[todayIST()] || 'Not Marked';
+      const todayAtt = hist[todayIST()] || 'Unmarked';
       const labelFor = (v) => v === 'P' ? 'Present' : v === 'A' ? 'Absent' : v === 'L' ? 'Leave' : v;
       const pillFor = (v) => v === 'P' ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300' : v === 'A' ? 'bg-rose-50 dark:bg-rose-950 text-rose-700 dark:text-rose-300' : 'bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300';
 
@@ -3536,16 +3496,16 @@
 
       if (sub === 'hub') {
         const tiles = [
-          { go: 'tab:diary', title: 'Daily Diary & HW', desc: 'Classwork, homework & Done ✓', icon: 'book-open', badge: '' },
-          { go: 'tab:schedule', title: 'Timetable & Exams', desc: 'Weekly periods & datesheet', icon: 'calendar-days', badge: '' },
-          { go: 'tab:marks', title: 'Marks & Report PNG', desc: 'Term scores & report card', icon: 'award', badge: '' },
-          { go: 'tab:fees', title: 'Fees & Receipts', desc: bal > 0 ? `Due: ${formatINR(bal)}` : 'All dues cleared', icon: 'receipt', badge: bal > 0 ? 'Due' : '' },
-          { go: 'sub:notices', title: 'Notices & Holidays', desc: `${allN.length} notices & calendar`, icon: 'bell-ring', badge: allN.length ? String(allN.length) : '' },
-          { go: 'sub:att', title: 'Attendance History', desc: `${dates.length} days • ${attPct}%`, icon: 'check-circle-2', badge: '' },
-          { go: 'sub:leave', title: 'Apply for Leave', desc: 'Submit & track leave status', icon: 'calendar-check', badge: '' },
-          { go: 'sub:msg', title: 'Message Principal', desc: 'Complaints & queries', icon: 'message-square-plus', badge: '' },
-          { go: 'action:idcard', title: 'Student ID Card PNG', desc: 'Download / share ID card', icon: 'id-card', badge: '' },
-          { go: 'sub:campus', title: 'Transport, Library & PTM', desc: `${myBooks.length} books • ${openSlots.length} PTM slots`, icon: 'bus', badge: myBooks.length ? `${myBooks.length} Book` : '' }
+          { go: 'tab:diary', title: 'Daily Diary & HW', urdu: 'روزنامچہ اور گھر کا کام', desc: 'Classwork, homework & Done ✓', icon: 'book-open', badge: '' },
+          { go: 'tab:schedule', title: 'Timetable & Exams', urdu: 'نظام الاوقات اور امتحانات', desc: 'Weekly periods & datesheet', icon: 'calendar-days', badge: '' },
+          { go: 'tab:marks', title: 'Marks & Report PNG', urdu: 'نمبر اور نتیجہ', desc: 'Term scores & report card', icon: 'award', badge: '' },
+          { go: 'tab:fees', title: 'Fees & Receipts', urdu: 'فیس اور رسیدیں', desc: bal > 0 ? `Due: ${formatINR(bal)}` : 'All dues cleared', icon: 'receipt', badge: bal > 0 ? 'Due' : '' },
+          { go: 'sub:notices', title: 'Notices & Holidays', urdu: 'اطلاعات اور تعطیلات', desc: `${allN.length} notices & calendar`, icon: 'bell-ring', badge: allN.length ? String(allN.length) : '' },
+          { go: 'sub:att', title: 'Attendance History', urdu: 'حاضری کا ریکارڈ', desc: `${dates.length} register entries • ${attPct}%`, icon: 'check-circle-2', badge: '' },
+          { go: 'sub:leave', title: 'Apply for Leave', urdu: 'چھٹی کی درخواست', desc: 'Submit & track leave status', icon: 'calendar-check', badge: '' },
+          { go: 'sub:msg', title: 'Message Principal', urdu: 'پرنسپل کو پیغام', desc: 'Complaints & queries', icon: 'message-square-plus', badge: '' },
+          { go: 'action:idcard', title: 'Student ID Card PNG', urdu: 'طالب علم کا شناختی کارڈ', desc: 'Download / share ID card', icon: 'id-card', badge: '' },
+          { go: 'sub:campus', title: 'Transport, Library & PTM', urdu: 'ٹرانسپورٹ، کتب خانہ اور والدین کی میٹنگ', desc: `${myBooks.length} books • ${openSlots.length} PTM slots`, icon: 'bus', badge: myBooks.length ? `${myBooks.length} Book` : '' }
         ];
 
         main.innerHTML = `
@@ -3561,7 +3521,7 @@
               </div>
               <div class="mt-3 pt-3 border-t border-white/15 flex items-center justify-between text-xs">
                 <span>Today (${todayIST()})</span>
-                <span class="px-3 py-1 rounded-full bg-[#D4AF37] text-[#0B1F3A] font-extrabold">${esc(labelFor(todayAtt))}</span>
+                <span class="px-3 py-1 rounded-full bg-[#D4AF37] text-[#0B1F3A] font-extrabold">${hist[todayIST() + ' Morning'] || hist[todayIST() + ' Afternoon'] ? ['Morning', 'Afternoon'].map(m => m + ': ' + esc(labelFor(hist[todayIST() + ' ' + m] || 'Unmarked'))).join(' · ') : esc(labelFor(todayAtt))}</span>
               </div>
             </div>
 
@@ -3575,6 +3535,7 @@
                     ${t.badge ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">${esc(t.badge)}</span>` : ''}
                   </div>
                   <p class="text-xs font-extrabold text-[#0B1F3A] dark:text-[#F5D77F] leading-tight">${esc(t.title)}</p>
+                  <p lang="ur" dir="rtl" class="text-sm leading-relaxed text-right">${esc(t.urdu)}</p>
                   <p class="text-[11px] text-slate-500 leading-snug truncate">${esc(t.desc)}</p>
                 </button>
               `).join('')}
@@ -3620,7 +3581,7 @@
           <div class="space-y-4">
             ${backBtn}
             <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card">
-              <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F] mb-2.5">Attendance History (${dates.length} days)</h3>
+              <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F] mb-2.5">Attendance History (${dates.length} entries)</h3>
               ${dates.length === 0 ? `<p class="text-xs text-slate-400 text-center py-6">No attendance records logged yet.</p>` : `
                 <div class="divide-y divide-slate-100 dark:divide-slate-800">
                   ${dates.map((dt) => `<div class="py-2 flex items-center justify-between text-xs"><span class="font-mono font-semibold">${esc(dt)}</span><span class="px-2.5 py-0.5 rounded-full font-bold ${pillFor(hist[dt])}">${esc(labelFor(hist[dt]))}</span></div>`).join('')}
@@ -3724,7 +3685,7 @@
         main.querySelectorAll('[data-book-ptm]').forEach((b) => b.addEventListener('click', async () => {
           try {
             await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/ptmSlots/${b.dataset.bookPtm}`), {
-              bookedByStudentId: state.studentId, bookedByName: stu.name || 'Student'
+              availableClass:null, bookedByStudentId: state.studentId, bookedByName: stu.name
             });
             showToast('PTM slot booked!');
           } catch (err) { showToast(err.message, 'error'); }
@@ -3956,7 +3917,7 @@
         const editKey = document.getElementById('stuEditKey').value;
         const admNo = document.getElementById('stuAdmNo').value.trim();
         const dup = toArr(state.school.students).some((s) => s._key !== editKey && String(s.admNo || '').trim().toLowerCase() === admNo.toLowerCase());
-        if (!admNo || dup) { showToast('Admission number must be unique and non-empty.', 'error'); return; }
+        if (admNo && dup) { showToast('Admission number must be unique and non-empty.', 'error'); return; }
         const key = editKey || `stu_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         const prev = (editKey && state.school.students?.[editKey]) || {};
         const payload = {
@@ -3973,7 +3934,16 @@
         };
         setSyncPill('syncing');
         try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${key}`), payload);
+          const studentRef = ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${key}`);
+          if (editKey) {
+            const patch = {};
+            for (const [field, value] of Object.entries(payload)) {
+              if (field !== 'feeBalance' && field !== 'feeStatus' && value !== prev[field]) patch[field] = value;
+            }
+            await update(studentRef, patch);
+          } else {
+            await set(studentRef, payload);
+          }
           await writeAudit(editKey ? 'UPDATE_STUDENT' : 'ADD_STUDENT', key, { admNo });
           closeModal('modalStudent'); showToast('Student saved live!');
         } catch (err) { showToast(err.message, 'error'); }
@@ -3983,8 +3953,8 @@
         e.preventDefault();
         const stuKey = document.getElementById('payStuKey').value;
         const stu = state.school.students?.[stuKey]; if (!stu) return;
-        const rupees = Math.round(Number(document.getElementById('payRupees').value) || 0);
-        if (rupees <= 0) { showToast('Enter a valid amount.', 'error'); return; }
+        const rupees = Number(document.getElementById('payRupees').value);
+        if (!Number.isSafeInteger(rupees * 100) || !Number.isInteger(rupees) || rupees <= 0) { showToast('Enter a positive whole-rupee amount.', 'error'); return; }
         const btn = document.getElementById('btnPaySubmit');
         btn.disabled = true; setSyncPill('syncing');
         try {
@@ -4034,7 +4004,7 @@
           if (st.status === 'Left') return;
           const addAmt = (Number(st.monthlyFee) || 0) + (Number(st.transportFee) || 0);
           if (addAmt <= 0) return;
-          const nextBal = (Number(st.feeBalance) || 0) + addAmt;
+          const nextBal = firebase.database.ServerValue.increment(addAmt);
           patch[`students/${st._key}/feeBalance`] = nextBal;
           patch[`students/${st._key}/feeStatus`] = 'Pending';
           count++;
@@ -4143,54 +4113,6 @@
         }
       });
 
-      document.getElementById('formPromote')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const oldSession = document.getElementById('promOldSession').value.trim().replace(/[.#$/\[\]]/g, '-');
-        const newSession = document.getElementById('promNewSession').value.trim();
-        const carryArrears = document.getElementById('promCarryArrears').checked;
-        const confirmWord = document.getElementById('promConfirm').value.trim().toUpperCase();
-        if (confirmWord !== 'PROMOTE') { showToast('Please type PROMOTE to confirm.', 'error'); return; }
-        if (!oldSession || !newSession) return;
-        setSyncPill('syncing');
-        try {
-          const base = `schools_platform_v1/schools/${state.schoolId}`;
-          const archivePayload = {
-            archivedAt: Date.now(),
-            archivedBy: state.user.uid,
-            session: oldSession,
-            students: state.school.students || {},
-            marks: state.school.marks || {},
-            payments: state.school.payments || {},
-            attendance: state.school.attendance || {},
-            billedMonths: state.school.billedMonths || {}
-          };
-          await set(ref(db, `${base}/archives/${oldSession}`), archivePayload);
-
-          const multiPatch = { marks: null, attendance: null, attendanceByStudent: null, diaries: null, billedMonths: null };
-          let promotedCount = 0, alumniCount = 0;
-          toArr(state.school.students).forEach((s) => {
-            if (s.status === 'Left') return;
-            const idx = CLASSES.indexOf(s.className);
-            const nextCls = (idx >= 0 && idx < CLASSES.length - 1) ? CLASSES[idx + 1] : null;
-            if (nextCls) {
-              multiPatch[`students/${s._key}/className`] = nextCls;
-              promotedCount++;
-            } else {
-              multiPatch[`students/${s._key}/status`] = 'Left';
-              alumniCount++;
-            }
-            if (!carryArrears) {
-              multiPatch[`students/${s._key}/feeBalance`] = 0;
-              multiPatch[`students/${s._key}/feeStatus`] = 'Cleared';
-            }
-          });
-          await update(ref(db, base), multiPatch);
-          await writeAudit('PROMOTE_SESSION', `${oldSession}_to_${newSession}`, { promotedCount, alumniCount, carryArrears });
-          closeModal('modalPromote');
-          showToast(`Session ${oldSession} archived! Promoted ${promotedCount} students (${alumniCount} moved to Alumni).`);
-        } catch (err) { showToast(err.message, 'error'); }
-      });
-
       document.getElementById('formClassTeachers')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const assignments = {};
@@ -4210,8 +4132,10 @@
 
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
-        state.user = null; clearUnsubs();
+        state.user = null; clearUnsubs(); clearTimeout(appSheetTimer); diaryDrafts.clear();
+        document.getElementById('sheetStatus').textContent = '';
         state.school = JSON.parse(emptySchoolState);
+        state.attDraft = {}; state._attClassInit = false; state._diaryClassInit = false;
         state.studentId = ''; state.schoolId = ''; state.role = null;
         document.getElementById('loginPasscode').value = '';
         document.getElementById('appShell').classList.add('hidden');
@@ -4242,7 +4166,7 @@
         state.schoolId = roleData.schoolId;
         state.studentId = roleData.studentId || '';
         state.displayName = roleData.displayName || '';
-        state.activeTab = 'home';
+        state.activeTab = state.role === 'teacher' ? 'attendance' : 'home';
         document.getElementById('loginScreen').classList.add('hidden');
         document.getElementById('appShell').classList.remove('hidden');
         subscribeSchool();
