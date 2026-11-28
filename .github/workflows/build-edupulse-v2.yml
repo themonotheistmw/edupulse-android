@@ -24,6 +24,8 @@ jobs:
           node-version: '22'
       - name: Exercise sign-in and diary drafts
         run: node firebase/interface.test.cjs
+      - name: Render the parent dashboard and teacher diary in Chrome
+        run: python3 firebase/browser-smoke.py
       - name: Exercise the Firebase rules against both fee clients
         working-directory: firebase
         run: |
