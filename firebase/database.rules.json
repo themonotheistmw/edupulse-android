@@ -292,6 +292,17 @@
         ".read": "auth != null && auth.uid === $uid && root.child('founders').child(auth.uid).val() === true",
         ".write": "auth != null && auth.uid === $uid && root.child('founders').child(auth.uid).val() === true"
       }
+    },
+    "admin_deletion_requests": {
+      ".read": "auth != null && root.child('founders').child(auth.uid).val() === true",
+      "$requestId": {
+        ".write": "auth != null && root.child('founders').child(auth.uid).val() === true && !data.exists() && newData.exists() && auth.token.auth_time * 1000 > now - 300000",
+        ".validate": "newData.hasChildren(['founderUid','targetUid','targetEmail','schoolId','status','createdAt']) && newData.child('founderUid').val() === auth.uid && newData.child('targetUid').isString() && newData.child('targetUid').val() !== auth.uid && newData.child('targetEmail').isString() && newData.child('schoolId').isString() && newData.child('status').val() === 'pending' && newData.child('createdAt').isNumber() && newData.child('createdAt').val() <= now && newData.child('createdAt').val() >= now - 60000 && root.child('user_roles').child(newData.child('targetUid').val()).child('role').val() === 'admin' && root.child('user_roles').child(newData.child('targetUid').val()).child('schoolId').val() === newData.child('schoolId').val()"
+      }
+    },
+    "admin_deletion_audit": {
+      ".read": "auth != null && root.child('founders').child(auth.uid).val() === true",
+      ".write": false
     }
   }
 }
