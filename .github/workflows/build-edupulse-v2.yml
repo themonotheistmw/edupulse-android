@@ -26,6 +26,8 @@ jobs:
         run: node firebase/interface.test.cjs
       - name: Verify public APK update notification
         run: node firebase/release-update.test.cjs
+      - name: Verify encrypted Founder passcode vault
+        run: node firebase/passcode-vault.test.cjs
       - name: Render the parent dashboard and teacher diary in Chrome
         run: python3 firebase/browser-smoke.py
       - name: Exercise the Firebase rules against both fee clients
