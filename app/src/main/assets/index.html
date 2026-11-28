@@ -38,6 +38,10 @@
   </style>
 </head>
 <body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
+  <a id="schoolRelease" hidden class="no-print" style="position:sticky;top:0;z-index:80;background:#ffdc75;color:#10233e;text-align:center;padding:10px;font-weight:700" aria-live="polite"></a>
+  <style>#schoolRelease:not([hidden]) {display:block}</style>
+  <script src="release-update.js"></script>
+
 
   <!-- Toast Container -->
   <div id="toastContainer" role="status" aria-live="polite" class="no-print fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-[calc(100%-2rem)] pointer-events-none"></div>
@@ -479,7 +483,8 @@
     const runTransaction = (r, fn) => r.transaction(fn);
     const serverTimestamp = () => firebase.database.ServerValue.TIMESTAMP;
 
-    const APP_VERSION = '3.2.2';
+    const APP_VERSION = window.AndroidBridge?.installedVersion?.() || '3.2.2';
+    if (typeof watchSchoolReleases === 'function') watchSchoolReleases(APP_VERSION);
     const CLASSES = ['Nursery', 'LKG', 'UKG', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
     const SUBJECTS = ['English', 'Math', 'Science', 'Social Science', 'Urdu', 'Kashmiri', 'Computer Science', 'Islamic Studies', 'Arabic', 'Alquran'];
     const TERMS = ['F1', 'F2', 'F3', 'Term 1', 'Term 2'];
@@ -737,7 +742,7 @@
       state.unsubs.push(onValue(ref(db, 'schools_platform_v1/appConfig/minAppVersion'), (snap) => {
         const minVer = snap.val();
         const banner = document.getElementById('bannerAlert');
-        if (minVer && String(minVer) > APP_VERSION) {
+        if (minVer && newerSchoolRelease(minVer, APP_VERSION)) {
           banner.textContent = `Update required: EduPulse v${minVer} is available. Please install the latest APK.`;
           banner.classList.remove('hidden');
         } else {

@@ -368,6 +368,15 @@ public class MainActivity extends Activity {
 
     public class AndroidBridge {
         @JavascriptInterface
+        public String installedVersion() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (PackageManager.NameNotFoundException e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
         public void saveFile(String filename, String content, String mimeType, boolean isBase64) {
             final String safeName = sanitizeFilename(filename, "edupulse_export");
             final String safeMime = (mimeType == null) ? "" : mimeType.trim().toLowerCase();
