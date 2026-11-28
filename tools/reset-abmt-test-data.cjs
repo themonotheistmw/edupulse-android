@@ -103,6 +103,32 @@ async function main() {
       preserves: ['Firebase Auth users', 'founders', 'owner user_roles', 'students', 'attendance', 'marks']
     };
     console.log(JSON.stringify(plan,null,2));
+    if (process.argv.includes('--revoke-roles')) {
+      if (!apply) {
+        console.log('READ-ONLY role revocation preview. Nothing changed.');
+        return;
+      }
+      if (!ownerUid || founders[ownerUid] !== true) throw Error('Verified Founder UID required for role revocation.');
+      const backupDir = path.join(os.homedir(), 'edupulse-secure-backups');
+      fs.mkdirSync(backupDir, { recursive:true, mode:0o700 });
+      const backupFile = path.join(backupDir, SCHOOL + '-roles-before-revoke-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json');
+      fs.writeFileSync(backupFile, JSON.stringify({schoolCode:SCHOOL, ownerUid, affectedRoles:Object.fromEntries(roleRemove.map(uid=>[uid,roles[uid]]))}, null, 2), {encoding:'utf8',flag:'wx',mode:0o600});
+      console.log('Private role backup saved to', backupFile);
+      let revoked = 0, conflicts = 0;
+      for (const uid of roleRemove) {
+        const ref = db.ref('user_roles/' + uid);
+        const before = roles[uid];
+        const stop = await warmTransactionCache(ref);
+        try {
+          const result = await ref.transaction(current => fingerprint(current) === fingerprint(before) ? null : undefined, undefined, false);
+          if (result.committed) revoked++;
+          else { conflicts++; console.error('MANUAL REVIEW REQUIRED: role changed before revoke:', uid); }
+        } finally { stop(); }
+      }
+      console.log('Role revocation result:', JSON.stringify({revoked,conflicts,ownerPreserved:true}));
+      if (conflicts) process.exitCode=1;
+      return;
+    }
     if (process.argv.includes('--diagnose-transaction')) {
       let observed = '(callback did not run)';
       const stop = await warmTransactionCache(schoolRef);
