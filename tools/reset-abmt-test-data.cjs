@@ -17,6 +17,17 @@ const fields = ['payments', 'billedMonths', 'feeCharges', 'feeReceipts', 'receip
 const feeFields = ['feeBalance', 'totalPaid', 'lastFeeEntry', 'lastPaymentAmount',
   'lastPaymentDate', 'lastReceiptNo', 'feeStatus', 'monthlyFee', 'transportFee'];
 
+// Firebase may return identical objects with a different property iteration order.
+// Compare canonical representations so a genuine data change still aborts the reset.
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
+  }
+  return value;
+}
+function fingerprint(value) { return JSON.stringify(canonical(value)); }
+
 async function main() {
   const apply = process.argv.includes('--apply');
   if (apply && !process.argv.includes('--confirm=' + SCHOOL)) throw Error('Explicit --confirm=ABMT-01 is required.');
@@ -75,7 +86,7 @@ async function main() {
     fs.writeFileSync(backupFile, JSON.stringify({ schoolCode:SCHOOL, school, affectedRoles:Object.fromEntries(roleRemove.map(uid => [uid, roles[uid]])), ownerUid }, null, 2), { encoding:'utf8', flag:'wx', mode:0o600 });
     console.log('Private pre-reset backup saved to', backupFile);
     const result = await schoolRef.transaction(current => {
-      if (JSON.stringify(current) !== JSON.stringify(school)) return; // abort on concurrent edit
+      if (fingerprint(current) !== fingerprint(school)) return; // abort on actual concurrent edit
       for (const key of fields) delete current[key];
       current.receiptCounter = 100;
       current.staff = Object.fromEntries(staffKeep);
