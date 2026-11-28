@@ -3014,8 +3014,14 @@
       });
     }
 
+    const diaryDrafts = new Map();
     function renderDiary(main) {
       if (!state._diaryClassInit && state.role === 'teacher') { state.diaryClass = getTeacherDefaultClass(state.diaryClass); state._diaryClassInit = true; }
+      const draftKey = JSON.stringify([state.user.uid,state.schoolId,state.diaryClass,state.diaryDate]);
+      const draft = diaryDrafts.get(draftKey) || { cw:'', hw:'', subject:SUBJECTS[0], pending:false };
+      diaryDrafts.set(draftKey,draft);
+      const focused = document.activeElement;
+      const cursor = ['dCw','dHw'].includes(focused?.id) ? [focused.id,focused.selectionStart,focused.selectionEnd] : null;
       const entries = toArr(state.school.diaries).filter((d) => d.className === state.diaryClass && d.date === state.diaryDate);
       const myName = String(state.displayName || '').trim().toLowerCase();
       main.innerHTML = `
@@ -3056,6 +3062,21 @@
           </div>
         </div>
       `;
+      const cwInput = document.getElementById('dCw');
+      const hwInput = document.getElementById('dHw');
+      const subjectInput = document.getElementById('dSub');
+      cwInput.value = draft.cw;
+      hwInput.value = draft.hw;
+      subjectInput.value = draft.subject;
+      cwInput.oninput = () => { draft.cw = cwInput.value; };
+      hwInput.oninput = () => { draft.hw = hwInput.value; };
+      subjectInput.onchange = () => { draft.subject = subjectInput.value; };
+      for (const input of [cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = draft.pending;
+      if (cursor && !draft.pending) {
+        const input = document.getElementById(cursor[0]);
+        input.focus({ preventScroll:true });
+        input.setSelectionRange(cursor[1],cursor[2]);
+      }
       document.getElementById('dCls')?.addEventListener('change', (e) => { state.diaryClass = e.target.value; renderDiary(main); });
       document.getElementById('dDt')?.addEventListener('change', (e) => { state.diaryDate = e.target.value || todayIST(); renderDiary(main); });
       document.getElementById('formDiary')?.addEventListener('submit', async (e) => {
@@ -3063,14 +3084,22 @@
         const cw = document.getElementById('dCw').value.trim();
         const hw = document.getElementById('dHw').value.trim();
         if (!cw && !hw) { showToast('Enter classwork or homework.', 'error'); return; }
+        if (draft.pending) return;
+        draft.pending = true;
+        for (const input of [cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = true;
         const id = `d_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         setSyncPill('syncing');
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${id}`), {
             id, date: state.diaryDate, className: state.diaryClass, subject: document.getElementById('dSub').value, classwork: cw || '—', homework: hw || '—', postedBy: state.displayName || state.role
           });
+          diaryDrafts.delete(draftKey);
           showToast('Classwork & Homework saved live!');
         } catch (err) { showToast(err.message, 'error'); }
+        finally {
+          draft.pending = false;
+          if (state.user && state.activeTab === 'diary' && state.role !== 'parent') renderDiary(main);
+        }
       });
       main.querySelectorAll('[data-del-d]').forEach((b) => b.addEventListener('click', async () => {
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${b.dataset.delD}`)); showToast('Entry deleted.', 'info'); } catch (err) { showToast(err.message, 'error'); }
@@ -3445,7 +3474,7 @@
           { go: 'tab:marks', title: 'Marks & Report PNG', desc: 'Term scores & report card', icon: 'award', badge: '' },
           { go: 'tab:fees', title: 'Fees & Receipts', desc: bal > 0 ? `Due: ${formatINR(bal)}` : 'All dues cleared', icon: 'receipt', badge: bal > 0 ? 'Due' : '' },
           { go: 'sub:notices', title: 'Notices & Holidays', desc: `${allN.length} notices & calendar`, icon: 'bell-ring', badge: allN.length ? String(allN.length) : '' },
-          { go: 'sub:att', title: 'Attendance History', desc: `${dates.length} days • ${attPct}%`, icon: 'check-circle-2', badge: '' },
+          { go: 'sub:att', title: 'Attendance History', desc: `${dates.length} register entries • ${attPct}%`, icon: 'check-circle-2', badge: '' },
           { go: 'sub:leave', title: 'Apply for Leave', desc: 'Submit & track leave status', icon: 'calendar-check', badge: '' },
           { go: 'sub:msg', title: 'Message Principal', desc: 'Complaints & queries', icon: 'message-square-plus', badge: '' },
           { go: 'action:idcard', title: 'Student ID Card PNG', desc: 'Download / share ID card', icon: 'id-card', badge: '' },
@@ -3524,7 +3553,7 @@
           <div class="space-y-4">
             ${backBtn}
             <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card">
-              <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F] mb-2.5">Attendance History (${dates.length} days)</h3>
+              <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F] mb-2.5">Attendance History (${dates.length} entries)</h3>
               ${dates.length === 0 ? `<p class="text-xs text-slate-400 text-center py-6">No attendance records logged yet.</p>` : `
                 <div class="divide-y divide-slate-100 dark:divide-slate-800">
                   ${dates.map((dt) => `<div class="py-2 flex items-center justify-between text-xs"><span class="font-mono font-semibold">${esc(dt)}</span><span class="px-2.5 py-0.5 rounded-full font-bold ${pillFor(hist[dt])}">${esc(labelFor(hist[dt]))}</span></div>`).join('')}
@@ -4075,7 +4104,7 @@
 
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
-        state.user = null; clearUnsubs(); clearTimeout(appSheetTimer);
+        state.user = null; clearUnsubs(); clearTimeout(appSheetTimer); diaryDrafts.clear();
         document.getElementById('sheetStatus').textContent = '';
         state.school = JSON.parse(emptySchoolState);
         state.attDraft = {}; state._attClassInit = false; state._diaryClassInit = false;

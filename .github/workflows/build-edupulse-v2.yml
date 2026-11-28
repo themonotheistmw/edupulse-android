@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Exercise sign-in and diary drafts
+        run: node firebase/interface.test.cjs
       - name: Exercise the Firebase rules against both fee clients
         working-directory: firebase
         run: |
