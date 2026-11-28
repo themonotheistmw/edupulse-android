@@ -471,7 +471,7 @@
       const payments = [];
       Object.entries(sc.payments || {}).forEach(([sk, pMap]) => {
         Object.values(pMap || {}).forEach((p) => {
-          if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, (Number(p.amountPaise) || 0) / 100, stuMap[sk]?.className || '', p.notes || '']);
+          if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, (p.type === 'REVERSAL' ? -1 : 1) * (Number(p.amountPaise) || 0) / 100, stuMap[sk]?.className || '', p.notes || '']);
         });
       });
       const attendance = [];
@@ -559,10 +559,10 @@
       const payments = sc.payments || {};
       Object.values(payments).forEach((stuMap) => {
         Object.values(stuMap || {}).forEach((p) => {
-          if (p && p.type === 'PAYMENT' && Number(p.amountPaise) > 0) totalPaise += Number(p.amountPaise);
+          if (p && (p.type === 'PAYMENT' || p.type === 'REVERSAL') && Number(p.amountPaise) > 0) totalPaise += (p.type === 'REVERSAL' ? -1 : 1) * Number(p.amountPaise);
         });
       });
-      if (totalPaise > 0) return Math.round(totalPaise / 100);
+      if (Object.values(payments).some(v => Object.values(v || {}).some(p => p?.type === 'PAYMENT' || p?.type === 'REVERSAL'))) return totalPaise / 100;
       return toArray(sc.students).reduce((acc, s) => acc + (Number(s.totalPaid) || 0), 0);
     }
 
@@ -797,7 +797,7 @@
       XLSX.utils.book_append_sheet(wb, wsStu, 'Students & Fees');
 
       const payRows = [['Receipt No', 'Paid Date', 'Admission No', 'Student Name', 'Amount (INR)', 'Class', 'Mode / Notes']];
-      payments.forEach((p) => payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', (Number(p.amountPaise) || 0) / 100, p.stuClass || '', p.notes || '']));
+      payments.forEach((p) => payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', (p.type === 'REVERSAL' ? -1 : 1) * (Number(p.amountPaise) || 0) / 100, p.stuClass || '', p.notes || '']));
       if (payments.length) payRows.push(['TOTAL', '', '', { f: `COUNTA(A2:A${lastPayRow})` }, { f: `SUM(E2:E${lastPayRow})` }, '', '']);
       const wsPay = XLSX.utils.aoa_to_sheet(payRows);
       wsPay['!cols'] = [{ wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 24 }, { wch: 15 }, { wch: 10 }, { wch: 24 }];
@@ -1043,25 +1043,27 @@
       const stuMap = Object.fromEntries(students.map((s) => [s._key, s]));
       const rows = [];
       Object.entries(sc.payments || {}).forEach(([stuKey, pMap]) => {
-        Object.values(pMap || {}).forEach((p) => {
-          if (p && typeof p === 'object') rows.push({ ...p, studentName: stuMap[stuKey]?.name || stuKey, className: stuMap[stuKey]?.className || '—', admNo: stuMap[stuKey]?.admNo || '—' });
+        Object.entries(pMap || {}).forEach(([paymentId, p]) => {
+          if (p && typeof p === 'object') rows.push({ ...p, paymentId, studentId: stuKey, studentName: stuMap[stuKey]?.name || stuKey, className: stuMap[stuKey]?.className || '—', admNo: stuMap[stuKey]?.admNo || '—' });
         });
       });
       rows.sort((a, b) => String(b.paidDate || '').localeCompare(String(a.paidDate || '')));
+      const reversed = new Set(rows.filter(p => p.type === 'REVERSAL').map(p => p.originalId));
       body.innerHTML = `
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 text-sm font-bold">Immutable Payment Ledger (${rows.length} receipts)</div>
+          <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 text-sm font-bold">Payment Ledger (${rows.length} entries)<p class="text-xs font-normal text-slate-500 mt-1">Made a mistake? Reverse the original receipt with a reason, then record the correct payment. The original stays visible.</p></div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-sm">
-              <thead><tr class="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs uppercase text-slate-500"><th class="py-2.5 px-4">Receipt</th><th class="py-2.5 px-4">Date</th><th class="py-2.5 px-4">Student</th><th class="py-2.5 px-4">Notes</th><th class="py-2.5 px-4 text-right">Amount</th></tr></thead>
+              <thead><tr class="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs uppercase text-slate-500"><th class="py-2.5 px-4">Receipt</th><th class="py-2.5 px-4">Date</th><th class="py-2.5 px-4">Student</th><th class="py-2.5 px-4">Notes</th><th class="py-2.5 px-4 text-right">Amount</th><th class="py-2.5 px-4 text-right">Correction</th></tr></thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                ${rows.length === 0 ? `<tr><td colspan="5" class="py-8 text-center text-slate-400">No ledger receipts recorded yet.</td></tr>` : rows.map((r) => `
+                ${rows.length === 0 ? `<tr><td colspan="6" class="py-8 text-center text-slate-400">No ledger receipts recorded yet.</td></tr>` : rows.map((r) => `
                   <tr>
                     <td class="py-2.5 px-4 font-mono text-xs font-bold text-emerald-600">${esc(r.receiptNo)}</td>
                     <td class="py-2.5 px-4 font-mono text-xs">${esc(r.paidDate || '—')}</td>
                     <td class="py-2.5 px-4 font-semibold">${esc(r.studentName)} <span class="text-xs font-normal text-slate-400">(${esc(r.className)})</span></td>
                     <td class="py-2.5 px-4 text-xs text-slate-500">${esc(r.notes || '—')}</td>
-                    <td class="py-2.5 px-4 text-right font-extrabold text-emerald-600">${formatINR((r.amountPaise || 0) / 100)}</td>
+                    <td class="py-2.5 px-4 text-right font-extrabold ${r.type === 'REVERSAL' ? 'text-rose-600' : 'text-emerald-600'}">${r.type === 'REVERSAL' ? '−' : ''}${formatINR((r.amountPaise || 0) / 100)}</td>
+                    <td class="py-2.5 px-4 text-right">${r.type === 'PAYMENT' && !reversed.has(r.paymentId) ? `<button type="button" data-correct-pay="${esc(r.studentId)}" data-correct-id="${esc(r.paymentId)}" class="text-xs font-bold text-rose-600 hover:underline">Reverse / Correct</button>` : `<span class="text-xs text-slate-400">${r.type === 'REVERSAL' ? 'Reversal' : reversed.has(r.paymentId) ? 'Corrected' : '—'}</span>`}</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -1069,6 +1071,33 @@
           </div>
         </div>
       `;
+      body.querySelectorAll('[data-correct-pay]').forEach(button => button.addEventListener('click', async () => {
+        if (!state.user || !state.selectedSchoolCode || state.selectedSchoolCode !== code) return;
+        const studentId = button.dataset.correctPay, originalId = button.dataset.correctId;
+        const original = state.schools[code]?.payments?.[studentId]?.[originalId];
+        const history = Object.values(state.schools[code]?.payments?.[studentId] || {});
+        if (!original || original.type !== 'PAYMENT' || history.some(p => p?.type === 'REVERSAL' && p.originalId === originalId)) {
+          showToast('Receipt was already reversed or has changed. Refresh the ledger.', 'error'); return;
+        }
+        if (!Number.isSafeInteger(original.amountPaise) || !Number.isFinite(original.balanceApplied)) {
+          showToast('Older receipt needs a balance review before correction.', 'error'); return;
+        }
+        const reason = window.prompt('Reason for correcting receipt ' + original.receiptNo + ' (required):');
+        if (reason === null) return;
+        if (reason.trim().length < 8) { showToast('Write a specific reason (at least 8 characters).', 'error'); return; }
+        if (!window.confirm('Reverse receipt ' + original.receiptNo + ' for ' + formatINR(original.amountPaise / 100) + '? The original will remain in the ledger. You can then record the correct payment.')) return;
+        button.disabled = true;
+        setSyncState('syncing');
+        try {
+          const request = { id:'rev_' + originalId, originalId, type:'REVERSAL', amountPaise:original.amountPaise,
+            receiptNo:'REV-' + original.receiptNo, notes:reason.trim().slice(0,500) };
+          const reversalNo = await postSchoolFee(db, code, studentId, request, state.user.uid, todayIST());
+          await writeAudit(code, 'REVERSE_PAYMENT', studentId, { originalReceipt:original.receiptNo, reversalNo, reason:request.notes });
+          showToast('Receipt reversed. Record the correct payment if needed.');
+        } catch (error) {
+          showSyncError('Correction failed: ' + error.message);
+        } finally { button.disabled = false; }
+      }));
     }
 
     function renderInspectorTimetable(body, code, timetable) {
