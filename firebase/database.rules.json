@@ -286,6 +286,12 @@
         ".read": "auth != null && root.child('founders').child(auth.uid).val() === true",
         ".write": "auth != null && root.child('founders').child(auth.uid).val() === true && newData.child('actor').val() === auth.uid"
       }
+    },
+    "founder_credential_vault_v2": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && root.child('founders').child(auth.uid).val() === true",
+        ".write": "auth != null && auth.uid === $uid && root.child('founders').child(auth.uid).val() === true"
+      }
     }
   }
 }

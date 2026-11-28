@@ -261,6 +261,7 @@
   <script src="school-export.js"></script>
   <script src="session-close.js"></script>
   <script src="fee-posting.js"></script>
+  <script src="passcode-vault.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -344,6 +345,7 @@
       schools: {},
       userRoles: {},
       issuedPasscodes: {},
+      credentialVault: null,
       revealedUids: new Set(),
       isBulkGenerating: false,
       appConfig: { minAppVersion: '3.2.0' },
@@ -1230,6 +1232,18 @@
       return account.localId;
     }
 
+    async function ensureFounderVault() {
+      if (state.credentialVault) return true;
+      const phrase=window.prompt('Founder Vault passphrase (10+ characters). Keep it private; required after reopening the app:');
+      if (phrase === null) return false;
+      try {
+        const vault=await FounderPasscodeVault.unlock(db,state.user.uid,phrase);
+        state.credentialVault=vault;
+        state.issuedPasscodes=await vault.list();
+        return true;
+      } catch(error) { showToast(error.message,'error'); return false; }
+    }
+
     function renderRoles(root) {
       const codes = Object.keys(state.schools);
       const rolesList = Object.entries(state.userRoles || {}).map(([uid, r]) => ({ uid, ...(r || {}) }));
@@ -1237,6 +1251,7 @@
 
       root.innerHTML = `
         <div class="space-y-6">
+          <div class="bg-amber-50 rounded-2xl border border-amber-200 p-4 space-y-2"><h3 class="text-sm font-bold">Private Passcode Vault</h3><p class="text-xs">Unlock to view saved new passcodes. Existing Firebase passwords cannot be retrieved.</p><button id="btnUnlockVault" type="button" class="px-4 py-2 rounded-xl oxford-btn text-xs font-bold">Unlock / Set Vault Passphrase</button></div>
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-4">
             <div>
               <h3 class="text-base font-bold">Create School Login Passcode (Admin / Teacher / Student)</h3>
@@ -1307,7 +1322,7 @@
                     <tr>
                       <td class="py-3 px-4 font-mono text-xs font-bold text-emerald-600">${esc(r.schoolId || '—')}</td>
                       <td class="py-3 px-4 uppercase text-xs font-bold">${esc(r.role || '—')}</td>
-                      <td class="py-3 px-4 text-xs font-semibold">${esc(r.admNo || r.displayName || 'School Admin')}</td>
+                      <td class="py-3 px-4 text-xs font-semibold">${esc(r.admNo || r.displayName || 'School Admin')}<p class="font-mono text-[10px] text-slate-500 mt-1">${esc(buildAuthEmail(r.role, r.schoolId, r.admNo || r.displayName || ''))}</p></td>
                       <td class="py-3 px-4 font-mono text-xs">
                         ${pin ? `
                           <span class="font-extrabold text-emerald-700 dark:text-emerald-300">${shown ? esc(pin) : '••••••'}</span>
@@ -1327,6 +1342,9 @@
         </div>
       `;
 
+      document.getElementById('btnUnlockVault')?.addEventListener('click', async () => {
+        if (await ensureFounderVault()) { renderRoles(root); showToast('Saved passcodes unlocked for this session.'); }
+      });
       document.getElementById('roleSchoolFilter')?.addEventListener('change', (e) => {
         state.roleFilterSchool = e.target.value;
         renderRoles(root);
@@ -1338,6 +1356,7 @@
         const statusEl = document.getElementById('bulkStatusLine');
         const btn = document.getElementById('btnBulkGen');
         if (!schoolId) { showToast('Select a school first.', 'error'); return; }
+        if (!await ensureFounderVault()) return;
         const sc = state.schools[schoolId];
         const students = toArray(sc?.students).filter((s) => s.status !== 'Left' && s.admNo && (cls === 'ALL' || s.className === cls));
         if (!students.length) { showToast('No active students with Admission No found in this selection.', 'error'); return; }
@@ -1367,7 +1386,7 @@
             const authEmail = buildAuthEmail('parent', schoolId, String(s.admNo).trim());
             try {
               const newUid = await issueSchoolLogin(authEmail, passcode, { role:'parent', schoolId, studentId:s._key, admNo:String(s.admNo).trim(), assignedAt:serverTimestamp() });
-              if (state.user?.uid === issuingUid) state.issuedPasscodes[newUid] = { passcode };
+              if (state.user?.uid === issuingUid) { state.issuedPasscodes[newUid] = { passcode }; await state.credentialVault.save(newUid,passcode); }
               created++;
              } catch (error) {
               if (error.code === 'auth/email-already-in-use') skipped++;
@@ -1482,6 +1501,7 @@
         }
 
         const authEmail = buildAuthEmail(role, schoolId, identifier);
+        if (!await ensureFounderVault()) return;
         btn.disabled = true;
         btn.textContent = 'Creating...';
         setSyncState('syncing');
@@ -1498,7 +1518,7 @@
           }
 
           const newUid = await issueSchoolLogin(authEmail, passcode, payload);
-          if (state.user?.uid === issuingUid) state.issuedPasscodes[newUid] = { passcode };
+          if (state.user?.uid === issuingUid) { state.issuedPasscodes[newUid] = { passcode }; await state.credentialVault.save(newUid,passcode); }
           await writeAudit(schoolId, 'CREATE_LOGIN', newUid, { role, identifier: identifier || 'admin' });
           e.target.reset();
           showToast(`Login created! Ready to sign in on the School App.`);
@@ -1833,6 +1853,7 @@
     onAuthStateChanged(auth, async (user) => {
       if (user?.uid !== state.user?.uid || !user) {
         state.issuedPasscodes = {};
+        state.credentialVault = null;
         state.revealedUids.clear();
         document.getElementById('mainContent').replaceChildren();
       }
