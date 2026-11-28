@@ -28,6 +28,32 @@ function canonical(value) {
 }
 function fingerprint(value) { return JSON.stringify(canonical(value)); }
 
+async function warmTransactionCache(ref) {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    let timer;
+    const listener = snap => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(() => ref.off('value', listener));
+    };
+    timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      ref.off('value', listener);
+      reject(Error('Timed out loading school data into transaction cache.'));
+    }, 15000);
+    ref.on('value', listener, err => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      ref.off('value', listener);
+      reject(err);
+    });
+  });
+}
+
 async function main() {
   const apply = process.argv.includes('--apply');
   if (apply && !process.argv.includes('--confirm=' + SCHOOL)) throw Error('Explicit --confirm=ABMT-01 is required.');
@@ -79,10 +105,13 @@ async function main() {
     console.log(JSON.stringify(plan,null,2));
     if (process.argv.includes('--diagnose-transaction')) {
       let observed = '(callback did not run)';
-      await schoolRef.transaction(current => {
-        observed = current == null ? 'no cached data' : fingerprint(current) === fingerprint(school) ? 'same snapshot' : 'different snapshot';
-        return; // Always abort. This mode performs no database write.
-      }, undefined, false);
+      const stop = await warmTransactionCache(schoolRef);
+      try {
+        await schoolRef.transaction(current => {
+          observed = current == null ? 'no cached data' : fingerprint(current) === fingerprint(school) ? 'same snapshot' : 'different snapshot';
+          return; // Always abort. This mode performs no database write.
+        }, undefined, false);
+      } finally { stop(); }
       console.log('READ-ONLY transaction diagnosis:', observed);
     }
     if (!apply) { console.log('READ-ONLY PREVIEW. Nothing changed.'); return; }
@@ -93,7 +122,10 @@ async function main() {
     const backupFile = path.join(backupDir, SCHOOL + '-before-test-reset-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json');
     fs.writeFileSync(backupFile, JSON.stringify({ schoolCode:SCHOOL, school, affectedRoles:Object.fromEntries(roleRemove.map(uid => [uid, roles[uid]])), ownerUid }, null, 2), { encoding:'utf8', flag:'wx', mode:0o600 });
     console.log('Private pre-reset backup saved to', backupFile);
-    const result = await schoolRef.transaction(current => {
+    const stopSchoolListener = await warmTransactionCache(schoolRef);
+    let result;
+    try {
+      result = await schoolRef.transaction(current => {
       if (fingerprint(current) !== fingerprint(school)) return; // abort on actual concurrent edit
       for (const key of fields) delete current[key];
       current.receiptCounter = 100;
@@ -109,7 +141,8 @@ async function main() {
         pupil.feeStatus = 'Cleared';
       }
       return current;
-    }, undefined, false);
+      }, undefined, false);
+    } finally { stopSchoolListener(); }
     if (!result.committed) {
       const latest = (await schoolRef.once('value')).val();
       throw Error(fingerprint(latest) === fingerprint(school)
