@@ -8,7 +8,7 @@ const { getDatabase } = require('firebase-admin/database');
 const { getAuth } = require('firebase-admin/auth');
 
 const SCHOOL = 'ABMT-01';
-const OWNER_EMAIL = 'mehrajhasanwani@example.invalid'; // Replace with verified account email before applying.
+const OWNER_EMAIL = 'mehrajwani771@gmail.com'; // Owner identity must also match Firebase Auth UID and school or Founder role.
 const OWNER_NAME = 'Mehraj Hasan Wani';
 const fields = ['payments', 'billedMonths', 'feeCharges', 'feeReceipts', 'receipts', 'feeLedger'];
 const feeFields = ['feeBalance', 'totalPaid', 'lastFeeEntry', 'lastPaymentAmount',
