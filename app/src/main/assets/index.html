@@ -994,8 +994,7 @@
 
     function getTeacherDefaultClass(fallback) {
       if (state.role !== 'teacher') return fallback;
-      const me = String(state.displayName || '').trim().toLowerCase();
-      if (!me) return fallback;
+      if (!state.user?.uid) return fallback;
       const match = CLASSES.find((c) => state.school.classTeachers?.[c] === state.user?.uid);
       return match || fallback;
     }
@@ -1013,7 +1012,7 @@
         <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
           <span class="text-xs font-extrabold text-[#0B1F3A] dark:text-[#F5D77F] w-20 shrink-0">Class ${esc(cls)}</span>
           <select aria-label="Teacher for ${esc(cls)}" data-ct-cls="${esc(cls)}" class="p-2 rounded">
-            <option value="">Any teacher</option>
+            <option value="">Unassigned · Principal only</option>
             ${map[cls] && !teachers.some(([uid]) => uid === map[cls]) ? `<option selected value="${esc(map[cls])}">Reassign: ${esc(map[cls])}</option>` : ''}
             ${teachers.map(([uid, role]) => `<option value="${esc(uid)}" ${map[cls] === uid ? 'selected' : ''}>${esc(role.displayName || 'Teacher')} · ${esc(uid.slice(-6))}</option>`).join('')}
           </select>
@@ -3492,16 +3491,16 @@
 
       if (sub === 'hub') {
         const tiles = [
-          { go: 'tab:diary', title: 'Daily Diary & HW', desc: 'Classwork, homework & Done ✓', icon: 'book-open', badge: '' },
-          { go: 'tab:schedule', title: 'Timetable & Exams', desc: 'Weekly periods & datesheet', icon: 'calendar-days', badge: '' },
-          { go: 'tab:marks', title: 'Marks & Report PNG', desc: 'Term scores & report card', icon: 'award', badge: '' },
-          { go: 'tab:fees', title: 'Fees & Receipts', desc: bal > 0 ? `Due: ${formatINR(bal)}` : 'All dues cleared', icon: 'receipt', badge: bal > 0 ? 'Due' : '' },
-          { go: 'sub:notices', title: 'Notices & Holidays', desc: `${allN.length} notices & calendar`, icon: 'bell-ring', badge: allN.length ? String(allN.length) : '' },
-          { go: 'sub:att', title: 'Attendance History', desc: `${dates.length} register entries • ${attPct}%`, icon: 'check-circle-2', badge: '' },
-          { go: 'sub:leave', title: 'Apply for Leave', desc: 'Submit & track leave status', icon: 'calendar-check', badge: '' },
-          { go: 'sub:msg', title: 'Message Principal', desc: 'Complaints & queries', icon: 'message-square-plus', badge: '' },
-          { go: 'action:idcard', title: 'Student ID Card PNG', desc: 'Download / share ID card', icon: 'id-card', badge: '' },
-          { go: 'sub:campus', title: 'Transport, Library & PTM', desc: `${myBooks.length} books • ${openSlots.length} PTM slots`, icon: 'bus', badge: myBooks.length ? `${myBooks.length} Book` : '' }
+          { go: 'tab:diary', title: 'Daily Diary & HW', urdu: 'روزنامچہ اور گھر کا کام', desc: 'Classwork, homework & Done ✓', icon: 'book-open', badge: '' },
+          { go: 'tab:schedule', title: 'Timetable & Exams', urdu: 'نظام الاوقات اور امتحانات', desc: 'Weekly periods & datesheet', icon: 'calendar-days', badge: '' },
+          { go: 'tab:marks', title: 'Marks & Report PNG', urdu: 'نمبر اور نتیجہ', desc: 'Term scores & report card', icon: 'award', badge: '' },
+          { go: 'tab:fees', title: 'Fees & Receipts', urdu: 'فیس اور رسیدیں', desc: bal > 0 ? `Due: ${formatINR(bal)}` : 'All dues cleared', icon: 'receipt', badge: bal > 0 ? 'Due' : '' },
+          { go: 'sub:notices', title: 'Notices & Holidays', urdu: 'اطلاعات اور تعطیلات', desc: `${allN.length} notices & calendar`, icon: 'bell-ring', badge: allN.length ? String(allN.length) : '' },
+          { go: 'sub:att', title: 'Attendance History', urdu: 'حاضری کا ریکارڈ', desc: `${dates.length} register entries • ${attPct}%`, icon: 'check-circle-2', badge: '' },
+          { go: 'sub:leave', title: 'Apply for Leave', urdu: 'چھٹی کی درخواست', desc: 'Submit & track leave status', icon: 'calendar-check', badge: '' },
+          { go: 'sub:msg', title: 'Message Principal', urdu: 'پرنسپل کو پیغام', desc: 'Complaints & queries', icon: 'message-square-plus', badge: '' },
+          { go: 'action:idcard', title: 'Student ID Card PNG', urdu: 'طالب علم کا شناختی کارڈ', desc: 'Download / share ID card', icon: 'id-card', badge: '' },
+          { go: 'sub:campus', title: 'Transport, Library & PTM', urdu: 'ٹرانسپورٹ، کتب خانہ اور والدین کی میٹنگ', desc: `${myBooks.length} books • ${openSlots.length} PTM slots`, icon: 'bus', badge: myBooks.length ? `${myBooks.length} Book` : '' }
         ];
 
         main.innerHTML = `
@@ -3531,6 +3530,7 @@
                     ${t.badge ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">${esc(t.badge)}</span>` : ''}
                   </div>
                   <p class="text-xs font-extrabold text-[#0B1F3A] dark:text-[#F5D77F] leading-tight">${esc(t.title)}</p>
+                  <p lang="ur" dir="rtl" class="text-sm leading-relaxed text-right">${esc(t.urdu)}</p>
                   <p class="text-[11px] text-slate-500 leading-snug truncate">${esc(t.desc)}</p>
                 </button>
               `).join('')}
