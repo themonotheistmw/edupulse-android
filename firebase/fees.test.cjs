@@ -40,6 +40,10 @@ async function run() {
     await post(acct,'a',{id:'waiver',type:'WAIVER',amountPaise:1000});
     assert.equal((await student()).feeBalance,40);assert.equal((await student()).totalPaid,50);
     assert.equal(Object.keys((await owner.ref(path+'/payments/s').get()).val()).length,5);
+    await env.withSecurityRulesDisabled(async operator => {
+      await operator.database().ref(path+'/payments/s/legacy').set({type:'PAYMENT',amountPaise:250,receiptNo:'old'});
+    });
+    await assert.rejects(post(acct,'a',{id:'rev_legacy',originalId:'legacy',type:'REVERSAL',amountPaise:250,receiptNo:'REV-old'}),/balance review/);
     const admin = env.authenticatedContext('admin').database();
     const teacher = env.authenticatedContext('teacher').database();
     const other = env.authenticatedContext('other').database();

@@ -255,7 +255,7 @@
           </div>
           <div>
             <label for="payRupees" class="block text-xs font-semibold text-slate-500 mb-1">Amount (₹) *</label>
-            <input id="payRupees" type="number" min="1" step="1" required placeholder="Amount" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold" />
+            <input id="payRupees" type="number" min="1" step="1" required placeholder="Amount in whole rupees" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold" />
           </div>
         </div>
         <div>
@@ -666,7 +666,7 @@
         const payments = [];
         Object.entries(state.school.payments || {}).forEach(([sk, pMap]) => {
           Object.values(pMap || {}).forEach((p) => {
-            if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, Math.round((Number(p.amountPaise) || 0) / 100), stuMap[sk]?.className || '', p.notes || '']);
+            if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, (Number(p.amountPaise) || 0) / 100, stuMap[sk]?.className || '', p.notes || '']);
           });
         });
         const attendance = [];
@@ -1952,7 +1952,7 @@
       Object.entries(state.school.payments || {}).forEach(([stuKey, bag]) => {
         const stu = state.school.students?.[stuKey] || {};
         toArr(bag).forEach((p) => {
-          const amt = Math.round((Number(p.amountPaise) || 0) / 100);
+          const amt = (Number(p.amountPaise) || 0) / 100;
           if (!amt) return;
           if (p.type === 'WAIVER') return; // Waiver reduces balance, not cash movement
           const isRev = p.type === 'REVERSAL';
@@ -2503,7 +2503,7 @@
       // Sheet 3: Payment Ledger
       const payRows = [['Receipt No', 'Paid Date', 'Admission No', 'Student Name', 'Amount (INR)', 'Class', 'Mode / Notes']];
       payments.forEach((p) => {
-        payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', Math.round((Number(p.amountPaise) || 0) / 100), p.stuClass || '', p.notes || '']);
+        payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', (Number(p.amountPaise) || 0) / 100, p.stuClass || '', p.notes || '']);
       });
       if (payments.length) {
         payRows.push(['TOTAL', '', '', { f: `COUNTA(A2:A${lastPayRow})` }, { f: `SUM(E2:E${lastPayRow})` }, '', '']);
@@ -2859,7 +2859,7 @@
       ctx.fillStyle = '#047857'; ctx.fillRect(0, 0, 900, 125);
       ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px Inter, sans-serif'; ctx.fillText(state.school.name || 'School Fee Receipt', 40, 54);
       ctx.fillStyle = '#d1fae5'; ctx.font = '16px Inter, sans-serif'; ctx.fillText('OFFICIAL FEE RECEIPT  •  ' + (pay.receiptNo || ''), 40, 90);
-      const amt = Math.round((Number(pay.amountPaise) || 0) / 100);
+      const amt = (Number(pay.amountPaise) || 0) / 100;
       const rows = [
         ['Receipt No', pay.receiptNo || '—'],
         ['Date', pay.paidDate || todayIST()],
@@ -3925,8 +3925,8 @@
         e.preventDefault();
         const stuKey = document.getElementById('payStuKey').value;
         const stu = state.school.students?.[stuKey]; if (!stu) return;
-        const rupees = Math.round(Number(document.getElementById('payRupees').value) || 0);
-        if (rupees <= 0) { showToast('Enter a valid amount.', 'error'); return; }
+        const rupees = Number(document.getElementById('payRupees').value);
+        if (!Number.isSafeInteger(rupees * 100) || !Number.isInteger(rupees) || rupees <= 0) { showToast('Enter a positive whole-rupee amount.', 'error'); return; }
         const btn = document.getElementById('btnPaySubmit');
         btn.disabled = true; setSyncPill('syncing');
         try {
