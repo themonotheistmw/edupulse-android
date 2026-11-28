@@ -12,8 +12,8 @@ async function run() {
   const path = 'schools_platform_v1/schools/A';
   try {
     await env.withSecurityRulesDisabled(async c => c.database().ref().set({
-      founders:{owner:true},user_roles:{a:{schoolId:'A',role:'accountant'},b:{schoolId:'B',role:'accountant'},p:{schoolId:'A',role:'parent',studentId:'s'}},
-      schools_platform_v1:{schools:{A:{status:'Active',students:{s:{name:'Example',feeBalance:100,totalPaid:0},t:{name:'Second'}}}}},
+      founders:{owner:true},user_roles:{admin:{schoolId:'A',role:'admin'},teacher:{schoolId:'A',role:'teacher'},other:{schoolId:'A',role:'teacher'},a:{schoolId:'A',role:'accountant'},b:{schoolId:'B',role:'accountant'},p:{schoolId:'A',role:'parent',studentId:'s'}},
+      schools_platform_v1:{schools:{A:{status:'Active',students:{s:{name:'Example',className:'8th',feeBalance:100,totalPaid:0},t:{name:'Second'}}}}},
       founder_passcode_vault:{fixture:true}
     }));
     const acct=env.authenticatedContext('a').database(), owner=env.authenticatedContext('owner').database();
@@ -40,8 +40,30 @@ async function run() {
     await post(acct,'a',{id:'waiver',type:'WAIVER',amountPaise:1000});
     assert.equal((await student()).feeBalance,40);assert.equal((await student()).totalPaid,50);
     assert.equal(Object.keys((await owner.ref(path+'/payments/s').get()).val()).length,5);
+    const admin = env.authenticatedContext('admin').database();
+    const teacher = env.authenticatedContext('teacher').database();
+    const other = env.authenticatedContext('other').database();
+    await admin.ref(path+'/classTeachers/8th').set('teacher');
+    await admin.ref('user_roles').orderByChild('schoolId').equalTo('A').once('value');
+    await assertFails(admin.ref('user_roles').once('value'));
+    const register = meeting => ({['attendance/2026-11-28 '+meeting+'/s']:meeting==='Morning'?'P':'A',
+      ['attendanceByStudent/s/2026-11-28 '+meeting]:meeting==='Morning'?'P':'A'});
+    await teacher.ref(path).update(register('Morning'));
+    await teacher.ref(path).update(register('Afternoon'));
+    await assertFails(other.ref(path).update(register('Morning')));
+    assert.deepEqual((await owner.ref(path+'/attendanceByStudent/s').get()).val(),{'2026-11-28 Morning':'P','2026-11-28 Afternoon':'A'});
+    const bill = {'students/s/feeBalance':{'.sv':{increment:50}},'billedMonths/2026-11':{billedBy:'admin',billedAt:1,count:1}};
+    await admin.ref(path).update(bill);
+    await assertFails(admin.ref(path).update(bill));
+    assert.equal((await student()).feeBalance,90);
+    for(const module of ['admissions','examDatesheet','expenses','gatePasses','ledgerEntries','libraryBooks','libraryIssues','payroll','ptmSlots','staff','staffLeaves','studentLeaves','transport']){
+      await admin.ref(path+'/'+module).once('value');
+      await assertFails(env.authenticatedContext('b').database().ref(path+'/'+module).once('value'));
+    }
     await owner.ref(path+'/status').set('Paused');
     await assertFails(acct.ref(path+'/receiptCounter').set(200));
+    await assertFails(teacher.ref(path).update(register('Morning')));
+    await assertFails(admin.ref(path+'/admissions/test').set({name:'test'}));
     console.log('Passed vault isolation, school scoping, atomic payments, concurrent posts, retry, waiver and reversal checks.');
   } finally { await env.cleanup(); }
 }

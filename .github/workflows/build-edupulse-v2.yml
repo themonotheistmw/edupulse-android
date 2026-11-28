@@ -1,6 +1,7 @@
 name: Build and sign EduPulse
 
 on:
+  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
@@ -27,6 +28,7 @@ jobs:
           npm install --no-save --no-audit --no-fund firebase@11.10.0 @firebase/rules-unit-testing@4.0.1 firebase-tools@14.27.0
           npx firebase emulators:exec --project demo-edupulse --only database 'node fees.test.cjs'
   build:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       matrix:

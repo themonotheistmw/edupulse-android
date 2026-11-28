@@ -945,6 +945,7 @@
       document.getElementById('btnAddStudentModal')?.addEventListener('click', () => {
         document.getElementById('modalStudentTitle').textContent = `Add Student (${code})`;
         document.getElementById('stuEditId').value = '';
+        document.getElementById('stuBalance').readOnly = false;
         document.getElementById('formStudent').reset();
         openModal('modalStudent');
       });
@@ -960,6 +961,7 @@
         document.getElementById('stuGuardian').value = s.guardian || '';
         document.getElementById('stuPhone').value = s.phone || '';
         document.getElementById('stuMonthlyFee').value = Number(s.monthlyFee) || 0;
+        document.getElementById('stuBalance').readOnly = true;
         document.getElementById('stuBalance').value = Number(s.feeBalance) || 0;
         openModal('modalStudent');
       }));
@@ -1519,11 +1521,11 @@
       root.innerHTML = `
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4">
-            <h3 class="text-base font-bold">Encrypted-Ready JSON Backup</h3>
-            <p class="text-xs text-slate-500">Download a complete snapshot of all schools and user role mappings to keep offline.</p>
+            <h3 class="text-base font-bold">School data export</h3>
+            <p class="text-xs text-slate-500">Select a school. This unencrypted JSON file contains private school records. Store it somewhere protected.</p><select id="exportSchool" aria-label="School to export" class="p-2 rounded">${Object.keys(state.schools).map(code => `<option value="${esc(code)}" ${code === state.selectedSchoolCode ? 'selected' : ''}>${esc(code)}</option>`).join('')}</select><p></p>
             <button id="btnDownloadBackup" type="button" class="px-4 py-2.5 rounded-xl oxford-btn text-sm font-semibold inline-flex items-center gap-2">
               <i data-lucide="download" class="w-4 h-4"></i>
-              <span>Download Full Snapshot (${todayIST()})</span>
+              <span>Export selected school (${todayIST()})</span>
             </button>
           </div>
 
@@ -1554,17 +1556,19 @@
       `;
 
       document.getElementById('btnDownloadBackup')?.addEventListener('click', () => {
-        const snapshot = {
-          exportedAtIST: `${todayIST()} ${timeIST()}`,
-          schools: state.schools,
-          user_roles: state.userRoles,
-          appConfig: state.appConfig
-        };
+        const code = document.getElementById('exportSchool').value;
+        if (!code || !state.schools[code]) return;
+        const { sheetsSyncConfig, ...school } = state.schools[code];
+        const snapshot = { formatVersion: 1, schoolCode: code, exportedAt: new Date().toISOString(), school };
+        if (window.AndroidBridge?.saveFile) {
+          window.AndroidBridge.saveFile('EduPulse_' + code + '_' + todayIST() + '.json', JSON.stringify(snapshot), 'application/json', false);
+          return;
+        }
         const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `edupulse_founder_backup_${todayIST()}.json`;
+        a.download = `EduPulse_${code}_${todayIST()}.json`;
         a.click();
         URL.revokeObjectURL(url);
         showToast('Backup downloaded.');
@@ -1698,7 +1702,16 @@
         };
         setSyncState('syncing');
         try {
-          await set(ref(db, `schools_platform_v1/schools/${code}/students/${key}`), payload);
+          const studentRef = ref(db, `schools_platform_v1/schools/${code}/students/${key}`);
+          if (editKey) {
+            const patch = {};
+            for (const [field, value] of Object.entries(payload)) {
+              if (field !== 'feeBalance' && field !== 'feeStatus' && value !== existing[field]) patch[field] = value;
+            }
+            await update(studentRef, patch);
+          } else {
+            await set(studentRef, payload);
+          }
           await writeAudit(code, editKey ? 'UPDATE_STUDENT' : 'ADD_STUDENT', key, { admNo, name: payload.name });
           closeModal('modalStudent');
           showToast(editKey ? 'Student updated live.' : 'Student added live.');
