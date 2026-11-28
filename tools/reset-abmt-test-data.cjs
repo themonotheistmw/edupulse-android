@@ -42,13 +42,18 @@ async function main() {
     const staffKeep = Object.entries(staff).filter(([key, member]) =>
       member && (member.uid === ownerUid || (member.name || '').trim().toLowerCase() === OWNER_NAME.toLowerCase()));
     if (staffKeep.length > 1) throw Error('More than one matching staff profile: review manually.');
+    const ownerProfileCreated = staffKeep.length === 0;
+    if (ownerProfileCreated && ownerUid) staffKeep.push(['owner_' + ownerUid, {
+      id: 'owner_' + ownerUid, uid: ownerUid, email: OWNER_EMAIL, name: OWNER_NAME,
+      roleTitle: 'Admin / Accountant / Teacher', baseSalary: 0, status: 'Active'
+    }]);
     const staffRemove = Object.keys(staff).filter(key => !staffKeep.some(([keep]) => keep === key));
     const roleRemove = Object.entries(roles).filter(([uid, role]) =>
       uid !== ownerUid && role?.schoolId === SCHOOL && ['teacher', 'accountant', 'admin'].includes(role.role))
       .map(([uid]) => uid);
     const students = school.students || {};
     const plan = {
-      school:SCHOOL, ownerUid: ownerUid || '(email not configured)', retainedStaff:staffKeep.map(([key])=>key),
+      school:SCHOOL, ownerUid: ownerUid || '(email not configured)', retainedStaff:staffKeep.map(([key])=>key), ownerProfileCreated,
       staffProfilesToRemove:staffRemove, schoolRoleUidsToRevoke:roleRemove,
       recordCollectionsToClear:fields.filter(k => school[k] != null),
       pupilCount:Object.keys(students).length, pupilsWithFeeFields:Object.values(students).filter(s =>
@@ -60,7 +65,7 @@ async function main() {
     console.log(JSON.stringify(plan,null,2));
     if (!apply) { console.log('READ-ONLY PREVIEW. Nothing changed.'); return; }
     if (!ownerUid) throw Error('Verified owner UID required.');
-    if (staffKeep.length !== 1) throw Error('Exactly one owner staff profile required for applying.');
+    if (staffKeep.length !== 1) throw Error('Exactly one owner staff profile must be retained or prepared.');
     const result = await schoolRef.transaction(current => {
       if (JSON.stringify(current) !== JSON.stringify(school)) return; // abort on concurrent edit
       for (const key of fields) delete current[key];
