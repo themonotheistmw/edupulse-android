@@ -52,6 +52,8 @@ async function main() {
     try {
       await auth.deleteUser(targetUid);
       await db.ref(`user_roles/${targetUid}`).remove();
+      // Only the target account's encrypted credential is removed; the vault remains intact.
+      await db.ref(`founder_credential_vault_v2/${founderUid}/entries/${targetUid}`).remove();
       const completedAt = Date.now();
       await auditRef.update({status:'completed',completedAt});
       await requestRef.update({status:'completed',completedAt});
