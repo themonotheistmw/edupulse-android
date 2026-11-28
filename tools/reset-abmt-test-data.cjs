@@ -77,6 +77,14 @@ async function main() {
       preserves: ['Firebase Auth users', 'founders', 'owner user_roles', 'students', 'attendance', 'marks']
     };
     console.log(JSON.stringify(plan,null,2));
+    if (process.argv.includes('--diagnose-transaction')) {
+      let observed = '(callback did not run)';
+      await schoolRef.transaction(current => {
+        observed = current == null ? 'no cached data' : fingerprint(current) === fingerprint(school) ? 'same snapshot' : 'different snapshot';
+        return; // Always abort. This mode performs no database write.
+      }, undefined, false);
+      console.log('READ-ONLY transaction diagnosis:', observed);
+    }
     if (!apply) { console.log('READ-ONLY PREVIEW. Nothing changed.'); return; }
     if (!ownerUid) throw Error('Verified owner UID required.');
     if (staffKeep.length !== 1) throw Error('Exactly one owner staff profile must be retained or prepared.');
