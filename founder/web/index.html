@@ -1332,7 +1332,9 @@
                       <td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
                         ${pin ? `<button type="button" data-copy-login="${esc(r.uid)}" class="text-xs font-semibold text-emerald-600 hover:underline">Copy</button>` : ''}
                         <button type="button" data-save-pin="${esc(r.uid)}" class="text-xs font-semibold text-blue-600 hover:underline">Save PIN</button>
-\n                        ${r.role === 'admin' ? `<button type="button" data-delete-admin="${esc(r.uid)}" class="text-xs font-semibold text-rose-700 hover:underline">Permanent Delete Request</button>` : ''}\n                        <button type="button" data-revoke-uid="${esc(r.uid)}" class="text-xs font-semibold text-rose-600 hover:underline">Revoke</button>
+
+                        ${r.role === 'admin' ? `<button type="button" data-delete-admin="${esc(r.uid)}" class="text-xs font-semibold text-rose-700 hover:underline">Permanent Delete Request</button>` : ''}
+                        <button type="button" data-revoke-uid="${esc(r.uid)}" class="text-xs font-semibold text-rose-600 hover:underline">Revoke</button>
                       </td>
                     </tr>`;
                   }).join('')}
@@ -1536,7 +1538,33 @@
         }
       });
 
-      root.querySelectorAll('[data-delete-admin]').forEach((button) => button.addEventListener('click', async () => {\n        const targetUid = button.dataset.deleteAdmin;\n        const target = state.userRoles?.[targetUid];\n        if (!target || target.role !== 'admin' || !target.schoolId) return showToast('Administrator no longer active. Refresh.', 'error');\n        if (targetUid === state.user?.uid) return showToast('Founder account is protected.', 'error');\n        const email = buildAuthEmail('admin', target.schoolId, '');\n        const phrase = window.prompt('Permanent deletion of ' + email + '. Type DELETE to continue.');\n        if (phrase !== 'DELETE') return;\n        const verified = window.prompt('Type the exact administrator username to confirm: ' + email);\n        if (verified !== email) return showToast('Username confirmation did not match.', 'error');\n        const password = window.prompt('Re-enter YOUR Founder password to authorize this request. This is not the administrator PIN.');\n        if (!password) return;\n        button.disabled = true;\n        try {\n          const credential = firebase.auth.EmailAuthProvider.credential(state.user.email, password);\n          await state.user.reauthenticateWithCredential(credential);\n          const founderCheck = await get(ref(db, 'founders/' + state.user.uid));\n          if (founderCheck.val() !== true) throw Error('Founder verification failed.');\n          const requestRef = push(ref(db, 'admin_deletion_requests'));\n          await set(requestRef, {founderUid:state.user.uid, schoolId:target.schoolId, targetUid, targetEmail:email, status:'pending', createdAt:serverTimestamp()});\n          window.prompt('Deletion request created. Copy this request ID into your secure Cloud Shell command. The account has NOT been deleted yet:',requestRef.key);\n          showToast('Request saved. Complete the verified deletion in Cloud Shell.');\n        } catch(error) { showToast('Deletion request failed: '+error.message,'error'); }\n        finally { button.disabled = false; }\n      }));\n\n      root.querySelectorAll('[data-toggle-pin]').forEach((b) => b.addEventListener('click', () => {
+      root.querySelectorAll('[data-delete-admin]').forEach((button) => button.addEventListener('click', async () => {
+        const targetUid = button.dataset.deleteAdmin;
+        const target = state.userRoles?.[targetUid];
+        if (!target || target.role !== 'admin' || !target.schoolId) return showToast('Administrator no longer active. Refresh.', 'error');
+        if (targetUid === state.user?.uid) return showToast('Founder account is protected.', 'error');
+        const email = buildAuthEmail('admin', target.schoolId, '');
+        const phrase = window.prompt('Permanent deletion of ' + email + '. Type DELETE to continue.');
+        if (phrase !== 'DELETE') return;
+        const verified = window.prompt('Type the exact administrator username to confirm: ' + email);
+        if (verified !== email) return showToast('Username confirmation did not match.', 'error');
+        const password = window.prompt('Re-enter YOUR Founder password to authorize this request. This is not the administrator PIN.');
+        if (!password) return;
+        button.disabled = true;
+        try {
+          const credential = firebase.auth.EmailAuthProvider.credential(state.user.email, password);
+          await state.user.reauthenticateWithCredential(credential);
+          const founderCheck = await get(ref(db, 'founders/' + state.user.uid));
+          if (founderCheck.val() !== true) throw Error('Founder verification failed.');
+          const requestRef = push(ref(db, 'admin_deletion_requests'));
+          await set(requestRef, {founderUid:state.user.uid, schoolId:target.schoolId, targetUid, targetEmail:email, status:'pending', createdAt:serverTimestamp()});
+          window.prompt('Deletion request created. Copy this request ID into your secure Cloud Shell command. The account has NOT been deleted yet:',requestRef.key);
+          showToast('Request saved. Complete the verified deletion in Cloud Shell.');
+        } catch(error) { showToast('Deletion request failed: '+error.message,'error'); }
+        finally { button.disabled = false; }
+      }));
+
+      root.querySelectorAll('[data-toggle-pin]').forEach((b) => b.addEventListener('click', () => {
         const uid = b.dataset.togglePin;
         if (state.revealedUids.has(uid)) state.revealedUids.delete(uid);
         else state.revealedUids.add(uid);
