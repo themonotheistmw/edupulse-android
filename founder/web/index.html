@@ -1331,6 +1331,7 @@
                       </td>
                       <td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
                         ${pin ? `<button type="button" data-copy-login="${esc(r.uid)}" class="text-xs font-semibold text-emerald-600 hover:underline">Copy</button>` : ''}
+                        <button type="button" data-save-pin="${esc(r.uid)}" class="text-xs font-semibold text-blue-600 hover:underline">Save PIN</button>
                         <button type="button" data-revoke-uid="${esc(r.uid)}" class="text-xs font-semibold text-rose-600 hover:underline">Revoke</button>
                       </td>
                     </tr>`;
@@ -1559,6 +1560,21 @@
         }
       }));
 
+      root.querySelectorAll('[data-save-pin]').forEach(b => b.addEventListener('click', async () => {
+        if (!await ensureFounderVault()) return;
+        const uid=b.dataset.savePin;
+        const row=state.userRoles?.[uid];
+        if (!row) { showToast('Account is no longer active.','error'); return; }
+        const pin=window.prompt('Enter the CURRENT passcode after resetting it. Saving here does not change the Firebase login password:');
+        if (pin===null) return;
+        if (pin.trim().length < 6) { showToast('Enter at least 6 characters.','error'); return; }
+        try {
+          await state.credentialVault.save(uid,pin.trim());
+          state.issuedPasscodes[uid]={passcode:pin.trim()};
+          renderRoles(root);
+          showToast('Passcode encrypted and saved for Founder viewing.');
+        } catch(error) { showSyncError(error.message); }
+      }));
       root.querySelectorAll('[data-revoke-uid]').forEach((b) => b.addEventListener('click', () => {
         const uid = b.dataset.revokeUid;
         confirmAction('Revoke Access', `Remove school access for UID ${uid}?`, async () => {
