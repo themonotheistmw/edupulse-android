@@ -21,3 +21,22 @@ function prepareSessionClose(school, ending, next, terminalClass, decisions, cla
   return { ...school, students, archives:{ ...school.archives,[ending]:archive }, academicSession:next,
     terminalClass, marks:null,attendance:null,attendanceByStudent:null,diaries:null,examDatesheet:null };
 }
+
+async function commitSessionClose(schoolRef, baseline, reviewed) {
+  function equal(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length &&
+      keys.every(key => Object.prototype.hasOwnProperty.call(b,key) && equal(a[key],b[key]));
+  }
+  // Keep a complete local snapshot available for Firebase's initial transaction callback.
+  const watch = () => {};
+  schoolRef.on('value', watch);
+  try {
+    await schoolRef.once('value');
+    return await schoolRef.transaction(current => equal(current,baseline) ? reviewed : undefined, undefined, false);
+  } finally {
+    schoolRef.off('value', watch);
+  }
+}

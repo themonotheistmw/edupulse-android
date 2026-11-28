@@ -48,6 +48,9 @@ async function run() {
     await assertFails(admin.ref('user_roles').once('value'));
     const register = meeting => ({['attendance/2026-11-28 '+meeting+'/s']:meeting==='Morning'?'P':'A',
       ['attendanceByStudent/s/2026-11-28 '+meeting]:meeting==='Morning'?'P':'A'});
+    await admin.ref(path+'/classTeachers/8th').remove();
+    await assertFails(teacher.ref(path).update(register('Morning')));
+    await admin.ref(path+'/classTeachers/8th').set('teacher');
     await teacher.ref(path).update(register('Morning'));
     await teacher.ref(path).update(register('Afternoon'));
     await assertFails(other.ref(path).update(register('Morning')));
@@ -67,8 +70,9 @@ async function run() {
     assert.throws(()=>close({s:'Promote',t:'Retain'}), /outcome/);
     assert.throws(()=>close({s:'Graduate'}), /roster/);
     const reviewed = close({s:'Graduate',t:'Retain'});
-    const tx = await schoolRef.transaction(current => JSON.stringify(current) === JSON.stringify(snapshot) ? reviewed : undefined);
+    const tx = await ctx.commitSessionClose(schoolRef,snapshot,reviewed);
     assert.equal(tx.committed,true);
+    assert.equal((await ctx.commitSessionClose(schoolRef,snapshot,reviewed)).committed,false);
     const closed = tx.snapshot.val();
     assert.equal(closed.students.s.feeBalance,90);
     assert.equal(closed.students.s.status,'Left');

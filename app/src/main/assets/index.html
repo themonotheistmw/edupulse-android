@@ -115,6 +115,7 @@
             <h1 id="headerSchoolName" class="text-sm sm:text-base font-extrabold truncate leading-tight">School Workspace</h1>
             <div class="flex items-center gap-1.5 mt-0.5">
               <span id="headerRolePill" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#D4AF37]/20 text-[#F5D77F] border border-[#D4AF37]/50">Role</span>
+              <span id="sheetStatus" role="status" class="text-[10px] text-slate-300"></span>
               <span id="headerLastSync" class="text-[10px] text-slate-400 font-mono truncate">Syncing...</span>
             </div>
           </div>
@@ -651,9 +652,13 @@
     let appSheetTimer = null;
     function scheduleAutoSheetSync() {
       const cfg = state.school?.sheetsSyncConfig;
-      if (!cfg || !cfg.enabled || !cfg.webhookUrl || !cfg.secret) return;
+      const uid = state.user?.uid, school = state.schoolId;
+      if (state.role !== 'admin' || !uid || !school || !cfg || !cfg.enabled || !cfg.webhookUrl || !cfg.secret) return;
       clearTimeout(appSheetTimer);
       appSheetTimer = setTimeout(async () => {
+        const stillCurrent = () => uid === state.user?.uid && school === state.schoolId && state.role === 'admin' && cfg === state.school.sheetsSyncConfig;
+        if (!stillCurrent()) return;
+        const sheetStatus = document.getElementById('sheetStatus');
         const students = toArr(state.school.students);
         const timetable = toArr(state.school.timetable);
         const checkins = toArr(state.school.staffCheckins);
@@ -681,7 +686,10 @@
         };
         try {
           await fetch(cfg.webhookUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
-        } catch {}
+          if (stillCurrent()) sheetStatus.textContent = 'Sheets delivery unconfirmed at ' + timeIST() + '. Check the destination sheet.';
+        } catch {
+          if (stillCurrent()) sheetStatus.textContent = 'Sheets request failed. Check the connection and webhook.';
+        }
       }, 2500);
     }
 
@@ -950,9 +958,8 @@
 
     function canTeacherAccessClass(cls) {
       const assigned = String(state.school.classTeachers?.[cls] || '').trim();
-      if (state.role === 'admin' || !assigned) return { allowed: true, assignedTo: assigned };
-      const me = String(state.displayName || '').trim().toLowerCase();
-      return { allowed: state.user?.uid === assigned, assignedTo: assigned };
+      if (state.role === 'admin') return { allowed: true, assignedTo: assigned };
+      return { allowed: Boolean(assigned) && state.user?.uid === assigned, assignedTo: assigned || 'Unassigned' };
     }
 
     function getTeacherDefaultClass(fallback) {
@@ -4055,7 +4062,8 @@
 
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
-        state.user = null; clearUnsubs();
+        state.user = null; clearUnsubs(); clearTimeout(appSheetTimer);
+        document.getElementById('sheetStatus').textContent = '';
         state.school = JSON.parse(emptySchoolState);
         state.attDraft = {}; state._attClassInit = false; state._diaryClassInit = false;
         state.studentId = ''; state.schoolId = ''; state.role = null;

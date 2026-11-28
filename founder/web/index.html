@@ -1174,6 +1174,32 @@
       }));
     }
 
+    async function issueSchoolLogin(email, password, roleRecord) {
+      const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:';
+      const key = '?key=' + encodeURIComponent(firebaseConfig.apiKey);
+      const request = (operation, body) => fetch(endpoint + operation + key, {
+        method: 'POST', headers: { 'Content-Type':'application/json' }, body: JSON.stringify(body)
+      });
+      const response = await request('signUp', { email, password, returnSecureToken:true });
+      const account = await response.json();
+      if (!response.ok || !account.localId || !account.idToken) {
+        const error = new Error(account.error?.message || 'Account creation could not be confirmed.');
+        if (account.error?.message === 'EMAIL_EXISTS') error.code = 'auth/email-already-in-use';
+        throw error;
+      }
+      try {
+        await set(ref(db, 'user_roles/' + account.localId), roleRecord);
+      } catch (error) {
+        // Only compensate a definitive denial. A lost acknowledgment may mean the role was saved.
+        if (/permission.denied/i.test(error.code || error.message)) {
+          const removed = await request('delete', { idToken:account.idToken }).catch(() => null);
+          if (removed?.ok) throw Error('Role assignment was denied. The newly created login was removed.');
+        }
+        throw Error('Check Firebase Authentication and the role for UID ' + account.localId + ' before retrying.');
+      }
+      return account.localId;
+    }
+
     function renderRoles(root) {
       const codes = Object.keys(state.schools);
       const rolesList = Object.entries(state.userRoles || {}).map(([uid, r]) => ({ uid, ...(r || {}) }));
@@ -1301,6 +1327,7 @@
         btn.textContent = 'Generating...';
         statusEl.classList.remove('hidden');
         let created = 0, skipped = 0;
+        const failures = [];
         const issuingUid = state.user.uid;
         try {
           for (let i = 0; i < targets.length && state.user?.uid === issuingUid; i++) {
@@ -1309,27 +1336,23 @@
             const passcode = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
             const authEmail = buildAuthEmail('parent', schoolId, String(s.admNo).trim());
             try {
-              const res = await fetch(
-                `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(firebaseConfig.apiKey)}`,
-                { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: authEmail, password: passcode, returnSecureToken: false }) }
-              );
-              const data = await res.json();
-              if (!res.ok || !data.localId) { skipped++; continue; }
-              const newUid = data.localId;
-              await set(ref(db, `user_roles/${newUid}`), { role: 'parent', schoolId, studentId: s._key, admNo: String(s.admNo).trim(), assignedAt: serverTimestamp() });
+              const newUid = await issueSchoolLogin(authEmail, passcode, { role:'parent', schoolId, studentId:s._key, admNo:String(s.admNo).trim(), assignedAt:serverTimestamp() });
               if (state.user?.uid === issuingUid) state.issuedPasscodes[newUid] = { passcode };
               created++;
-            } catch (_) { skipped++; }
+             } catch (error) {
+              if (error.code === 'auth/email-already-in-use') skipped++;
+              else failures.push(s.name + ': ' + error.message);
+            }
           }
-          await writeAudit(schoolId, 'BULK_CREATE_PARENTS', cls, { created, skipped });
-          showToast(`Created ${created} parent logins!`);
+          await writeAudit(schoolId, 'BULK_CREATE_PARENTS', cls, { created, skipped, failed:failures.length });
+          showToast(`Created ${created} parent logins. ${failures.length} need review.`);
         } finally {
           state.isBulkGenerating = false;
           renderActiveView();
           const refreshedStatus = document.getElementById('bulkStatusLine');
           if (refreshedStatus) {
             refreshedStatus.classList.remove('hidden');
-            refreshedStatus.textContent = `Done! Created ${created} parent logins${skipped ? ` (${skipped} already existed in Auth)` : ''}. Tap "Print / Copy Slips" below.`;
+            refreshedStatus.textContent = `Done! Created ${created} parent logins${skipped ? ` (${skipped} already existed in Auth)` : ''}. Tap "Print / Copy Slips" below. ${failures.join('; ')}`;
           }
         }
       });
@@ -1434,23 +1457,6 @@
         setSyncState('syncing');
 
         try {
-          const signUpRes = await fetch(
-            `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(firebaseConfig.apiKey)}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: authEmail, password: passcode, returnSecureToken: false })
-            }
-          );
-          const signUpData = await signUpRes.json();
-          if (!signUpRes.ok || !signUpData.localId) {
-            const codeMsg = signUpData?.error?.message || `HTTP ${signUpRes.status}`;
-            const err = new Error(codeMsg);
-            if (codeMsg === 'EMAIL_EXISTS') err.code = 'auth/email-already-in-use';
-            throw err;
-          }
-          const newUid = signUpData.localId;
-
           const payload = { role, schoolId, assignedAt: serverTimestamp() };
           if (role === 'parent') {
             payload.studentId = linkedStudentId;
@@ -1461,7 +1467,7 @@
             payload.displayName = 'Principal / Admin';
           }
 
-          await set(ref(db, `user_roles/${newUid}`), payload);
+          const newUid = await issueSchoolLogin(authEmail, passcode, payload);
           if (state.user?.uid === issuingUid) state.issuedPasscodes[newUid] = { passcode };
           await writeAudit(schoolId, 'CREATE_LOGIN', newUid, { role, identifier: identifier || 'admin' });
           e.target.reset();
@@ -1591,7 +1597,7 @@
               if (schoolSelect.value !== code || currentFields.get('ending').trim() !== ending || currentFields.get('next').trim() !== next || currentFields.get('last') !== last) throw Error('Settings changed. Preview the roster again.');
               const choices = Object.fromEntries([...rosterBox.querySelectorAll('[data-outcome]')].map(el => [el.dataset.outcome,el.value]));
               const result = prepareSessionClose(baseline,ending,next,last,choices,CLASSES,state.user.uid,Date.now());
-              const tx = await schoolRef.transaction(current => JSON.stringify(current) === JSON.stringify(baseline) ? result : undefined, undefined, false);
+              const tx = await commitSessionClose(schoolRef,baseline,result);
               if (!tx.committed) throw Error('School records changed. Refresh the preview before applying.');
               rosterBox.textContent = code + ' moved to ' + next + '. The previous register and diaries were archived.';
             } catch(err) { showToast(err.message,'error'); } finally { btn.disabled = false; }
