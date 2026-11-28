@@ -2,10 +2,11 @@ from pathlib import Path
 import re
 s=Path('app/src/main/assets/index.html').read_text()
 s=re.sub(r'<script\b[^>]*\bsrc="[^"]*"[^>]*>\s*</script>','',s)
-mock="""<script>window.tailwind={};window.firebase={apps:[],initializeApp(){return{}},database(){return{}},auth(){return {onAuthStateChanged(fn){fn(null)}}}};</script>"""
+mock="""<script>window.addEventListener('error',e=>{window.fixtureError=e.message});window.tailwind={};window.firebase={apps:[],initializeApp(){return{}},database(){return{}},auth(){return {setPersistence:async()=>{},onAuthStateChanged(fn){fn(null)}}}};firebase.auth.Auth={Persistence:{NONE:"none"}};</script>"""
 s=s.replace('<head>','<head>'+mock,1)
 test="""<script>
 try {
+if(window.fixtureError)throw Error(window.fixtureError);
 state.user={uid:'fixture'};state.schoolId='TEST';state.studentId='s';state.role='parent';
 state.school.students={s:{name:'Test pupil',className:'8th'}};
 const main=document.createElement('main');document.body.append(main);
