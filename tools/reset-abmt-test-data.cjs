@@ -6,6 +6,9 @@
 const { initializeApp, deleteApp } = require('firebase-admin/app');
 const { getDatabase } = require('firebase-admin/database');
 const { getAuth } = require('firebase-admin/auth');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
 
 const SCHOOL = 'ABMT-01';
 const OWNER_EMAIL = 'mehrajwani771@gmail.com'; // Owner identity must also match Firebase Auth UID and school or Founder role.
@@ -66,6 +69,11 @@ async function main() {
     if (!apply) { console.log('READ-ONLY PREVIEW. Nothing changed.'); return; }
     if (!ownerUid) throw Error('Verified owner UID required.');
     if (staffKeep.length !== 1) throw Error('Exactly one owner staff profile must be retained or prepared.');
+    const backupDir = path.join(os.homedir(), 'edupulse-secure-backups');
+    fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 });
+    const backupFile = path.join(backupDir, SCHOOL + '-before-test-reset-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json');
+    fs.writeFileSync(backupFile, JSON.stringify({ schoolCode:SCHOOL, school, affectedRoles:Object.fromEntries(roleRemove.map(uid => [uid, roles[uid]])), ownerUid }, null, 2), { encoding:'utf8', flag:'wx', mode:0o600 });
+    console.log('Private pre-reset backup saved to', backupFile);
     const result = await schoolRef.transaction(current => {
       if (JSON.stringify(current) !== JSON.stringify(school)) return; // abort on concurrent edit
       for (const key of fields) delete current[key];
