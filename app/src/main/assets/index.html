@@ -160,7 +160,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="stuAdmNo" class="block text-xs font-semibold text-slate-500 mb-1">Admission No *</label>
-            <input id="stuAdmNo" type="text" required placeholder="Unique no" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuAdmNo" type="text" placeholder="Admission number (if assigned)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuClass" class="block text-xs font-semibold text-slate-500 mb-1">Class *</label>
@@ -425,7 +425,7 @@
         <button type="button" data-close="modalPromote" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-900 dark:text-amber-200 space-y-1">
-        <p>Review each pupil with their marks before starting a new session. Automatic rollover is paused to protect the current register and school diaries.</p>
+        <p>Review each pupil with their marks before starting a new session. The Founder can review outcomes and close the year in Backups &amp; Version.</p>
         <div id="promotionReview"></div>
       </div>
     </div>
@@ -3840,7 +3840,7 @@
         const editKey = document.getElementById('stuEditKey').value;
         const admNo = document.getElementById('stuAdmNo').value.trim();
         const dup = toArr(state.school.students).some((s) => s._key !== editKey && String(s.admNo || '').trim().toLowerCase() === admNo.toLowerCase());
-        if (!admNo || dup) { showToast('Admission number must be unique and non-empty.', 'error'); return; }
+        if (admNo && dup) { showToast('Admission number must be unique and non-empty.', 'error'); return; }
         const key = editKey || `stu_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         const prev = (editKey && state.school.students?.[editKey]) || {};
         const payload = {

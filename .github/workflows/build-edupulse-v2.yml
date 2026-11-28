@@ -28,7 +28,6 @@ jobs:
           npm install --no-save --no-audit --no-fund firebase@11.10.0 @firebase/rules-unit-testing@4.0.1 firebase-tools@14.27.0
           npx firebase emulators:exec --project demo-edupulse --only database 'node fees.test.cjs'
   build:
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -52,7 +51,11 @@ jobs:
           gradle-version: '8.7'
       - name: Build release APK
         run: gradle :app:assembleRelease -PedupulseFounder=${{ matrix.founder }}
+      - name: Verify Founder rollover asset
+        if: matrix.edition == 'Founder'
+        run: unzip -p app/build/outputs/apk/release/app-release-unsigned.apk assets/session-close.js | cmp - founder/web/session-close.js
       - name: Verify contents and sign
+        if: github.event_name != 'pull_request'
         env:
           EDITION: ${{ matrix.edition }}
           PACKAGE_ID: ${{ matrix.package }}
@@ -83,6 +86,7 @@ jobs:
           "$sdk/apksigner" verify --print-certs "$out" > certificate.txt
           grep -F "certificate SHA-256 digest: $EXPECTED_CERT" certificate.txt
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: EduPulse-${{ matrix.edition }}-3.2.2
           path: EduPulse-${{ matrix.edition }}-3.2.2.apk

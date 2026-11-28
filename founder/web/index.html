@@ -192,7 +192,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="stuAdmNo" class="block text-xs font-semibold text-slate-500 mb-1">Admission No *</label>
-            <input id="stuAdmNo" type="text" required placeholder="Unique admission no" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuAdmNo" type="text" placeholder="Admission number (if assigned)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuClass" class="block text-xs font-semibold text-slate-500 mb-1">Class *</label>
@@ -258,6 +258,7 @@
     </div>
   </div>
 
+  <script src="session-close.js"></script>
   <script src="fee-posting.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -1529,6 +1530,15 @@
             </button>
           </div>
 
+          <form id="sessionClose" class="p-5 space-y-3 oxford-card rounded-xl">
+            <h3 class="font-bold">Review academic year</h3>
+            <p>Select a school above, then review its roster before closing the year. Fee balances carry forward.</p>
+            <label>Ending session <input name="ending" required placeholder="2026-27"></label>
+            <label>New session <input name="next" required placeholder="2027-28"></label>
+            <label>Last class offered <select name="last">${CLASSES.map(c => `<option ${c === (state.schools[state.selectedSchoolCode]?.terminalClass || '8th') ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+            <button class="oxford-btn p-2" type="submit">Preview pupils</button>
+            <div id="sessionRoster"></div>
+          </form>
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4 lg:col-span-2">
             <div>
               <h3 class="text-base font-bold">Automatic Google Sheets Live Sync (Zero-Click)</h3>
@@ -1546,7 +1556,7 @@
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4">
             <h3 class="text-base font-bold">Minimum Android APK Version Gate</h3>
-            <p class="text-xs text-slate-500">Blocks outdated APK versions from writing incompatible schemas to Firebase.</p>
+            <p class="text-xs text-slate-500">Displays an update reminder in older School apps.</p>
             <form id="formAppVersion" class="flex items-center gap-3">
               <input id="minAppVerInput" type="text" required value="${esc(state.appConfig.minAppVersion || '3.2.0')}" placeholder="e.g. 3.2.0" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono" />
               <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-semibold">Save</button>
@@ -1555,6 +1565,39 @@
         </div>
       `;
 
+      const closeForm = document.getElementById('sessionClose');
+      const rosterBox = document.getElementById('sessionRoster');
+      const schoolSelect = document.getElementById('exportSchool');
+      schoolSelect.onchange = () => { rosterBox.replaceChildren(); };
+      closeForm.onsubmit = async e => {
+        e.preventDefault();
+        const code = schoolSelect.value;
+        if (!code) return;
+        const schoolRef = ref(db, 'schools_platform_v1/schools/' + code);
+        try {
+          const baseline = (await get(schoolRef)).val();
+          if (!baseline) throw Error('School unavailable.');
+          const fields = new FormData(closeForm);
+          const ending = fields.get('ending').trim(), next = fields.get('next').trim(), last = fields.get('last');
+          const pupils = Object.entries(baseline.students || {}).filter(([,p]) => !['Left','Graduated','Transferred'].includes(p.status));
+          rosterBox.innerHTML = `<h4>${esc(code)} · ${esc(ending)} to ${esc(next)}</h4><p>Review results and choose an outcome for every pupil.</p>` +
+            pupils.map(([id,p]) => `<label class="block">${esc(p.name)} · ${esc(p.className)} · ${Object.keys(baseline.marks?.[id] || {}).length} recorded terms
+            <select data-outcome="${esc(id)}"><option value="">Choose outcome</option>${['Retain','Promote','Graduate','Transfer'].map(v => '<option>'+v+'</option>').join('')}</select></label>`).join('') +
+            '<button type="button" id="confirmClose" class="oxford-btn p-2">Archive and apply reviewed outcomes</button>';
+          document.getElementById('confirmClose').onclick = async event => {
+            const btn = event.currentTarget; btn.disabled = true;
+            try {
+              const currentFields = new FormData(closeForm);
+              if (schoolSelect.value !== code || currentFields.get('ending').trim() !== ending || currentFields.get('next').trim() !== next || currentFields.get('last') !== last) throw Error('Settings changed. Preview the roster again.');
+              const choices = Object.fromEntries([...rosterBox.querySelectorAll('[data-outcome]')].map(el => [el.dataset.outcome,el.value]));
+              const result = prepareSessionClose(baseline,ending,next,last,choices,CLASSES,state.user.uid,Date.now());
+              const tx = await schoolRef.transaction(current => JSON.stringify(current) === JSON.stringify(baseline) ? result : undefined, undefined, false);
+              if (!tx.committed) throw Error('School records changed. Refresh the preview before applying.');
+              rosterBox.textContent = code + ' moved to ' + next + '. The previous register and diaries were archived.';
+            } catch(err) { showToast(err.message,'error'); } finally { btn.disabled = false; }
+          };
+        } catch(err) { showToast(err.message,'error'); }
+      };
       document.getElementById('btnDownloadBackup')?.addEventListener('click', () => {
         const code = document.getElementById('exportSchool').value;
         if (!code || !state.schools[code]) return;
@@ -1682,7 +1725,7 @@
         const editKey = document.getElementById('stuEditId').value;
         const admNo = document.getElementById('stuAdmNo').value.trim();
         const duplicate = toArray(sc.students).some((s) => s._key !== editKey && String(s.admNo || '').trim().toLowerCase() === admNo.toLowerCase());
-        if (!admNo || duplicate) {
+        if (admNo && duplicate) {
           showToast('Admission number must be non-empty and unique in this school.', 'error');
           return;
         }

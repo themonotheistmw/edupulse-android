@@ -60,6 +60,22 @@ async function run() {
       await admin.ref(path+'/'+module).once('value');
       await assertFails(env.authenticatedContext('b').database().ref(path+'/'+module).once('value'));
     }
+    vm.runInContext(fs.readFileSync('../founder/web/session-close.js','utf8'),ctx);
+    const schoolRef = owner.ref(path);
+    const snapshot = (await schoolRef.once('value')).val();
+    const close = decisions => ctx.prepareSessionClose(snapshot,'2026','2027','8th',decisions,['7th','8th'],'owner',123);
+    assert.throws(()=>close({s:'Promote',t:'Retain'}), /outcome/);
+    assert.throws(()=>close({s:'Graduate'}), /roster/);
+    const reviewed = close({s:'Graduate',t:'Retain'});
+    const tx = await schoolRef.transaction(current => JSON.stringify(current) === JSON.stringify(snapshot) ? reviewed : undefined);
+    assert.equal(tx.committed,true);
+    const closed = tx.snapshot.val();
+    assert.equal(closed.students.s.feeBalance,90);
+    assert.equal(closed.students.s.status,'Left');
+    assert.deepEqual(closed.archives['2026'].attendance,snapshot.attendance);
+    assert.deepEqual(closed.payments,snapshot.payments);
+    assert.deepEqual(closed.billedMonths,snapshot.billedMonths);
+    assert.throws(()=>ctx.prepareSessionClose(closed,'2026','2027','8th',{},['8th'],'owner',123), /archived/);
     await owner.ref(path+'/status').set('Paused');
     await assertFails(acct.ref(path+'/receiptCounter').set(200));
     await assertFails(teacher.ref(path).update(register('Morning')));
