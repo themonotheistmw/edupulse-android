@@ -471,7 +471,7 @@
       const payments = [];
       Object.entries(sc.payments || {}).forEach(([sk, pMap]) => {
         Object.values(pMap || {}).forEach((p) => {
-          if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, (Number(p.amountPaise) || 0) / 100, stuMap[sk]?.className || '', p.notes || '']);
+          if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, (p.type === 'REVERSAL' ? -1 : 1) * (Number(p.amountPaise) || 0) / 100, stuMap[sk]?.className || '', p.notes || '']);
         });
       });
       const attendance = [];
@@ -559,10 +559,10 @@
       const payments = sc.payments || {};
       Object.values(payments).forEach((stuMap) => {
         Object.values(stuMap || {}).forEach((p) => {
-          if (p && p.type === 'PAYMENT' && Number(p.amountPaise) > 0) totalPaise += Number(p.amountPaise);
+          if (p && (p.type === 'PAYMENT' || p.type === 'REVERSAL') && Number(p.amountPaise) > 0) totalPaise += (p.type === 'REVERSAL' ? -1 : 1) * Number(p.amountPaise);
         });
       });
-      if (totalPaise > 0) return Math.round(totalPaise / 100);
+      if (Object.values(payments).some(v => Object.values(v || {}).some(p => p?.type === 'PAYMENT' || p?.type === 'REVERSAL'))) return totalPaise / 100;
       return toArray(sc.students).reduce((acc, s) => acc + (Number(s.totalPaid) || 0), 0);
     }
 
@@ -797,7 +797,7 @@
       XLSX.utils.book_append_sheet(wb, wsStu, 'Students & Fees');
 
       const payRows = [['Receipt No', 'Paid Date', 'Admission No', 'Student Name', 'Amount (INR)', 'Class', 'Mode / Notes']];
-      payments.forEach((p) => payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', (Number(p.amountPaise) || 0) / 100, p.stuClass || '', p.notes || '']));
+      payments.forEach((p) => payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', (p.type === 'REVERSAL' ? -1 : 1) * (Number(p.amountPaise) || 0) / 100, p.stuClass || '', p.notes || '']));
       if (payments.length) payRows.push(['TOTAL', '', '', { f: `COUNTA(A2:A${lastPayRow})` }, { f: `SUM(E2:E${lastPayRow})` }, '', '']);
       const wsPay = XLSX.utils.aoa_to_sheet(payRows);
       wsPay['!cols'] = [{ wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 24 }, { wch: 15 }, { wch: 10 }, { wch: 24 }];
