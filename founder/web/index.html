@@ -1322,7 +1322,7 @@
                     <tr>
                       <td class="py-3 px-4 font-mono text-xs font-bold text-emerald-600">${esc(r.schoolId || '—')}</td>
                       <td class="py-3 px-4 uppercase text-xs font-bold">${esc(r.role || '—')}</td>
-                      <td class="py-3 px-4 text-xs font-semibold">${esc(r.admNo || r.displayName || 'School Admin')}</td>
+                      <td class="py-3 px-4 text-xs font-semibold">${esc(r.admNo || r.displayName || 'School Admin')}<p class="font-mono text-[10px] text-slate-500 mt-1">${esc(buildAuthEmail(r.role, r.schoolId, r.admNo || r.displayName || ''))}</p></td>
                       <td class="py-3 px-4 font-mono text-xs">
                         ${pin ? `
                           <span class="font-extrabold text-emerald-700 dark:text-emerald-300">${shown ? esc(pin) : '••••••'}</span>
