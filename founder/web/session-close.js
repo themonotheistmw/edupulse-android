@@ -40,3 +40,10 @@ async function commitSessionClose(schoolRef, baseline, reviewed) {
     schoolRef.off('value', watch);
   }
 }
+
+function sessionFingerprintInput(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(sessionFingerprintInput).join(',') + ']';
+  return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + sessionFingerprintInput(value[k])).join(',') + '}';
+}
+if (typeof module !== 'undefined') module.exports = { prepareSessionClose, commitSessionClose, sessionFingerprintInput };

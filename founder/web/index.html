@@ -258,6 +258,7 @@
     </div>
   </div>
 
+  <script src="school-export.js"></script>
   <script src="session-close.js"></script>
   <script src="fee-posting.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -1538,7 +1539,7 @@
 
           <form id="sessionClose" class="p-5 space-y-3 oxford-card rounded-xl">
             <h3 class="font-bold">Review academic year</h3>
-            <p>Select a school above, then review its roster before closing the year. Fee balances carry forward.</p>
+            <p>Select a school above, then review its roster before submitting the year-end plan. Your Firebase operator applies it with tools/apply-session-close.cjs. Fee balances carry forward.</p>
             <label>Ending session <input name="ending" required placeholder="2026-27"></label>
             <label>New session <input name="next" required placeholder="2027-28"></label>
             <label>Last class offered <select name="last">${CLASSES.map(c => `<option ${c === (state.schools[state.selectedSchoolCode]?.terminalClass || '8th') ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
@@ -1548,7 +1549,7 @@
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4 lg:col-span-2">
             <div>
               <h3 class="text-base font-bold">Automatic Google Sheets Live Sync (Zero-Click)</h3>
-              <p class="text-xs text-slate-500 mt-0.5">Once linked for a school, every student, fee payment, attendance, and timetable update automatically updates your private interactive Google Sheet in Drive in the background.</p>
+              <p class="text-xs text-slate-500 mt-0.5">When enabled, the app sends school data to the configured webhook after eligible updates. Check the destination sheet to confirm delivery.</p>
             </div>
             <form id="formSheetAutoSync" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <select id="sheetCfgSchool" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold">
@@ -1589,26 +1590,27 @@
           rosterBox.innerHTML = `<h4>${esc(code)} · ${esc(ending)} to ${esc(next)}</h4><p>Review results and choose an outcome for every pupil.</p>` +
             pupils.map(([id,p]) => `<label class="block">${esc(p.name)} · ${esc(p.className)} · ${Object.keys(baseline.marks?.[id] || {}).length} recorded terms
             <select data-outcome="${esc(id)}"><option value="">Choose outcome</option>${['Retain','Promote','Graduate','Transfer'].map(v => '<option>'+v+'</option>').join('')}</select></label>`).join('') +
-            '<button type="button" id="confirmClose" class="oxford-btn p-2">Archive and apply reviewed outcomes</button>';
+            '<button type="button" id="confirmClose" class="oxford-btn p-2">Submit reviewed outcomes</button>';
           document.getElementById('confirmClose').onclick = async event => {
             const btn = event.currentTarget; btn.disabled = true;
             try {
               const currentFields = new FormData(closeForm);
               if (schoolSelect.value !== code || currentFields.get('ending').trim() !== ending || currentFields.get('next').trim() !== next || currentFields.get('last') !== last) throw Error('Settings changed. Preview the roster again.');
               const choices = Object.fromEntries([...rosterBox.querySelectorAll('[data-outcome]')].map(el => [el.dataset.outcome,el.value]));
-              const result = prepareSessionClose(baseline,ending,next,last,choices,CLASSES,state.user.uid,Date.now());
-              const tx = await commitSessionClose(schoolRef,baseline,result);
-              if (!tx.committed) throw Error('School records changed. Refresh the preview before applying.');
-              rosterBox.textContent = code + ' moved to ' + next + '. The previous register and diaries were archived.';
+              prepareSessionClose(baseline,ending,next,last,choices,CLASSES,state.user.uid,Date.now());
+              const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sessionFingerprintInput(baseline)));
+              const hash = Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+              await set(ref(db,'sessionCloseRequests/' + code),{ending,next,last,choices,classes:CLASSES,actor:state.user.uid,hash});
+              rosterBox.textContent = 'Year-end plan saved for ' + code + '. Your Firebase operator can now apply it.';
             } catch(err) { showToast(err.message,'error'); } finally { btn.disabled = false; }
           };
         } catch(err) { showToast(err.message,'error'); }
       };
-      document.getElementById('btnDownloadBackup')?.addEventListener('click', () => {
+      document.getElementById('btnDownloadBackup')?.addEventListener('click', async () => {
         const code = document.getElementById('exportSchool').value;
         if (!code || !state.schools[code]) return;
-        const { sheetsSyncConfig, ...school } = state.schools[code];
-        const snapshot = { formatVersion: 1, schoolCode: code, exportedAt: new Date().toISOString(), school };
+        const snapshot = createSchoolExport(code,state.schools[code],new Date().toISOString());
+        await writeAudit(code,'EXPORT_SCHOOL',code,{ formatVersion:snapshot.formatVersion });
         if (window.AndroidBridge?.saveFile) {
           window.AndroidBridge.saveFile('EduPulse_' + code + '_' + todayIST() + '.json', JSON.stringify(snapshot), 'application/json', false);
           return;

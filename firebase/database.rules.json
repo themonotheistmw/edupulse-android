@@ -231,7 +231,10 @@
           },
           "transport": {
             ".read": "auth != null && root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused' && (root.child('user_roles').child(auth.uid).child('role').val() === 'admin')",
-            ".write": "auth != null && root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused' && (root.child('user_roles').child(auth.uid).child('role').val() === 'admin')"
+            ".write": "auth != null && root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused' && (root.child('user_roles').child(auth.uid).child('role').val() === 'admin')",
+            "$routeId": {
+              ".read": "auth != null && root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused' && (root.child('user_roles').child(auth.uid).child('role').val() === 'parent') && root.child('user_roles').child(auth.uid).child('studentId').isString() && root.child('schools_platform_v1/schools').child($schoolId).child('students').child(root.child('user_roles').child(auth.uid).child('studentId').val()).child('routeId').val() === $routeId"
+            }
           },
           "ptmSlots": {
             ".read": "auth != null && root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused' && (root.child('user_roles').child(auth.uid).child('role').val() === 'admin' || root.child('user_roles').child(auth.uid).child('role').val() === 'teacher')",
@@ -260,6 +263,12 @@
             }
           }
         }
+      }
+    },
+    "sessionCloseRequests": {
+      "$schoolId": {
+        ".read": "auth != null && root.child('founders').child(auth.uid).val() === true",
+        ".write": "auth != null && root.child('founders').child(auth.uid).val() === true && newData.child('actor').val() === auth.uid"
       }
     }
   }

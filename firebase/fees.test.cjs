@@ -64,15 +64,26 @@ async function run() {
       await assertFails(env.authenticatedContext('b').database().ref(path+'/'+module).once('value'));
     }
     vm.runInContext(fs.readFileSync('../founder/web/session-close.js','utf8'),ctx);
+    await admin.ref(path+'/students/s/routeId').set('north');
+    await admin.ref(path+'/transport/north').set({routeName:'North'});
+    const family = env.authenticatedContext('p').database();
+    assert.equal((await family.ref(path+'/transport/north/routeName').once('value')).val(),'North');
+    await assertFails(family.ref(path+'/transport/south').once('value'));
+    await assertFails(family.ref(path+'/transport').once('value'));
     const schoolRef = owner.ref(path);
     const snapshot = (await schoolRef.once('value')).val();
     const close = decisions => ctx.prepareSessionClose(snapshot,'2026','2027','8th',decisions,['7th','8th'],'owner',123);
     assert.throws(()=>close({s:'Promote',t:'Retain'}), /outcome/);
     assert.throws(()=>close({s:'Graduate'}), /roster/);
     const reviewed = close({s:'Graduate',t:'Retain'});
-    const tx = await ctx.commitSessionClose(schoolRef,snapshot,reviewed);
+    await assertFails(admin.ref('sessionCloseRequests/A').set({actor:'admin'}));
+    await owner.ref('sessionCloseRequests/A').set({actor:'owner'});
+    await assertFails(ctx.commitSessionClose(schoolRef,snapshot,reviewed));
+    await env.withSecurityRulesDisabled(async operator => {
+    const operatorRef = operator.database().ref(path);
+    const tx = await ctx.commitSessionClose(operatorRef,snapshot,reviewed);
     assert.equal(tx.committed,true);
-    assert.equal((await ctx.commitSessionClose(schoolRef,snapshot,reviewed)).committed,false);
+    assert.equal((await ctx.commitSessionClose(operatorRef,snapshot,reviewed)).committed,false);
     const closed = tx.snapshot.val();
     assert.equal(closed.students.s.feeBalance,90);
     assert.equal(closed.students.s.status,'Left');
@@ -80,6 +91,14 @@ async function run() {
     assert.deepEqual(closed.payments,snapshot.payments);
     assert.deepEqual(closed.billedMonths,snapshot.billedMonths);
     assert.throws(()=>ctx.prepareSessionClose(closed,'2026','2027','8th',{},['8th'],'owner',123), /archived/);
+    vm.runInContext(fs.readFileSync('../founder/web/school-export.js','utf8'),ctx);
+    const exported = JSON.parse(JSON.stringify(ctx.createSchoolExport('A',{...closed,sheetsSyncConfig:{secret:'fixture'}},'test')));
+    assert.equal(exported.school.sheetsSyncConfig,undefined);
+    const recovery = operator.database().ref('schools_platform_v1/schools/isolated-recovery-test');
+    await recovery.set(exported.school);
+    const recovered = (await recovery.once('value')).val();
+    assert.deepEqual(recovered,closed);
+    });
     await owner.ref(path+'/status').set('Paused');
     await assertFails(acct.ref(path+'/receiptCounter').set(200));
     await assertFails(teacher.ref(path).update(register('Morning')));

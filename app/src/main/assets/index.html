@@ -771,8 +771,22 @@
 
       if (state.role === 'parent') {
         const sid = state.studentId;
+        let routeId, stopRoute;
+        state.unsubs.push(() => { routeId = null; stopRoute?.(); });
         state.unsubs.push(onValue(ref(db, `${base}/students/${sid}`), (snap) => {
-          state.school.students = snap.val() ? { [sid]: snap.val() } : {};
+          const pupil = snap.val();
+          state.school.students = pupil ? { [sid]: pupil } : {};
+          if (routeId !== pupil?.routeId) {
+            stopRoute?.();
+            state.school.transport = {};
+            routeId = pupil?.routeId;
+            const subscribedRoute = routeId;
+            if (subscribedRoute) stopRoute = onValue(ref(db, base + '/transport/' + subscribedRoute), route => {
+              if (routeId !== subscribedRoute) return;
+              state.school.transport = route.exists() ? { [subscribedRoute]: route.val() } : {};
+              renderApp();
+            });
+          }
           if (state.connected) setSyncPill('connected');
           renderApp();
         }));
@@ -806,7 +820,6 @@
         }));
         bind('timetable', 'timetable');
         bind('examDatesheet', 'examDatesheet');
-        bind('transport', 'transport');
         bind('libraryIssues', 'libraryIssues');
         bind('ptmSlots', 'ptmSlots');
       } else {
@@ -936,7 +949,7 @@
           else if (p?.type === 'REVERSAL') paise -= Math.abs(Number(p.amountPaise) || 0);
         });
       });
-      return Math.max(0, Math.round(paise / 100));
+      return paise / 100;
     }
 
     function todayCashBox() {
@@ -953,7 +966,7 @@
           else digitalP += amt;
         });
       });
-      return { cash: Math.round(cashP / 100), digital: Math.round(digitalP / 100), total: Math.round((cashP + digitalP) / 100) };
+      return { cash: cashP / 100, digital: digitalP / 100, total: (cashP + digitalP) / 100 };
     }
 
     function canTeacherAccessClass(cls) {
