@@ -771,11 +771,29 @@
 
       if (state.role === 'parent') {
         const sid = state.studentId;
+        const slots = ref(db,base + '/ptmSlots');
+        let className, stopOpenSlots, open = {}, booked = {};
+        const displaySlots = () => { state.school.ptmSlots = { ...open,...booked }; renderApp(); };
+        state.unsubs.push(onValue(slots.orderByChild('bookedByStudentId').equalTo(sid), snap => {
+          booked = snap.val() || {}; displaySlots();
+        }));
+        state.unsubs.push(() => { className = null; stopOpenSlots?.(); });
         let routeId, stopRoute;
         state.unsubs.push(() => { routeId = null; stopRoute?.(); });
         state.unsubs.push(onValue(ref(db, `${base}/students/${sid}`), (snap) => {
           const pupil = snap.val();
           state.school.students = pupil ? { [sid]: pupil } : {};
+          if (className !== pupil?.className) {
+            stopOpenSlots?.();
+            className = pupil?.className;
+            open = {};
+            state.school.ptmSlots = { ...booked };
+            const selectedClass = className;
+            if (selectedClass) stopOpenSlots = onValue(slots.orderByChild('availableClass').equalTo(selectedClass), snap => {
+              if (className !== selectedClass) return;
+              open = snap.val() || {}; displaySlots();
+            });
+          }
           if (routeId !== pupil?.routeId) {
             stopRoute?.();
             state.school.transport = {};
@@ -821,7 +839,6 @@
         bind('timetable', 'timetable');
         bind('examDatesheet', 'examDatesheet');
         bind('libraryIssues', 'libraryIssues');
-        bind('ptmSlots', 'ptmSlots');
       } else {
         bind('students', 'students');
         bind('timetable', 'timetable');
@@ -1828,7 +1845,7 @@
       main.innerHTML = `
         <div class="space-y-4">
           ${backBar}
-          <form id="formAddPtm" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
+          ${isAdmin ? `<form id="formAddPtm" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Publish PTM (Parent-Teacher Meeting) Slot</h3>
             <div class="grid grid-cols-2 gap-2">
               <input id="ptmDate" type="date" required value="${todayIST()}" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
@@ -1837,14 +1854,14 @@
               <input id="ptmTch" type="text" required value="${esc(state.displayName || 'Class Teacher')}" placeholder="Teacher Name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             </div>
             <button type="submit" class="w-full py-2 rounded-xl oxford-btn font-bold">+ Add PTM Slot</button>
-          </form>
+          </form>` : ''}
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">PTM Slots (${slots.length})</h3>
             ${slots.map((s) => `
               <div class="py-2 flex justify-between items-center border-b border-slate-100 dark:border-slate-800">
                 <div><p class="font-bold">Class ${esc(s.className)} • ${esc(s.date)} (${esc(s.timeRange)})</p><p class="text-[11px] text-slate-500">${esc(s.teacherName)} • ${s.bookedByName ? `Booked: ${esc(s.bookedByName)}` : 'Available'}</p></div>
-                <button type="button" data-del-ptm="${esc(s._key)}" class="text-rose-600 font-bold">Del</button>
+                ${isAdmin ? `<div>${!s.availableClass && !s.bookedByStudentId && !s.bookedByName ? `<button data-open-ptm="${esc(s._key)}">Open for booking</button>` : ''} <button type="button" data-del-ptm="${esc(s._key)}" class="text-rose-600 font-bold">Del</button></div>` : ''}
               </div>
             `).join('')}
           </div>
@@ -1873,10 +1890,16 @@
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/ptmSlots/${id}`), {
             id, date: document.getElementById('ptmDate').value, timeRange: document.getElementById('ptmTime').value.trim(),
-            className: document.getElementById('ptmCls').value, teacherName: document.getElementById('ptmTch').value.trim()
+            availableClass: document.getElementById('ptmCls').value, className: document.getElementById('ptmCls').value, teacherName: document.getElementById('ptmTch').value.trim()
           });
           showToast('PTM slot published!');
         } catch (err) { showToast(err.message, 'error'); }
+      });
+      main.querySelectorAll('[data-open-ptm]').forEach(b => b.onclick = async () => {
+        const id = b.dataset.openPtm;
+        try {
+          await update(ref(db, 'schools_platform_v1/schools/' + state.schoolId + '/ptmSlots/' + id),{availableClass:state.school.ptmSlots[id].className});
+        } catch (error) { showToast(error.message,'error'); }
       });
       main.querySelectorAll('[data-del-ptm]').forEach((b) => b.addEventListener('click', async () => {
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/ptmSlots/${b.dataset.delPtm}`)); } catch (err) { showToast(err.message, 'error'); }
@@ -2583,7 +2606,7 @@
           { go: 'sub:timetable', title: 'My Timetable', desc: `${myPeriods.length} periods today (${dayName})`, icon: 'calendar-days', badge: '' },
           { go: 'campus:leaves', title: 'Leave Desk', desc: 'Apply & approve student leaves', icon: 'calendar-check', badge: '' },
           { go: 'campus:library', title: 'Library', desc: 'Issue & return books', icon: 'library', badge: '' },
-          { go: 'campus:ptm', title: 'PTM Slots', desc: 'Publish parent slots', icon: 'users', badge: '' },
+          { go: 'campus:ptm', title: 'PTM Slots', desc: 'View parent meetings', icon: 'users', badge: '' },
           { go: 'sub:salary', title: 'My Salary Slips', desc: `${mySlips.length} slips available`, icon: 'wallet', badge: '' }
         ];
         main.innerHTML = `
@@ -3657,7 +3680,7 @@
         main.querySelectorAll('[data-book-ptm]').forEach((b) => b.addEventListener('click', async () => {
           try {
             await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/ptmSlots/${b.dataset.bookPtm}`), {
-              bookedByStudentId: state.studentId, bookedByName: stu.name || 'Student'
+              availableClass:null, bookedByStudentId: state.studentId, bookedByName: stu.name
             });
             showToast('PTM slot booked!');
           } catch (err) { showToast(err.message, 'error'); }

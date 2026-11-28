@@ -74,6 +74,18 @@ async function run() {
     assert.equal((await family.ref(path+'/transport/north/routeName').once('value')).val(),'North');
     await assertFails(family.ref(path+'/transport/south').once('value'));
     await assertFails(family.ref(path+'/transport').once('value'));
+    const meeting = 'ptmSlots/one';
+    await admin.ref(path+'/'+meeting).set({className:'8th',availableClass:'8th',date:'test'});
+    const meetings = family.ref(path+'/ptmSlots');
+    await assertFails(meetings.once('value'));
+    await assertFails(meetings.orderByChild('availableClass').equalTo('7th').once('value'));
+    assert.equal((await meetings.orderByChild('availableClass').equalTo('8th').once('value')).numChildren(),1);
+    const booking = {availableClass:null,bookedByStudentId:'s',bookedByName:'Example'};
+    await assertFails(meetings.child('one').update({...booking,date:'changed'}));
+    await meetings.child('one').update(booking);
+    assert.equal((await meetings.orderByChild('availableClass').equalTo('8th').once('value')).numChildren(),0);
+    assert.equal((await meetings.orderByChild('bookedByStudentId').equalTo('s').once('value')).numChildren(),1);
+    await assertFails(meetings.child('one').update({bookedByName:'Changed'}));
     const schoolRef = owner.ref(path);
     const snapshot = (await schoolRef.once('value')).val();
     const close = decisions => ctx.prepareSessionClose(snapshot,'2026','2027','8th',decisions,['7th','8th'],'owner',123);
