@@ -103,7 +103,7 @@
           <span>Sign In</span>
         </button>
 
-        <p class="text-center text-[11px] text-slate-400 pt-1">EduPulse v3.2.4 • School ERP</p>
+        <p class="text-center text-[11px] text-slate-400 pt-1">EduPulse v3.2.5 • School ERP</p>
       </form>
     </div>
   </section>
@@ -483,7 +483,7 @@
     const runTransaction = (r, fn) => r.transaction(fn);
     const serverTimestamp = () => firebase.database.ServerValue.TIMESTAMP;
 
-    const APP_VERSION = window.AndroidBridge?.installedVersion?.() || '3.2.4';
+    const APP_VERSION = window.AndroidBridge?.installedVersion?.() || '3.2.5';
     if (typeof watchSchoolReleases === 'function') watchSchoolReleases(APP_VERSION);
     const CLASSES = ['Nursery', 'LKG', 'UKG', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
     const SUBJECTS = ['English', 'Math', 'Science', 'Social Science', 'Urdu', 'Kashmiri', 'Computer Science', 'Islamic Studies', 'Arabic', 'Alquran'];
