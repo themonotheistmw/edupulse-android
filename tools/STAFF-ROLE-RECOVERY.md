@@ -31,13 +31,22 @@ node tools/reconcile-school-staff.cjs --school=ABMT-01 --show-details
 Both commands are read-only. The preview checks the verified Founder,
 school existence, Firebase Auth accounts, and existing role assignments.
 
-## Separately approved one-account recovery
+## Separately approved one-account recovery (two stages)
 
 **Do not execute the following without explicit Founder approval for the exact
-email, UID, school, and intended role.** The recovery tool supports both legacy
+email, UID, school, and intended role.** Before staging, independently verify the
+staff member's identity in person or through a trusted, previously established
+contact channel. Email and UID matching alone do not prove who controls a PIN.
+The CLI `--identity-verified` argument records the operator's attestation; it
+does not perform identity verification on its own. Access to Firebase Admin
+credentials must remain restricted to the authorized Founder/operator.
+
+The recovery tool supports both legacy
 `admin.abmt01@edupulse.app` and named
 `admin.abmt01.name@edupulse.app` administrator accounts, plus named teacher
 and accountant accounts.
+
+### Stage: secure the existing account without granting a role
 
 ```bash
 node tools/reconcile-school-staff.cjs \
@@ -45,18 +54,49 @@ node tools/reconcile-school-staff.cjs \
   --email=teacher.abmt01.name@edupulse.app \
   --role=teacher \
   --uid=VERIFIED_AUTH_UID \
+  --identity-verified=teacher.abmt01.name@edupulse.app \
+  --verification-method=in-person \
   --apply --confirm=ABMT-01
 ```
 
-This checks that Auth email and UID match, rejects disabled accounts and
-Founder accounts, rejects cross-school and role-mismatch changes, writes a
-private pre-change backup, then links that one existing account to its role.
-It does not change the account's password unless an **individually approved**
-`--reset-pin` flag is supplied. Do not send any generated PIN into chat.
+`--verification-method=trusted-call` is allowed when an independently trusted
+contact is used. The script rejects disabled, already-assigned, cross-school,
+role-mismatched and Founder accounts. It then writes a private `0600` checkpoint,
+**disables the account, replaces its password with a fresh eight-digit PIN, and
+revokes its Firebase refresh tokens**. It does **not** grant a role yet.
+Keep the one-time PIN confidential and deliver it only to the verified staff
+member. Never paste generated PINs, credentials, or checkpoint contents into
+chat, issues, or build logs.
 
-Afterwards, verify that the Founder role list shows the intended account and
-that the School app can sign in using the **exact** login email. A PIN reset
-and any cleanup of other orphaned Auth accounts are separate operations.
+### Activate: only after old ID tokens have expired
+
+Wait **at least 65 minutes**, then on the **same private Cloud Shell** run:
+
+```bash
+node tools/reconcile-school-staff.cjs \
+  --school=ABMT-01 \
+  --email=teacher.abmt01.name@edupulse.app \
+  --role=teacher \
+  --uid=VERIFIED_AUTH_UID \
+  --activate --apply --confirm=ABMT-01
+```
+
+The script verifies its checkpoint, the disabled state, token revocation,
+cooldown, and unchanged school/role details. Only then does it re-enable that
+account and conditionally add its missing role. Password rotation and refresh
+token revocation do not immediately invalidate already-issued Firebase ID
+tokens, which is why the waiting period is mandatory.
+
+If staging or activation fails, **stop and inspect the exact Auth UID, role,
+private checkpoint and audit log before retrying**. Do not recreate the account
+or repeat staging with a new PIN. The checkpoint is stored privately at
+`~/edupulse-secure-backups/staff-recovery-<school>-<uid>.json` and is never
+committed to GitHub. Previously assigned staff accounts are deliberately
+excluded from this orphaned-login recovery procedure.
+
+After activation, verify that the Founder role list shows the intended account
+and that the School app signs in with the **exact** login email and new PIN.
+Any cleanup of other orphaned accounts requires a separate approval.
 
 ## Security rules
 
