@@ -1879,7 +1879,9 @@
       document.getElementById('formFounderLogin').addEventListener('submit', async (e) => {
         e.preventDefault();
         const email = document.getElementById('founderEmail').value.trim();
-        const password = document.getElementById('founderPassword').value;
+        const passwordField = document.getElementById('founderPassword');
+        const password = passwordField.value;
+        passwordField.value = '';
         const errBox = document.getElementById('loginErrorBox');
         const btn = document.getElementById('btnLoginSubmit');
         errBox.classList.add('hidden');
@@ -1982,6 +1984,7 @@
         document.getElementById('mainContent').replaceChildren();
       }
       if (!user) {
+        document.getElementById('founderPassword').value = '';
         state.user = null;
         clearListeners();
         document.getElementById('appShell').classList.add('hidden');
