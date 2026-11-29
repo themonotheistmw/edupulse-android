@@ -2022,7 +2022,7 @@
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/expenses/${id}`), {
             id, category: document.getElementById('expCat').value, amount: Number(document.getElementById('expAmt').value) || 0,
-            title: document.getElementById('expTitle').value.trim(), date: todayIST(), createdAt: Date.now()
+            title: document.getElementById('expTitle').value.trim(), date: todayIST(), createdAt: Date.now(), recordedByUid: state.user.uid
           });
           e.target.reset(); showToast('Expense recorded!');
         } catch (err) { showToast(err.message, 'error'); }
@@ -2169,7 +2169,7 @@
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/ledgerEntries/${id}`), {
             id, kind: document.getElementById('lgKind').value, mode: document.getElementById('lgMode').value,
             amount: amt, category: document.getElementById('lgCat').value.trim(), date: document.getElementById('lgDate').value,
-            title: document.getElementById('lgTitle').value.trim(), recordedBy: state.displayName || state.user.uid, createdAt: Date.now()
+            title: document.getElementById('lgTitle').value.trim(), recordedBy: state.displayName || state.user.uid, createdAt: Date.now(), recordedByUid: state.user.uid
           });
           await writeAudit('LEDGER_ENTRY', id, { amt });
           e.target.reset();
