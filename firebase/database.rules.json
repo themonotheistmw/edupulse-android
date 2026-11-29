@@ -109,11 +109,24 @@
               }
             }
           },
+          "admissionNumberIndex": {
+            ".read": "(root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused') && auth != null && (root.child('founders/' + auth.uid).val() === true || (root.child('user_roles/' + auth.uid + '/schoolId').val() === $schoolId && root.child('user_roles/' + auth.uid + '/role').val() === 'admin'))",
+            "$numberKey": {
+              ".write": "(root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused') && auth != null && (root.child('founders/' + auth.uid).val() === true || (root.child('user_roles/' + auth.uid + '/schoolId').val() === $schoolId && root.child('user_roles/' + auth.uid + '/role').val() === 'admin')) && (!data.exists() || data.val() === newData.val() || !newData.exists())",
+              ".validate": "newData.isString() && newData.val().length > 0"
+            }
+          },
           "students": {
             ".read": "(root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused') && ((auth != null && (root.child('founders').child(auth.uid).val() === true || (root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && (root.child('user_roles').child(auth.uid).child('role').val() === 'admin' || root.child('user_roles').child(auth.uid).child('role').val() === 'teacher')))) || (auth != null && root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && root.child('user_roles').child(auth.uid).child('role').val() === 'accountant' && root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused'))",
             ".write": "(root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused') && (auth != null && (root.child('founders').child(auth.uid).val() === true || (root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && root.child('user_roles').child(auth.uid).child('role').val() === 'admin')))",
             "$studentId": {
               ".read": "(root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused') && (auth != null && root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && root.child('user_roles').child(auth.uid).child('role').val() === 'parent' && root.child('user_roles').child(auth.uid).child('studentId').val() === $studentId)",
+              "admNo": {
+                ".validate": "newData.isString() && (newData.val() === '' || (newData.parent().child('admNoKey').isString() && newData.parent().child('admNoKey').val().length > 0 && root.child('schools_platform_v1/schools').child($schoolId).child('admissionNumberIndex').child(newData.parent().child('admNoKey').val()).val() === $studentId))"
+              },
+              "admNoKey": {
+                ".validate": "newData.isString() && (newData.val() === '' || root.child('schools_platform_v1/schools').child($schoolId).child('admissionNumberIndex').child(newData.val()).val() === $studentId)"
+              },
               "feeBalance": {
                 ".write": "(root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused') && ((auth != null && root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && root.child('user_roles').child(auth.uid).child('role').val() === 'accountant' && root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused') && data.parent().exists() && newData.parent().child('lastFeeEntry').isString() && !root.child('schools_platform_v1/schools').child($schoolId).child('payments').child($studentId).child(newData.parent().child('lastFeeEntry').val()).exists() && newData.parent().parent().parent().child('payments').child($studentId).child(newData.parent().child('lastFeeEntry').val()).child('recordedBy').val() === auth.uid)"
               },

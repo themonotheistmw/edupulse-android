@@ -197,7 +197,7 @@
         <input type="hidden" id="stuEditId" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label for="stuAdmNo" class="block text-xs font-semibold text-slate-500 mb-1">Admission No *</label>
+            <label for="stuAdmNo" class="block text-xs font-semibold text-slate-500 mb-1">Admission No (optional until assigned)</label>
             <input id="stuAdmNo" type="text" placeholder="Admission number (if assigned)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
@@ -373,6 +373,29 @@
 
     function timeIST(d = new Date()) {
       return d.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' IST';
+    }
+
+    function admissionIndexKey(number) {
+      // Match the parent-login email identifier so punctuation variants cannot share a login.
+      return String(number || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+    }
+
+    async function reserveAdmissionNumber(schoolId, number, studentId) {
+      const key = admissionIndexKey(number);
+      if (String(number || '').trim() && !key) throw Error('Admission number must contain letters or digits for a parent login.');
+      if (!key) return '';
+      const result = await ref(db, `schools_platform_v1/schools/${schoolId}/admissionNumberIndex/${key}`).transaction(
+        current => current && current !== studentId ? undefined : studentId, undefined, false);
+      if (!result.committed) throw Error('Admission number is reserved for another student. No student changes saved.');
+      return key;
+    }
+
+    async function releaseOldAdmissionNumber(schoolId, previous, studentId, newKey) {
+      const key = admissionIndexKey(previous);
+      if (key && key !== newKey) {
+        await ref(db, `schools_platform_v1/schools/${schoolId}/admissionNumberIndex/${key}`).transaction(
+          current => current === studentId ? null : undefined, undefined, false);
+      }
     }
 
     function formatINR(num) {
@@ -1407,25 +1430,35 @@
         if (!schoolId) { showToast('Select a school first.', 'error'); return; }
         if (!await ensureFounderVault()) return;
         const sc = state.schools[schoolId];
-        const students = toArray(sc?.students).filter((s) => s.status !== 'Left' && s.admNo && (cls === 'ALL' || s.className === cls));
+        const allStudents = toArray(sc?.students);
+        const numberCounts = new Map();
+        allStudents.forEach((s) => {
+          const numberKey = admissionIndexKey(s.admNo);
+          if (numberKey) numberCounts.set(numberKey, (numberCounts.get(numberKey) || 0) + 1);
+        });
+        const students = allStudents.filter((s) => s.status !== 'Left' && s.admNo && (cls === 'ALL' || s.className === cls));
         if (!students.length) { showToast('No active students with Admission No found in this selection.', 'error'); return; }
 
         const existingByStu = new Set();
         Object.values(state.userRoles || {}).forEach((r) => {
           if (r && r.schoolId === schoolId && r.role === 'parent') {
             if (r.studentId) existingByStu.add(r.studentId);
-            if (r.admNo) existingByStu.add(String(r.admNo).trim().toLowerCase());
+            if (r.admNo) existingByStu.add(admissionIndexKey(r.admNo));
           }
         });
-        const targets = students.filter((s) => !existingByStu.has(s._key) && !existingByStu.has(String(s.admNo).trim().toLowerCase()));
-        if (!targets.length) { showToast('All students in this selection already have parent logins!', 'info'); return; }
+        const duplicates = students.filter((s) => numberCounts.get(admissionIndexKey(s.admNo)) > 1);
+        const targets = students.filter((s) => numberCounts.get(admissionIndexKey(s.admNo)) === 1 && !existingByStu.has(s._key) && !existingByStu.has(admissionIndexKey(s.admNo)));
+        if (!targets.length) {
+          showToast(duplicates.length ? `${duplicates.length} students have duplicate admission numbers. Resolve duplicates before creating their parent logins.` : 'All students in this selection already have parent logins!', duplicates.length ? 'error' : 'info');
+          return;
+        }
 
         state.isBulkGenerating = true;
         btn.disabled = true;
         btn.textContent = 'Generating...';
         statusEl.classList.remove('hidden');
         let created = 0, skipped = 0;
-        const failures = [];
+        const failures = duplicates.map((s) => `${s.name}: duplicate admission number`);
         const issuingUid = state.user.uid;
         try {
           for (let i = 0; i < targets.length && state.user?.uid === issuingUid; i++) {
@@ -1434,6 +1467,7 @@
             const passcode = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
             const authEmail = buildAuthEmail('parent', schoolId, String(s.admNo).trim());
             try {
+              await reserveAdmissionNumber(schoolId, String(s.admNo).trim(), s._key);
               const newUid = await issueSchoolLogin(authEmail, passcode, { role:'parent', schoolId, studentId:s._key, admNo:String(s.admNo).trim(), assignedAt:serverTimestamp() });
               if (state.user?.uid === issuingUid) { state.issuedPasscodes[newUid] = { passcode }; await state.credentialVault.save(newUid,passcode); }
               created++;
@@ -1554,12 +1588,12 @@
         let linkedStudentId = '';
         if (role === 'parent') {
           const sc = state.schools[schoolId];
-          const match = toArray(sc?.students).find((s) => String(s.admNo || '').trim().toLowerCase() === identifier.toLowerCase());
-          if (!match) {
-            showToast(`No student with Admission No "${identifier}" found in ${schoolId}. Add the student first.`, 'error');
+          const matches = toArray(sc?.students).filter((s) => s.admNo && admissionIndexKey(s.admNo) === admissionIndexKey(identifier));
+          if (matches.length !== 1) {
+            showToast(matches.length ? 'Duplicate admission number: resolve the ambiguity before creating a parent login.' : `No student with Admission No "${identifier}" found in ${schoolId}. Add the student first.`, 'error');
             return;
           }
-          linkedStudentId = match._key;
+          linkedStudentId = matches[0]._key;
         }
 
         const authEmail = buildAuthEmail(role, schoolId, identifier);
@@ -1570,6 +1604,7 @@
         setSyncState('syncing');
 
         try {
+          if (role === 'parent') await reserveAdmissionNumber(schoolId, identifier, linkedStudentId);
           const payload = { role, schoolId, loginEmail: authEmail, assignedAt: serverTimestamp() };
           if (role === 'parent') {
             payload.studentId = linkedStudentId;
@@ -1911,7 +1946,7 @@
         if (!sc) return;
         const editKey = document.getElementById('stuEditId').value;
         const admNo = document.getElementById('stuAdmNo').value.trim();
-        const duplicate = toArray(sc.students).some((s) => s._key !== editKey && String(s.admNo || '').trim().toLowerCase() === admNo.toLowerCase());
+        const duplicate = admNo && toArray(sc.students).some((s) => s._key !== editKey && admissionIndexKey(s.admNo) === admissionIndexKey(admNo));
         if (admNo && duplicate) {
           showToast('Admission number must be non-empty and unique in this school.', 'error');
           return;
@@ -1922,6 +1957,7 @@
           ...existing,
           id: key,
           admNo,
+          admNoKey: admissionIndexKey(admNo),
           name: document.getElementById('stuName').value.trim(),
           className: document.getElementById('stuClass').value,
           guardian: document.getElementById('stuGuardian').value.trim(),
@@ -1932,6 +1968,7 @@
         };
         setSyncState('syncing');
         try {
+          const reservedKey = await reserveAdmissionNumber(code, admNo, key);
           const studentRef = ref(db, `schools_platform_v1/schools/${code}/students/${key}`);
           if (editKey) {
             const patch = {};
@@ -1943,10 +1980,13 @@
             await set(studentRef, payload);
           }
           await writeAudit(code, editKey ? 'UPDATE_STUDENT' : 'ADD_STUDENT', key, { admNo, name: payload.name });
+          let cleanupFailed = false;
+          try { await releaseOldAdmissionNumber(code, existing.admNo, key, reservedKey); }
+          catch (_) { cleanupFailed = true; }
           closeModal('modalStudent');
-          showToast(editKey ? 'Student updated live.' : 'Student added live.');
+          showToast(cleanupFailed ? 'Student saved; old admission reservation needs review.' : (editKey ? 'Student updated live.' : 'Student added live.'));
         } catch (err) {
-          showSyncError(err.message);
+          showSyncError('Student save failed. An admission-number reservation may need review: ' + err.message);
         }
       });
 
