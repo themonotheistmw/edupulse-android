@@ -1024,23 +1024,27 @@
       } else {
         bind('students', 'students');
         bind('timetable', 'timetable');
-        bind('attendance', 'attendance');
+        if (state.role === 'admin' || state.role === 'teacher') {
+          bind('attendance', 'attendance');
+          bind('staffCheckins', 'staffCheckins');
+          bind('staffLeaves', 'staffLeaves');
+          bind('libraryBooks', 'libraryBooks');
+          bind('libraryIssues', 'libraryIssues');
+          bind('ptmSlots', 'ptmSlots');
+        }
         if (state.role === 'admin') bind('marks', 'marks');
-        bind('staffCheckins', 'staffCheckins');
         bind('examDatesheet', 'examDatesheet');
-        bind('studentLeaves', 'studentLeaves');
-        bind('staffLeaves', 'staffLeaves');
-        bind('staff', 'staff');
-        bind('payroll', 'payroll');
-        bind('libraryBooks', 'libraryBooks');
-        bind('libraryIssues', 'libraryIssues');
-        bind('ptmSlots', 'ptmSlots');
+        if (state.role === 'admin') {
+          bind('studentLeaves', 'studentLeaves');
+          bind('staff', 'staff');
+        }
+        if (state.role === 'admin' || state.role === 'accountant') bind('payroll', 'payroll');
         if (state.role === 'admin' || state.role === 'accountant') {
-          bind('payments', 'payments'); bind('studentNotices', 'studentNotices');
-          bind('billedMonths', 'billedMonths'); bind('expenses', 'expenses');
+          bind('payments', 'payments'); bind('expenses', 'expenses');
           bind('ledgerEntries', 'ledgerEntries');
         }
         if (state.role === 'admin') {
+          bind('studentNotices', 'studentNotices'); bind('billedMonths', 'billedMonths');
           bind('sheetsSyncConfig', 'sheetsSyncConfig');
           bind('archives', 'archives'); bind('parentMessages', 'parentMessages');
           bind('admissions', 'admissions'); bind('transport', 'transport');

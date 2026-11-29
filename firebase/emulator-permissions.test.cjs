@@ -95,6 +95,22 @@ test('Founder-issued staff role grants school access and revocation removes it',
   await assertFails(get(at('newTeacher', 'students')));
 });
 
+test('staff read permissions match role-specific synchronization paths', async () => {
+  await assertFails(get(at('teacherA', 'staff')));
+  await assertFails(get(at('teacherA', 'payroll')));
+  await assertFails(get(at('teacherA', 'studentLeaves')));
+  await assertSucceeds(get(at('teacherA', 'staffCheckins')));
+  await assertSucceeds(get(at('teacherA', 'libraryBooks')));
+  await assertFails(get(at('accountant', 'attendance')));
+  await assertFails(get(at('accountant', 'staffCheckins')));
+  await assertFails(get(at('accountant', 'libraryBooks')));
+  await assertFails(get(at('accountant', 'studentNotices')));
+  await assertFails(get(at('accountant', 'billedMonths')));
+  await assertSucceeds(get(at('accountant', 'payroll')));
+  await assertSucceeds(get(at('accountant', 'payments')));
+  await assertSucceeds(get(at('principal', 'studentNotices')));
+});
+
 test('teacher attendance is limited to their class and valid status values', async () => {
   await assertSucceeds(set(at('teacherA', 'attendance/2026-11-30 Morning/stuA'), 'P'));
   await assertFails(set(at('teacherA', 'attendance/2026-11-30 Morning/stuB'), 'A'));
