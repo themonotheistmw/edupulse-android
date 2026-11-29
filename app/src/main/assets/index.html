@@ -555,6 +555,7 @@
       ttClass: '6th',
       ttDay: 'Mon'
     };
+    const syncReadErrors = new Set();
 
     function esc(s) {
       return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -663,7 +664,17 @@
       const dot = document.getElementById('syncDot');
       const lbl = document.getElementById('syncLabel');
       const last = document.getElementById('headerLastSync');
-      if (mode === 'connected') {
+      if (mode === 'connected' && syncReadErrors.size) {
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        lbl.textContent = 'Partial sync';
+        last.textContent = 'Some school data could not load';
+      } else if (mode === 'connected' && liveRenderDeferred) {
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800';
+        dot.className = 'w-2 h-2 rounded-full bg-blue-500';
+        lbl.textContent = 'Live · editing';
+        last.textContent = 'Updates waiting until you finish this entry';
+      } else if (mode === 'connected') {
         pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
         lbl.textContent = 'Live';
@@ -761,9 +772,50 @@
     }
 
     // ===================== LIVE FIREBASE SUBSCRIPTIONS =====================
+    let liveRenderFramePending = false;
+    let liveRenderDeferred = false;
+    const mainView = document.getElementById('mainContent');
+    function mainViewHasActiveEdits() {
+      const active = document.activeElement;
+      return Boolean(mainView?.querySelector('form[data-live-dirty="true"]') ||
+        (active && mainView?.contains(active) && active.matches('input, textarea, select, [contenteditable="true"]')));
+    }
+    function scheduleLiveRender() {
+      if (liveRenderFramePending) return;
+      liveRenderFramePending = true;
+      window.requestAnimationFrame(() => {
+        liveRenderFramePending = false;
+        if (mainViewHasActiveEdits()) {
+          liveRenderDeferred = true;
+          if (state.connected) setSyncPill('connected');
+          return;
+        }
+        liveRenderDeferred = false;
+        if (state.user) renderApp();
+        if (state.connected) setSyncPill('connected');
+      });
+    }
+    function markMainFormDirty(event) {
+      const form = event.target.closest?.('form');
+      if (form && mainView.contains(form)) form.dataset.liveDirty = 'true';
+    }
+    mainView.addEventListener('input', markMainFormDirty);
+    mainView.addEventListener('change', markMainFormDirty);
+    mainView.addEventListener('reset', (event) => {
+      event.target.removeAttribute('data-live-dirty');
+      if (liveRenderDeferred) window.setTimeout(scheduleLiveRender, 0);
+    });
+    mainView.addEventListener('focusout', () => {
+      if (liveRenderDeferred) window.setTimeout(() => {
+        if (!mainViewHasActiveEdits()) scheduleLiveRender();
+      }, 200);
+    });
+
     function clearUnsubs() {
       state.unsubs.forEach((fn) => { try { fn(); } catch {} });
       state.unsubs = [];
+      syncReadErrors.clear();
+      liveRenderDeferred = false;
     }
 
     function subscribeSchool() {
@@ -806,7 +858,7 @@
             location.reload();
           } else if (state.displayName !== (next.displayName || '')) {
             state.displayName = next.displayName || '';
-            renderApp();
+            scheduleLiveRender();
           }
         }, accessChanged));
       }
@@ -833,8 +885,14 @@
         if (subPath === 'staffLeaves' && state.role === 'teacher') source = source.orderByChild('uid').equalTo(state.user.uid);
         state.unsubs.push(onValue(source, (snap) => {
           state.school[targetKey] = snap.val() || (typeof state.school[targetKey] === 'string' ? '' : {});
+          syncReadErrors.delete(subPath);
           if (state.connected) setSyncPill('connected');
-          renderApp();
+          scheduleLiveRender();
+        }, () => {
+          const firstFailure = syncReadErrors.size === 0;
+          syncReadErrors.add(subPath);
+          if (state.connected) setSyncPill('connected');
+          if (firstFailure) showToast(`Some school data could not load (${subPath}). Check access permissions or sign in again.`, 'error');
         }));
       };
 
@@ -849,14 +907,14 @@
         state.school.holidays = snap.val() || {};
         if (state.connected) setSyncPill('connected');
         renderHolidayModalList();
-        renderApp();
+        scheduleLiveRender();
       }));
 
       if (state.role === 'parent') {
         const sid = state.studentId;
         const slots = ref(db,base + '/ptmSlots');
         let className, stopOpenSlots, stopDiary, open = {}, booked = {};
-        const displaySlots = () => { state.school.ptmSlots = { ...open,...booked }; renderApp(); };
+        const displaySlots = () => { state.school.ptmSlots = { ...open,...booked }; scheduleLiveRender(); };
         state.unsubs.push(onValue(slots.orderByChild('bookedByStudentId').equalTo(sid), snap => {
           booked = snap.val() || {}; displaySlots();
         }));
@@ -877,7 +935,7 @@
             if (selectedClass) stopDiary = onValue(ref(db, `${base}/diaries`).orderByChild('className').equalTo(selectedClass), snap => {
               if (className !== selectedClass) return;
               state.school.diaries = snap.val() || {};
-              renderApp();
+              scheduleLiveRender();
             });
             if (selectedClass) stopOpenSlots = onValue(slots.orderByChild('availableClass').equalTo(selectedClass), snap => {
               if (className !== selectedClass) return;
@@ -892,39 +950,39 @@
             if (subscribedRoute) stopRoute = onValue(ref(db, base + '/transport/' + subscribedRoute), route => {
               if (routeId !== subscribedRoute) return;
               state.school.transport = route.exists() ? { [subscribedRoute]: route.val() } : {};
-              renderApp();
+              scheduleLiveRender();
             });
           }
           if (state.connected) setSyncPill('connected');
-          renderApp();
+          scheduleLiveRender();
         }));
         state.unsubs.push(onValue(ref(db, `${base}/attendanceByStudent/${sid}`), (snap) => {
           state.school.attendanceByStudent = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleLiveRender();
         }));
         state.unsubs.push(onValue(ref(db, `${base}/homeworkDone/${sid}`), (snap) => {
           state.school.homeworkDone = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleLiveRender();
         }));
         state.unsubs.push(onValue(ref(db, `${base}/marks/${sid}`), (snap) => {
           state.school.marks = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleLiveRender();
         }));
         state.unsubs.push(onValue(ref(db, `${base}/payments/${sid}`), (snap) => {
           state.school.payments = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleLiveRender();
         }));
         state.unsubs.push(onValue(ref(db, `${base}/studentNotices/${sid}`), (snap) => {
           state.school.studentNotices = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleLiveRender();
         }));
         state.unsubs.push(onValue(ref(db, `${base}/parentMessages/${sid}`), (snap) => {
           state.school.parentMessages = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleLiveRender();
         }));
         state.unsubs.push(onValue(ref(db, `${base}/studentLeaves/${sid}`), (snap) => {
           state.school.studentLeaves = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleLiveRender();
         }));
         bind('timetable', 'timetable');
         bind('examDatesheet', 'examDatesheet');
