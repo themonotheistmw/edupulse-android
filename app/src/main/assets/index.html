@@ -2259,7 +2259,7 @@
       students.forEach((s) => { if (todayMap[s._key] === 'P') present++; else if (todayMap[s._key] === 'A') absent++; });
       const pct = students.length ? Math.round((present / students.length) * 100) : 0;
       const checkins = toArr(state.school.staffCheckins).filter((c) => c.date === todayIST());
-      const msgs = Object.entries(state.school.parentMessages || {}).flatMap(([sid, bag]) => toArr(bag).map((m) => ({ ...m, studentId: m.studentId || sid }))).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+      const msgs = Object.entries(state.school.parentMessages || {}).flatMap(([sid, bag]) => Object.entries(bag || {}).filter(([, m]) => m && typeof m === 'object').map(([mid, m]) => ({ ...m, _key: mid, studentId: sid }))).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
       const openMsgs = msgs.filter((m) => m.status !== 'Replied').length;
       const pendingStuLeaves = Object.values(state.school.studentLeaves || {}).flatMap((bag) => Object.values(bag || {})).filter((l) => l.status === 'Pending').length;
       const pendingStaffLeaves = toArr(state.school.staffLeaves).filter((l) => l.status === 'Pending').length;
@@ -2445,7 +2445,7 @@
         main.querySelectorAll('[data-reply-btn]').forEach((btn) => btn.addEventListener('click', async () => {
           const msgId = btn.dataset.replyBtn;
           const stuId = btn.dataset.replyStu;
-          const inp = main.querySelector(`[data-reply-inp="${CSS.escape(msgId)}"]`);
+          const inp = btn.parentElement?.querySelector('[data-reply-inp]');
           const replyText = inp?.value.trim();
           if (!replyText) { showToast('Enter a reply first.', 'error'); return; }
           setSyncPill('syncing');

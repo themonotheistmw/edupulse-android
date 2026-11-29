@@ -78,7 +78,26 @@
             ".write": "(root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused') && (auth != null && (root.child('founders/' + auth.uid).val() === true || (root.child('user_roles/' + auth.uid + '/schoolId').val() === $schoolId && root.child('user_roles/' + auth.uid + '/role').val() === 'admin')))",
             "$studentId": {
               ".read": "(root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused') && (auth != null && root.child('user_roles/' + auth.uid + '/schoolId').val() === $schoolId && root.child('user_roles/' + auth.uid + '/role').val() === 'parent' && root.child('user_roles/' + auth.uid + '/studentId').val() === $studentId)",
-              ".write": "(root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused') && (auth != null && root.child('user_roles/' + auth.uid + '/schoolId').val() === $schoolId && root.child('user_roles/' + auth.uid + '/role').val() === 'parent' && root.child('user_roles/' + auth.uid + '/studentId').val() === $studentId)"
+              "$messageId": {
+                ".write": "(root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused') && auth != null && root.child('user_roles/' + auth.uid + '/schoolId').val() === $schoolId && root.child('user_roles/' + auth.uid + '/role').val() === 'parent' && root.child('user_roles/' + auth.uid + '/studentId').val() === $studentId && !data.exists() && newData.exists() && newData.child('id').val() === $messageId && newData.child('studentId').val() === $studentId && newData.child('sentBy').val() === auth.uid && newData.child('status').val() === 'Open' && !newData.hasChild('adminReply') && !newData.hasChild('repliedAt') && !newData.hasChild('repliedBy')",
+                ".validate": "root.child('user_roles/' + auth.uid + '/role').val() !== 'parent' || (newData.hasChildren(['id','studentId','studentName','admNo','className','category','message','date','time','status','createdAt','sentBy']) && newData.child('studentId').val() === $studentId && newData.child('id').val() === $messageId && newData.child('sentBy').val() === auth.uid)",
+                "id": { ".validate": "newData.isString() && newData.val() === $messageId" },
+                "studentId": { ".validate": "newData.isString() && newData.val() === $studentId" },
+                "studentName": { ".validate": "newData.isString()" },
+                "admNo": { ".validate": "newData.isString() || newData.isNumber()" },
+                "className": { ".validate": "newData.isString()" },
+                "category": { ".validate": "newData.isString()" },
+                "message": { ".validate": "newData.isString() && newData.val().length > 0" },
+                "date": { ".validate": "newData.isString()" },
+                "time": { ".validate": "newData.isString()" },
+                "status": { ".validate": "newData.isString() && (root.child('user_roles/' + auth.uid + '/role').val() !== 'parent' || newData.val() === 'Open')" },
+                "createdAt": { ".validate": "newData.isNumber()" },
+                "sentBy": { ".validate": "newData.isString() && (root.child('user_roles/' + auth.uid + '/role').val() !== 'parent' || newData.val() === auth.uid)" },
+                "adminReply": { ".validate": "newData.isString() && auth != null && (root.child('founders/' + auth.uid).val() === true || (root.child('user_roles/' + auth.uid + '/schoolId').val() === $schoolId && root.child('user_roles/' + auth.uid + '/role').val() === 'admin'))" },
+                "repliedAt": { ".validate": "newData.isNumber() && auth != null && (root.child('founders/' + auth.uid).val() === true || (root.child('user_roles/' + auth.uid + '/schoolId').val() === $schoolId && root.child('user_roles/' + auth.uid + '/role').val() === 'admin'))" },
+                "repliedBy": { ".validate": "newData.isString() && newData.val() === auth.uid && auth != null && (root.child('founders/' + auth.uid).val() === true || (root.child('user_roles/' + auth.uid + '/schoolId').val() === $schoolId && root.child('user_roles/' + auth.uid + '/role').val() === 'admin'))" },
+                "$other": { ".validate": "auth != null && (root.child('founders/' + auth.uid).val() === true || (root.child('user_roles/' + auth.uid + '/schoolId').val() === $schoolId && root.child('user_roles/' + auth.uid + '/role').val() === 'admin'))" }
+              }
             }
           },
           "students": {
