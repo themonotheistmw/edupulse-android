@@ -18,12 +18,12 @@ async function test(file,school){
   for(const b of roles){
    const role=b.dataset.loginRole;
    b.events.click();
-   assert.equal(ids.get('loginTeacherName').required,role==='teacher'||role==='accountant');
+   assert.equal(ids.get('loginTeacherName').required,role==='admin'||role==='teacher'||role==='accountant');
    assert.equal(ids.get('loginAdmNo').required,role==='parent');
    ids.get('loginSchoolCode').value='TEST-01'; ids.get('loginPasscode').value='123456';
    ids.get('loginTeacherName').value='Test User';ids.get('loginAdmNo').value='A-10';
    await ids.get('formLogin').events.submit({preventDefault(){}});
-   const name=role==='admin'?'admin.test01':role==='parent'?'parent.test01.a10':role+'.test01.testuser';
+   const name=role==='admin'?'admin.test01.testuser':role==='parent'?'parent.test01.a10':role+'.test01.testuser';
    assert.deepEqual(attempt,[name+'@edupulse.app','123456']);
   }
   assert(ids.get('stuClass').innerHTML.includes('Nursery'));assert(ids.get('stuClass').innerHTML.includes('8th'));
