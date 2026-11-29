@@ -85,6 +85,16 @@ test.after(async () => {
   await environment?.cleanup();
 });
 
+test('Founder-issued staff role grants school access and revocation removes it', async () => {
+  const role = ref(as('founder'), 'user_roles/newTeacher');
+  await assertFails(get(at('newTeacher', 'students')));
+  await assertSucceeds(set(role, { role:'teacher', schoolId:'ABMT-01', loginEmail:'teacher.abmt01.newteacher@edupulse.app' }));
+  await assertSucceeds(get(at('newTeacher', 'students')));
+  await assertFails(set(ref(as('newTeacher'), 'user_roles/newTeacher/role'), 'admin'));
+  await assertSucceeds(remove(role));
+  await assertFails(get(at('newTeacher', 'students')));
+});
+
 test('teacher attendance is limited to their class and valid status values', async () => {
   await assertSucceeds(set(at('teacherA', 'attendance/2026-11-30 Morning/stuA'), 'P'));
   await assertFails(set(at('teacherA', 'attendance/2026-11-30 Morning/stuB'), 'A'));

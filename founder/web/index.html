@@ -1320,6 +1320,20 @@
       return account.localId;
     }
 
+    async function storeIssuedLoginPasscode(uid, passcode, issuingUid) {
+      if (state.user?.uid !== issuingUid || auth.currentUser?.uid !== issuingUid) {
+        return { saved:false, reason:'session_changed' };
+      }
+      state.issuedPasscodes[uid] = { passcode };
+      try {
+        await state.credentialVault.save(uid, passcode);
+        return { saved:true };
+      } catch (_) {
+        // The Auth account and role already exist. Never report this as a failed creation.
+        return { saved:false, reason:'vault_failed' };
+      }
+    }
+
     async function ensureFounderVault() {
       if (state.credentialVault) return true;
       const phrase=window.prompt('Founder Vault passphrase (10+ characters). Keep it private; required after reopening the app:');
@@ -1604,6 +1618,10 @@
           showToast(role === 'parent' ? 'Enter exact Admission No.' : 'Enter Administrator / Teacher / Accountant Name.', 'error');
           return;
         }
+        if (!slugify(identifier)) {
+          showToast('The login identifier must contain at least one letter or digit.', 'error');
+          return;
+        }
 
         let linkedStudentId = '';
         if (role === 'parent') {
@@ -1636,10 +1654,17 @@
           }
 
           const newUid = await issueSchoolLogin(authEmail, passcode, payload);
-          if (state.user?.uid === issuingUid) { state.issuedPasscodes[newUid] = { passcode }; await state.credentialVault.save(newUid,passcode); }
+          const passcodeStatus = await storeIssuedLoginPasscode(newUid, passcode, issuingUid);
           await writeAudit(schoolId, 'CREATE_LOGIN', newUid, { role, identifier: identifier || 'admin' });
           e.target.reset();
-          showToast(`Login created! Ready to sign in on the School App.`);
+          if (passcodeStatus.saved) {
+            showToast('Login created! Ready to sign in on the School App.');
+          } else if (passcodeStatus.reason === 'vault_failed') {
+            window.prompt('Login CREATED, but the PIN vault could not save it. Copy these credentials now; do not create this login again:', `Email: ${authEmail}\nPIN: ${passcode}`);
+            showToast('Login created; PIN vault save failed. Verify the saved credentials before closing the Portal.', 'error');
+          } else {
+            showToast('Login created, but the Founder session changed. Verify this account before trying again.', 'error');
+          }
         } catch (err) {
           if (err.code === 'auth/email-already-in-use') {
             showToast('This Auth account already exists. It may be missing its school role. Do not create a duplicate; use the supervised staff recovery tool in Cloud Shell.', 'error');
