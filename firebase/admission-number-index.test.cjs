@@ -144,3 +144,36 @@ test('manual and bulk parent logins reject ambiguous admission IDs and link by s
   assert.match(founder, /await reserveAdmissionNumber\(schoolId, String\(s\.admNo\)\.trim\(\), s\._key\)/);
   assert.match(founder, /studentId:s\._key/);
 });
+
+for (const file of ['app/src/main/assets/index.html', 'founder/web/index.html']) {
+  test(`${file}: changing an admission number is blocked when a parent login is linked`, () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    const source = html.match(/    function linkedParentRole\(roles, schoolId, studentId, previousAdmission\) \{[\s\S]*?\n    \}/);
+    assert.ok(source, 'Parent account guard exists');
+    const context = vm.createContext({ admissionIndexKey: value => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '') });
+    const linked = vm.runInContext(`${source[0]}\nlinkedParentRole`, context);
+    const roles = {
+      parent: { role: 'parent', schoolId: 'SCH-01', studentId: 'stu1', admNo: 'A-001' },
+      legacy: { role: 'parent', schoolId: 'SCH-01', admNo: 'B-002' },
+      other: { role: 'parent', schoolId: 'SCH-02', studentId: 'stu2', admNo: 'C-003' }
+    };
+    assert.equal(linked(roles, 'SCH-01', 'stu1', 'A-001'), true);
+    assert.equal(linked(roles, 'SCH-01', 'stu2', 'B002'), true, 'Legacy record without studentId must block matching admission changes');
+    assert.equal(linked(roles, 'SCH-01', 'stu3', 'C-003'), false, 'Different schools must not block edits');
+    assert.equal(linked({}, 'SCH-01', 'stu1', 'A-001'), false);
+    assert.match(html, /await get\(ref\(db, 'user_roles'\)\.orderByChild\('schoolId'\)\.equalTo\(schoolId\)\)/);
+  });
+}
+
+test('both editors check parent links before changing an admission number', () => {
+  const school = fs.readFileSync(path.join(__dirname, '..', 'app/src/main/assets/index.html'), 'utf8');
+  const founder = fs.readFileSync(path.join(__dirname, '..', 'founder/web/index.html'), 'utf8');
+  assert.match(school, /if \(editKey && admissionIndexKey\(prev\.admNo\) !== admissionIndexKey\(admNo\)\) \{\s*await assertNoLinkedParentLogin\(state\.schoolId, key, prev\.admNo\);\s*\}\s*const reservedKey/);
+  assert.match(founder, /if \(editKey && admissionIndexKey\(existing\.admNo\) !== admissionIndexKey\(admNo\)\) \{\s*await assertNoLinkedParentLogin\(code, key, existing\.admNo\);\s*\}\s*const reservedKey/);
+});
+
+test('Founder student deletion blocks linked parent roles and releases only the removed student reservation', () => {
+  const founder = fs.readFileSync(path.join(__dirname, '..', 'founder/web/index.html'), 'utf8');
+  assert.match(founder, /await assertNoLinkedParentLogin\(code, key, current\.admNo\);\s*await remove\(studentRef\)/);
+  assert.match(founder, /await remove\(studentRef\);[\s\S]*?await releaseOldAdmissionNumber\(code, current\.admNo, key, ''\)/);
+});

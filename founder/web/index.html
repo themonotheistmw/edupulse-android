@@ -398,6 +398,19 @@
       }
     }
 
+    function linkedParentRole(roles, schoolId, studentId, previousAdmission) {
+      const key = admissionIndexKey(previousAdmission);
+      return Object.values(roles || {}).some((role) => role?.role === 'parent' && role.schoolId === schoolId &&
+        (role.studentId === studentId || (!role.studentId && key && admissionIndexKey(role.admNo) === key)));
+    }
+
+    async function assertNoLinkedParentLogin(schoolId, studentId, previousAdmission) {
+      const snapshot = await get(ref(db, 'user_roles').orderByChild('schoolId').equalTo(schoolId));
+      if (linkedParentRole(snapshot.val(), schoolId, studentId, previousAdmission)) {
+        throw Error('This student has a parent login. Its Firebase Authentication identity must be reviewed before changing the admission number or removing the student. No changes saved.');
+      }
+    }
+
     function formatINR(num) {
       return '₹' + (Number(num) || 0).toLocaleString('en-IN');
     }
@@ -1036,9 +1049,16 @@
         confirmAction('Remove Student', `Remove ${s?.name || key} from ${code}?`, async () => {
           setSyncState('syncing');
           try {
-            await remove(ref(db, `schools_platform_v1/schools/${code}/students/${key}`));
+            const studentRef = ref(db, `schools_platform_v1/schools/${code}/students/${key}`);
+            const current = (await get(studentRef)).val();
+            if (!current) throw Error('Student record changed. Refresh before removing it.');
+            await assertNoLinkedParentLogin(code, key, current.admNo);
+            await remove(studentRef);
             await writeAudit(code, 'DELETE_STUDENT', key, { name: s?.name || '' });
-            showToast('Student removed.', 'info');
+            let cleanupFailed = false;
+            try { await releaseOldAdmissionNumber(code, current.admNo, key, ''); }
+            catch (_) { cleanupFailed = true; }
+            showToast(cleanupFailed ? 'Student removed, but its admission reservation needs Founder review.' : 'Student removed.', cleanupFailed ? 'error' : 'info');
           } catch (err) {
             showSyncError(err.message);
           }
@@ -1968,6 +1988,9 @@
         };
         setSyncState('syncing');
         try {
+          if (editKey && admissionIndexKey(existing.admNo) !== admissionIndexKey(admNo)) {
+            await assertNoLinkedParentLogin(code, key, existing.admNo);
+          }
           const reservedKey = await reserveAdmissionNumber(code, admNo, key);
           const studentRef = ref(db, `schools_platform_v1/schools/${code}/students/${key}`);
           if (editKey) {

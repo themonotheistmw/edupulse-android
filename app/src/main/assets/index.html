@@ -603,6 +603,19 @@
       }
     }
 
+    function linkedParentRole(roles, schoolId, studentId, previousAdmission) {
+      const key = admissionIndexKey(previousAdmission);
+      return Object.values(roles || {}).some((role) => role?.role === 'parent' && role.schoolId === schoolId &&
+        (role.studentId === studentId || (!role.studentId && key && admissionIndexKey(role.admNo) === key)));
+    }
+
+    async function assertNoLinkedParentLogin(schoolId, studentId, previousAdmission) {
+      const snapshot = await get(ref(db, 'user_roles').orderByChild('schoolId').equalTo(schoolId));
+      if (linkedParentRole(snapshot.val(), schoolId, studentId, previousAdmission)) {
+        throw Error('This student has a parent login. Its Firebase Authentication identity must be reviewed before changing the admission number or removing the student. No changes saved.');
+      }
+    }
+
     function formatINR(n) {
       return '₹' + (Number(n) || 0).toLocaleString('en-IN');
     }
@@ -4092,6 +4105,9 @@
         };
         setSyncPill('syncing');
         try {
+          if (editKey && admissionIndexKey(prev.admNo) !== admissionIndexKey(admNo)) {
+            await assertNoLinkedParentLogin(state.schoolId, key, prev.admNo);
+          }
           const reservedKey = await reserveAdmissionNumber(state.schoolId, admNo, key);
           const studentRef = ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${key}`);
           if (editKey) {
