@@ -326,7 +326,7 @@
     }
     function buildAuthEmail(role, schoolId, identifier) {
       const sc = slugify(schoolId);
-      if (role === 'admin') return `admin.${sc}@edupulse.app`;
+      if (role === 'admin') return identifier ? `admin.${sc}.${slugify(identifier)}@edupulse.app` : `admin.${sc}@edupulse.app`;
       if (role === 'accountant') return `accountant.${sc}.${slugify(identifier)}@edupulse.app`;
       if (role === 'teacher') return `teacher.${sc}.${slugify(identifier)}@edupulse.app`;
       return `parent.${sc}.${slugify(identifier)}@edupulse.app`;
@@ -1271,7 +1271,7 @@
               <input id="rolePasscode" type="password" inputmode="numeric" minlength="6" required placeholder="6+ digit passcode" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono" />
               <button id="btnCreateLogin" type="submit" class="px-4 py-2.5 rounded-xl oxford-btn text-sm font-semibold">Create Login</button>
             </form>
-            <p id="roleHintLine" class="text-[11px] text-slate-500">Only one legacy Admin username exists per school. The name field is not used for Admin; use a staff recovery/transfer workflow to replace an existing Admin. For Accountant or Teacher, enter their exact Name. For Student/Parent, enter exact Admission No.</p>
+            <p id="roleHintLine" class="text-[11px] text-slate-500">Enter a unique Admin name to appoint an administrator. This creates a named login; existing legacy Admin usernames are not reused. For Accountant or Teacher, enter their exact Name. For Student/Parent, enter exact Admission No.</p>
           </div>
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-3">
@@ -1322,7 +1322,7 @@
                     <tr>
                       <td class="py-3 px-4 font-mono text-xs font-bold text-emerald-600">${esc(r.schoolId || '—')}</td>
                       <td class="py-3 px-4 uppercase text-xs font-bold">${esc(r.role || '—')}</td>
-                      <td class="py-3 px-4 text-xs font-semibold">${esc(r.admNo || r.displayName || 'School Admin')}<p class="font-mono text-[10px] text-slate-500 mt-1">${esc(buildAuthEmail(r.role, r.schoolId, r.admNo || r.displayName || ''))}</p></td>
+                      <td class="py-3 px-4 text-xs font-semibold">${esc(r.admNo || r.displayName || 'School Admin')}<p class="font-mono text-[10px] text-slate-500 mt-1">${esc(r.loginEmail || buildAuthEmail(r.role, r.schoolId, r.role === 'admin' ? '' : (r.admNo || r.displayName || '')))}</p></td>
                       <td class="py-3 px-4 font-mono text-xs">
                         ${pin ? `
                           <span class="font-extrabold text-emerald-700 dark:text-emerald-300">${shown ? esc(pin) : '••••••'}</span>
@@ -1479,9 +1479,9 @@
       const syncRoleName = () => {
         const admin = roleSelector?.value === 'admin';
         if (roleNameInput) {
-          roleNameInput.disabled = admin;
-          if (admin) roleNameInput.value = '';
-          roleNameInput.placeholder = admin ? 'Admin uses School Code; name is not used' : 'Exact teacher/accountant name or admission number';
+          roleNameInput.disabled = false;
+          if (admin && roleNameInput.placeholder.includes('not used')) roleNameInput.value = '';
+          roleNameInput.placeholder = admin ? 'Enter new Administrator name' : 'Exact teacher/accountant name or admission number';
         }
       };
       roleSelector?.addEventListener('change', syncRoleName);
@@ -1500,8 +1500,8 @@
           showToast('Passcode must be at least 6 characters.', 'error');
           return;
         }
-        if ((role === 'teacher' || role === 'accountant' || role === 'parent') && !identifier) {
-          showToast(role === 'parent' ? 'Enter exact Admission No.' : 'Enter Staff / Accountant Name.', 'error');
+        if ((role === 'admin' || role === 'teacher' || role === 'accountant' || role === 'parent') && !identifier) {
+          showToast(role === 'parent' ? 'Enter exact Admission No.' : 'Enter Administrator / Teacher / Accountant Name.', 'error');
           return;
         }
 
@@ -1523,14 +1523,14 @@
         setSyncState('syncing');
 
         try {
-          const payload = { role, schoolId, assignedAt: serverTimestamp() };
+          const payload = { role, schoolId, loginEmail: authEmail, assignedAt: serverTimestamp() };
           if (role === 'parent') {
             payload.studentId = linkedStudentId;
             payload.admNo = identifier;
           } else if (role === 'teacher' || role === 'accountant') {
             payload.displayName = identifier;
           } else {
-            payload.displayName = 'Principal / Admin';
+            payload.displayName = identifier;
           }
 
           const newUid = await issueSchoolLogin(authEmail, passcode, payload);
@@ -1556,7 +1556,7 @@
         const target = state.userRoles?.[targetUid];
         if (!target || target.role !== 'admin' || !target.schoolId) return showToast('Administrator no longer active. Refresh.', 'error');
         if (targetUid === state.user?.uid) return showToast('Founder account is protected.', 'error');
-        const email = buildAuthEmail('admin', target.schoolId, '');
+        const email = target.loginEmail || buildAuthEmail('admin', target.schoolId, '');
         const phrase = window.prompt('Permanent deletion of ' + email + '. Type DELETE to continue.');
         if (phrase !== 'DELETE') return;
         const verified = window.prompt('Type the exact administrator username to confirm: ' + email);
@@ -1590,7 +1590,8 @@
         const v = state.issuedPasscodes?.[uid] || {};
         const roleLabel = r.role === 'admin' ? 'Admin' : r.role === 'teacher' ? 'Teacher' : 'Student';
         const lines = [`*EduPulse Login (${roleLabel})*`, `School Code: ${r.schoolId || ''}`];
-        if (r.role === 'teacher') lines.push(`Teacher Name: ${r.displayName || ''}`);
+        if (r.role === 'admin') lines.push(`Admin Name: ${r.displayName || ''}`);
+        if (r.role === 'teacher' || r.role === 'accountant') lines.push(`Staff Name: ${r.displayName || ''}`);
         if (r.role === 'parent') lines.push(`Admission No: ${r.admNo || ''}`);
         lines.push(`Passcode: ${v.passcode || ''}`);
         const text = lines.join('\n');
