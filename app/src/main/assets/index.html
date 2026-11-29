@@ -817,7 +817,7 @@
 
       bind('name', 'name');
       bind('meta', 'meta');
-      bind('diaries', 'diaries');
+      if (state.role !== 'parent') bind('diaries', 'diaries');
       bind('notices', 'notices');
       bind('examConfigs', 'examConfigs');
       bind('classTeachers', 'classTeachers');
@@ -832,12 +832,12 @@
       if (state.role === 'parent') {
         const sid = state.studentId;
         const slots = ref(db,base + '/ptmSlots');
-        let className, stopOpenSlots, open = {}, booked = {};
+        let className, stopOpenSlots, stopDiary, open = {}, booked = {};
         const displaySlots = () => { state.school.ptmSlots = { ...open,...booked }; renderApp(); };
         state.unsubs.push(onValue(slots.orderByChild('bookedByStudentId').equalTo(sid), snap => {
           booked = snap.val() || {}; displaySlots();
         }));
-        state.unsubs.push(() => { className = null; stopOpenSlots?.(); });
+        state.unsubs.push(() => { className = null; stopOpenSlots?.(); stopDiary?.(); });
         let routeId, stopRoute;
         state.unsubs.push(() => { routeId = null; stopRoute?.(); });
         state.unsubs.push(onValue(ref(db, `${base}/students/${sid}`), (snap) => {
@@ -845,10 +845,17 @@
           state.school.students = pupil ? { [sid]: pupil } : {};
           if (className !== pupil?.className) {
             stopOpenSlots?.();
+            stopDiary?.();
             className = pupil?.className;
             open = {};
             state.school.ptmSlots = { ...booked };
+            state.school.diaries = {};
             const selectedClass = className;
+            if (selectedClass) stopDiary = onValue(ref(db, `${base}/diaries`).orderByChild('className').equalTo(selectedClass), snap => {
+              if (className !== selectedClass) return;
+              state.school.diaries = snap.val() || {};
+              renderApp();
+            });
             if (selectedClass) stopOpenSlots = onValue(slots.orderByChild('availableClass').equalTo(selectedClass), snap => {
               if (className !== selectedClass) return;
               open = snap.val() || {}; displaySlots();
