@@ -524,7 +524,7 @@
       studentId: '',
       displayName: '',
       activeTab: 'home',
-      school: { name: '', meta: '', status: 'Active', students: {}, timetable: {}, attendance: {}, attendanceByStudent: {}, diaries: {}, marks: {}, payments: {}, staffCheckins: {}, homeworkDone: {}, notices: {}, studentNotices: {}, sheetsSyncConfig: null, billedMonths: {}, examConfigs: {}, holidays: {}, archives: {}, classTeachers: {}, parentMessages: {}, examDatesheet: {}, admissions: {}, studentLeaves: {}, staffLeaves: {}, staff: {}, payroll: {}, transport: {}, libraryBooks: {}, libraryIssues: {}, ptmSlots: {}, gatePasses: {}, expenses: {}, ledgerEntries: {} },
+      school: { name: '', meta: '', status: 'Active', students: {}, timetable: {}, attendance: {}, attendanceByStudent: {}, diaries: {}, marks: {}, markAssignments: {}, payments: {}, staffCheckins: {}, homeworkDone: {}, notices: {}, studentNotices: {}, sheetsSyncConfig: null, billedMonths: {}, examConfigs: {}, holidays: {}, archives: {}, classTeachers: {}, parentMessages: {}, examDatesheet: {}, admissions: {}, studentLeaves: {}, staffLeaves: {}, staff: {}, payroll: {}, transport: {}, libraryBooks: {}, libraryIssues: {}, ptmSlots: {}, gatePasses: {}, expenses: {}, ledgerEntries: {} },
       connected: false,
       unsubs: [],
       // UI filters
@@ -798,6 +798,7 @@
       bind('notices', 'notices');
       bind('examConfigs', 'examConfigs');
       bind('classTeachers', 'classTeachers');
+      if (state.role === 'admin' || state.role === 'teacher') bind('markAssignments', 'markAssignments');
       state.unsubs.push(onValue(ref(db, `${base}/holidays`), (snap) => {
         state.school.holidays = snap.val() || {};
         if (state.connected) setSyncPill('connected');
@@ -3289,7 +3290,8 @@
       const maxMarks = getTermMax(state.examTerm);
       const saved = state.school.marks?.[state.examStuKey]?.[state.examTerm] || {};
       const isLocked = saved._locked === true;
-      const canWrite = state.role === 'admin' || !isLocked;
+      const canEditSubject = (sub) => state.role === 'admin' || (!isLocked && state.role === 'teacher' && state.school.markAssignments?.[activeStu?.className]?.[sub] === state.user?.uid);
+      const canWrite = state.role === 'admin' || SUBJECTS.some(canEditSubject);
 
       const viewTabs = `
         <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
@@ -3430,9 +3432,16 @@
                   <button id="btnSaveTermMax" type="button" class="px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-[11px]">Set Max</button>
                 </div>
               </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <select id="maClass" aria-label="Class for marks assignment" class="p-2 rounded-lg border dark:bg-slate-800">${CLASSES.map((cls) => `<option value="${esc(cls)}" ${cls === (activeStu?.className || CLASSES[0]) ? 'selected' : ''}>Class ${esc(cls)}</option>`).join('')}</select>
+                <select id="maSubject" aria-label="Subject for marks assignment" class="p-2 rounded-lg border dark:bg-slate-800">${SUBJECTS.map((sub) => `<option value="${esc(sub)}">${esc(sub)}</option>`).join('')}</select>
+                <select id="maTeacher" aria-label="Teacher allowed to enter marks" class="p-2 rounded-lg border dark:bg-slate-800"><option value="">Loading teachers...</option></select>
+                <button id="btnSaveMarkAssignment" type="button" disabled class="px-2 py-2 rounded-lg oxford-btn font-bold">Assign Marks Teacher</button>
+                <p class="col-span-2 sm:col-span-4 text-slate-500">Only the selected teacher may enter this class and subject's marks. Unassigned means Principal/Founder only.</p>
+              </div>
             ` : ''}
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-xs font-semibold ${isLocked ? 'text-amber-600' : 'text-emerald-600'}">${isLocked ? 'Locked (Published)' : `Editable • Out of ${maxMarks}`}</span>
+              <span class="text-xs font-semibold ${isLocked ? 'text-amber-600' : 'text-emerald-600'}">${isLocked ? 'Locked (Published)' : !canWrite ? 'View only — ask Principal to assign marks entry' : `Editable • Out of ${maxMarks}`}</span>
               <div class="flex gap-1.5">
                 ${activeStu ? `<button id="btnMarksCardPng" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800">Card PNG</button>` : ''}
                 ${state.role === 'admin' ? `<button id="btnToggleLock" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300">${isLocked ? 'Unlock' : 'Lock Term'}</button>` : ''}
@@ -3448,8 +3457,8 @@
                 <div class="bg-white dark:bg-slate-900 rounded-xl p-3 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                   <span class="text-xs font-semibold truncate">${esc(sub)}</span>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" data-ab-sub="${esc(sub)}" ${canWrite ? '' : 'disabled'} class="px-2 py-1.5 rounded-lg text-[11px] font-extrabold ${isAb ? 'bg-rose-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">AB</button>
-                    <input type="number" min="0" max="${maxMarks}" data-mk="${esc(sub)}" ${(canWrite && !isAb) ? '' : 'disabled'} placeholder="0-${maxMarks}" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-bold" />
+                    <button type="button" data-ab-sub="${esc(sub)}" ${canEditSubject(sub) ? '' : 'disabled'} class="px-2 py-1.5 rounded-lg text-[11px] font-extrabold ${isAb ? 'bg-rose-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">AB</button>
+                    <input type="number" min="0" max="${maxMarks}" data-mk="${esc(sub)}" ${(canEditSubject(sub) && !isAb) ? '' : 'disabled'} placeholder="0-${maxMarks}" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-bold" />
                   </div>
                 </div>
               `;
@@ -3468,6 +3477,35 @@
       document.getElementById('exStu')?.addEventListener('change', (e) => { state.examStuKey = e.target.value; renderMarks(main); });
       document.getElementById('exTerm')?.addEventListener('change', (e) => { state.examTerm = e.target.value; renderMarks(main); });
       document.getElementById('btnMarksCardPng')?.addEventListener('click', () => { if (activeStu) shareMarksCardPng(activeStu, state.examTerm); });
+      const maTeacher = main.querySelector('#maTeacher');
+      if (maTeacher) {
+        const maClass = main.querySelector('#maClass');
+        const maSubject = main.querySelector('#maSubject');
+        const maSave = main.querySelector('#btnSaveMarkAssignment');
+        const syncChoice = () => {
+          const assigned = state.school.markAssignments?.[maClass.value]?.[maSubject.value] || '';
+          if (assigned && ![...maTeacher.options].some((option) => option.value === assigned)) {
+            maTeacher.insertAdjacentHTML('beforeend', `<option value="${esc(assigned)}">Unavailable teacher (${esc(assigned.slice(-6))})</option>`);
+          }
+          maTeacher.value = assigned;
+        };
+        maClass.addEventListener('change', syncChoice);
+        maSubject.addEventListener('change', syncChoice);
+        db.ref('user_roles').orderByChild('schoolId').equalTo(state.schoolId).once('value').then((snap) => {
+          if (!maTeacher.isConnected) return;
+          const teachers = Object.entries(snap.val() || {}).filter(([, r]) => r.role === 'teacher');
+          maTeacher.innerHTML = `<option value="">Unassigned (Principal only)</option>` + teachers.map(([uid, r]) => `<option value="${esc(uid)}">${esc(r.displayName || 'Teacher')} · ${esc(uid.slice(-6))}</option>`).join('');
+          syncChoice();
+          maSave.disabled = false;
+        }).catch((err) => showToast('Cannot load marks teachers: ' + err.message, 'error'));
+        maSave.addEventListener('click', async () => {
+          try {
+            await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/markAssignments/${maClass.value}/${maSubject.value}`), maTeacher.value || null);
+            await writeAudit('ASSIGN_MARKS_TEACHER', `${maClass.value}_${maSubject.value}`);
+            showToast('Marks entry assignment saved.');
+          } catch (err) { showToast(err.message, 'error'); }
+        });
+      }
       document.getElementById('btnSaveTermMax')?.addEventListener('click', async () => {
         const val = Math.max(5, Math.min(500, Number(document.getElementById('inpTermMax').value) || 100));
         try {
@@ -3486,22 +3524,31 @@
       document.getElementById('btnSaveMarks')?.addEventListener('click', async () => {
         if (!state.examStuKey) return;
         const changes = {};
+        let attemptedRemoval = false;
         SUBJECTS.forEach((sub) => {
+          if (!canEditSubject(sub)) return;
           const abBtn = main.querySelector(`[data-ab-sub="${CSS.escape(sub)}"]`);
           const inp = main.querySelector(`[data-mk="${CSS.escape(sub)}"]`);
           const absent = abBtn?.classList.contains('bg-rose-600');
           if (!inp) return;
           const before = saved[sub] === 'AB' ? 'AB' : numericSubjectMark(saved[sub], maxMarks);
           const after = absent ? 'AB' : inp.value === '' ? null : Math.min(maxMarks, Math.max(0, Number(inp.value)));
+          if (state.role === 'teacher' && before !== null && after === null) { attemptedRemoval = true; return; }
           if (before !== after) changes[sub] = after;
         });
+        if (attemptedRemoval) { showToast('Only the Principal or Founder may clear entered marks.', 'error'); return; }
         if (!Object.keys(changes).length) { showToast('No marks changed.', 'info'); return; }
         setSyncPill('syncing');
         try {
-          await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/marks/${state.examStuKey}/${state.examTerm}`), changes);
+          const termPath = `schools_platform_v1/schools/${state.schoolId}/marks/${state.examStuKey}/${state.examTerm}`;
+          if (state.role === 'teacher') {
+            for (const [sub, value] of Object.entries(changes)) await set(ref(db, `${termPath}/${sub}`), value);
+          } else {
+            await update(ref(db, termPath), changes);
+          }
           await writeAudit('SAVE_MARKS', `${state.examStuKey}_${state.examTerm}`);
           showToast('Marks synced live!');
-        } catch (err) { showToast(err.message, 'error'); }
+        } catch (err) { showToast('Some marks may have saved. Refresh and check before retrying. ' + err.message, 'error'); }
       });
       document.getElementById('btnToggleLock')?.addEventListener('click', async () => {
         try {
