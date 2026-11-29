@@ -3273,6 +3273,12 @@
       showToast('9:16 Classwork & Homework PNG downloaded!');
     }
 
+    function numericSubjectMark(value, maximum) {
+      if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+      const score = Number(value);
+      return Number.isFinite(score) && score >= 0 && score <= maximum ? score : null;
+    }
+
     function renderMarks(main) {
       const allStudents = toArr(state.school.students).filter((s) => s.status !== 'Left');
       const filteredStudents = allStudents.filter((s) => state.examClass === 'ALL' || s.className === state.examClass);
@@ -3443,7 +3449,7 @@
                   <span class="text-xs font-semibold truncate">${esc(sub)}</span>
                   <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" data-ab-sub="${esc(sub)}" ${canWrite ? '' : 'disabled'} class="px-2 py-1.5 rounded-lg text-[11px] font-extrabold ${isAb ? 'bg-rose-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">AB</button>
-                    <input type="number" min="0" max="${maxMarks}" data-mk="${esc(sub)}" value="${isAb ? '' : (saved[sub] ?? '')}" ${(canWrite && !isAb) ? '' : 'disabled'} placeholder="0-${maxMarks}" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-bold" />
+                    <input type="number" min="0" max="${maxMarks}" data-mk="${esc(sub)}" ${(canWrite && !isAb) ? '' : 'disabled'} placeholder="0-${maxMarks}" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-bold" />
                   </div>
                 </div>
               `;
@@ -3452,6 +3458,12 @@
         </div>
       `;
       main.querySelectorAll('[data-exview]').forEach((b) => b.addEventListener('click', () => { state.examView = b.dataset.exview; renderMarks(main); }));
+      main.querySelectorAll('[data-mk]').forEach(input => {
+        const value = saved[input.dataset.mk];
+        const score = numericSubjectMark(value, maxMarks);
+        if (score !== null) input.value = String(score);
+        else if (value != null && value !== '' && value !== 'AB') input.placeholder = 'Needs review';
+      });
       document.getElementById('exCls')?.addEventListener('change', (e) => { state.examClass = e.target.value; state.examStuKey = ''; renderMarks(main); });
       document.getElementById('exStu')?.addEventListener('change', (e) => { state.examStuKey = e.target.value; renderMarks(main); });
       document.getElementById('exTerm')?.addEventListener('change', (e) => { state.examTerm = e.target.value; renderMarks(main); });
@@ -3473,16 +3485,20 @@
       }));
       document.getElementById('btnSaveMarks')?.addEventListener('click', async () => {
         if (!state.examStuKey) return;
-        const rec = { _locked: isLocked };
+        const changes = {};
         SUBJECTS.forEach((sub) => {
           const abBtn = main.querySelector(`[data-ab-sub="${CSS.escape(sub)}"]`);
           const inp = main.querySelector(`[data-mk="${CSS.escape(sub)}"]`);
-          if (abBtn?.classList.contains('bg-rose-600')) { rec[sub] = 'AB'; }
-          else if (inp && inp.value.trim() !== '') { rec[sub] = Math.min(maxMarks, Math.max(0, Number(inp.value) || 0)); }
+          const absent = abBtn?.classList.contains('bg-rose-600');
+          if (!inp) return;
+          const before = saved[sub] === 'AB' ? 'AB' : numericSubjectMark(saved[sub], maxMarks);
+          const after = absent ? 'AB' : inp.value === '' ? null : Math.min(maxMarks, Math.max(0, Number(inp.value)));
+          if (before !== after) changes[sub] = after;
         });
+        if (!Object.keys(changes).length) { showToast('No marks changed.', 'info'); return; }
         setSyncPill('syncing');
         try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/marks/${state.examStuKey}/${state.examTerm}`), rec);
+          await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/marks/${state.examStuKey}/${state.examTerm}`), changes);
           await writeAudit('SAVE_MARKS', `${state.examStuKey}_${state.examTerm}`);
           showToast('Marks synced live!');
         } catch (err) { showToast(err.message, 'error'); }
@@ -3815,7 +3831,9 @@
         const rec = termObj[term] || {};
         const maxPerSub = getTermMax(term);
         const subs = SUBJECTS.filter((s) => rec[s] !== undefined && rec[s] !== '');
-        const total = subs.reduce((a, s) => a + (rec[s] === 'AB' ? 0 : (Number(rec[s]) || 0)), 0);
+        const scores = subs.map(s => rec[s] === 'AB' ? 0 : numericSubjectMark(rec[s], maxPerSub));
+        const needsReview = scores.includes(null);
+        const total = scores.reduce((sum, score) => sum + (score ?? 0), 0);
         const max = subs.length * maxPerSub;
         const pct = max ? (total / max) * 100 : 0;
         return `
@@ -3823,16 +3841,23 @@
             <div class="flex justify-between items-center pb-2 border-b border-slate-100 dark:border-slate-800">
               <h3 class="text-sm font-bold">${esc(term)}</h3>
               <div class="flex items-center gap-2">
-                <span class="text-xs font-extrabold text-emerald-600">${pct.toFixed(1)}% • Grade ${gradeFor(pct)}</span>
+                <span class="text-xs font-extrabold text-emerald-600">${needsReview ? 'Needs review' : `${pct.toFixed(1)}% • Grade ${gradeFor(pct)}`}</span>
                 <button type="button" data-parent-card="${esc(term)}" class="px-2 py-1 rounded-lg oxford-btn text-[10px] font-bold">PNG</button>
               </div>
             </div>
             <div class="divide-y divide-slate-100 dark:divide-slate-800 mt-2 text-xs">
-              ${subs.map((s) => `<div class="py-1.5 flex justify-between"><span>${esc(s)}</span><span class="font-bold ${rec[s] === 'AB' ? 'text-rose-600' : ''}">${rec[s] === 'AB' ? 'AB (Absent)' : `${rec[s]} / ${maxPerSub}`}</span></div>`).join('')}
+              ${subs.map((s) => `<div class="py-1.5 flex justify-between"><span>${esc(s)}</span><span data-mark-term="${esc(term)}" data-mark-subject="${esc(s)}" class="font-bold ${rec[s] === 'AB' ? 'text-rose-600' : ''}"></span></div>`).join('')}
             </div>
           </div>
         `;
       }).join('');
+      main.querySelectorAll('[data-mark-subject]').forEach(label => {
+        const term = label.dataset.markTerm;
+        const value = termObj[term][label.dataset.markSubject];
+        const maximum = getTermMax(term);
+        const score = numericSubjectMark(value, maximum);
+        label.textContent = value === 'AB' ? 'AB (Absent)' : score === null ? 'Needs review' : `${score} / ${maximum}`;
+      });
       main.querySelectorAll('[data-parent-card]').forEach((b) => b.addEventListener('click', () => {
         if (stu) shareMarksCardPng(stu, b.dataset.parentCard);
       }));

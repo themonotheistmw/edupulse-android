@@ -159,7 +159,14 @@
             "$studentId": {
               ".read": "(root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused') && (auth != null && (root.child('founders').child(auth.uid).val() === true || (root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && (root.child('user_roles').child(auth.uid).child('role').val() === 'admin' || root.child('user_roles').child(auth.uid).child('role').val() === 'teacher' || root.child('user_roles').child(auth.uid).child('studentId').val() === $studentId))))",
               "$term": {
-                ".write": "(root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused') && (auth != null && (root.child('founders').child(auth.uid).val() === true || (root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && (root.child('user_roles').child(auth.uid).child('role').val() === 'admin' || (root.child('user_roles').child(auth.uid).child('role').val() === 'teacher' && data.child('_locked').val() !== true)))))"
+                ".write": "(root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused') && (auth != null && (root.child('founders').child(auth.uid).val() === true || (root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && (root.child('user_roles').child(auth.uid).child('role').val() === 'admin' || (root.child('user_roles').child(auth.uid).child('role').val() === 'teacher' && data.child('_locked').val() !== true)))))",
+                ".validate": "newData.hasChildren()",
+                "_locked": {
+                  ".validate": "newData.isBoolean()"
+                },
+                "$field": {
+                  ".validate": "$field.matches(/^(English|Math|Science|Social Science|Urdu|Kashmiri|Computer Science|Islamic Studies|Arabic|Alquran)$/) && (newData.val() === 'AB' || (newData.isNumber() && newData.val() >= 0 && newData.val() <= (newData.parent().parent().parent().parent().child('examConfigs').child($term).isNumber() && newData.parent().parent().parent().parent().child('examConfigs').child($term).val() > 0 ? newData.parent().parent().parent().parent().child('examConfigs').child($term).val() : ($term.beginsWith('F') ? 20 : 100))))"
+                }
               }
             }
           },
