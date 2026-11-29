@@ -774,6 +774,7 @@
     // ===================== LIVE FIREBASE SUBSCRIPTIONS =====================
     let liveRenderFramePending = false;
     let liveRenderDeferred = false;
+    const teacherMarksSubscriptions = new Map();
     const mainView = document.getElementById('mainContent');
     function mainViewHasActiveEdits() {
       const active = document.activeElement;
@@ -814,8 +815,41 @@
     function clearUnsubs() {
       state.unsubs.forEach((fn) => { try { fn(); } catch {} });
       state.unsubs = [];
+      for (const stop of teacherMarksSubscriptions.values()) stop();
+      teacherMarksSubscriptions.clear();
       syncReadErrors.clear();
       liveRenderDeferred = false;
+    }
+
+    function syncTeacherMarks(studentIds) {
+      if (state.role !== 'teacher') return;
+      const wanted = new Set(studentIds.filter((id) => {
+        const pupil = state.school.students?.[id];
+        return pupil && teacherMayViewMarksClass(pupil.className);
+      }));
+      for (const [studentId, stop] of teacherMarksSubscriptions) {
+        if (wanted.has(studentId)) continue;
+        stop();
+        teacherMarksSubscriptions.delete(studentId);
+        delete state.school.marks[studentId];
+      }
+      const schoolId = state.schoolId;
+      for (const studentId of wanted) {
+        if (teacherMarksSubscriptions.has(studentId)) continue;
+        teacherMarksSubscriptions.set(studentId, () => {});
+        const stop = onValue(ref(db, `schools_platform_v1/schools/${schoolId}/marks/${studentId}`), (snap) => {
+          if (state.schoolId !== schoolId || !teacherMarksSubscriptions.has(studentId)) return;
+          state.school.marks[studentId] = snap.val() || {};
+          syncReadErrors.delete('marks');
+          scheduleLiveRender();
+        }, () => {
+          const firstFailure = !syncReadErrors.has('marks');
+          syncReadErrors.add('marks');
+          if (state.connected) setSyncPill('connected');
+          if (firstFailure) showToast('Marks could not load for this student. Check your class assignment or sign in again.', 'error');
+        });
+        teacherMarksSubscriptions.set(studentId, stop);
+      }
     }
 
     function subscribeSchool() {
@@ -991,7 +1025,7 @@
         bind('students', 'students');
         bind('timetable', 'timetable');
         bind('attendance', 'attendance');
-        bind('marks', 'marks');
+        if (state.role === 'admin') bind('marks', 'marks');
         bind('staffCheckins', 'staffCheckins');
         bind('examDatesheet', 'examDatesheet');
         bind('studentLeaves', 'studentLeaves');
@@ -1138,6 +1172,13 @@
       const assigned = String(state.school.classTeachers?.[cls] || '').trim();
       if (state.role === 'admin') return { allowed: true, assignedTo: assigned };
       return { allowed: Boolean(assigned) && state.user?.uid === assigned, assignedTo: assigned || 'Unassigned' };
+    }
+
+    function teacherMayViewMarksClass(cls) {
+      if (state.role !== 'teacher') return true;
+      const uid = state.user?.uid;
+      return Boolean(uid && (state.school.classTeachers?.[cls] === uid ||
+        Object.values(state.school.markAssignments?.[cls] || {}).includes(uid)));
     }
 
     function getTeacherDefaultClass(fallback) {
@@ -3392,12 +3433,22 @@
     }
 
     function renderMarks(main) {
-      const allStudents = toArr(state.school.students).filter((s) => s.status !== 'Left');
+      const allStudents = toArr(state.school.students).filter((s) => s.status !== 'Left' && teacherMayViewMarksClass(s.className));
+      const visibleClasses = state.role === 'teacher' ? CLASSES.filter(teacherMayViewMarksClass) : CLASSES;
+      if (state.examClass !== 'ALL' && !visibleClasses.includes(state.examClass)) state.examClass = 'ALL';
       const filteredStudents = allStudents.filter((s) => state.examClass === 'ALL' || s.className === state.examClass);
       if (!filteredStudents.some((s) => s._key === state.examStuKey)) {
         state.examStuKey = filteredStudents[0]?._key || '';
       }
       const activeStu = state.school.students?.[state.examStuKey] || null;
+      if (state.role === 'teacher') {
+        const classForSheet = (state.examClass !== 'ALL' && visibleClasses.includes(state.examClass))
+          ? state.examClass : visibleClasses.find((c) => allStudents.some((s) => s.className === c));
+        const watchedIds = state.examView === 'broadsheet'
+          ? allStudents.filter((s) => s.className === classForSheet).map((s) => s._key)
+          : (activeStu ? [state.examStuKey] : []);
+        syncTeacherMarks(watchedIds);
+      }
       const maxMarks = getTermMax(state.examTerm);
       const saved = state.school.marks?.[state.examStuKey]?.[state.examTerm] || {};
       const isLocked = saved._locked === true;
@@ -3526,7 +3577,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <select id="exCls" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">
                 <option value="ALL">All Classes</option>
-                ${CLASSES.map((c) => `<option value="${c}" ${state.examClass === c ? 'selected' : ''}>${c}</option>`).join('')}
+                ${visibleClasses.map((c) => `<option value="${c}" ${state.examClass === c ? 'selected' : ''}>${c}</option>`).join('')}
               </select>
               <select id="exStu" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">
                 ${filteredStudents.map((s) => `<option value="${esc(s._key)}" ${state.examStuKey === s._key ? 'selected' : ''}>${esc(s.name)} (${esc(s.className)})</option>`).join('')}

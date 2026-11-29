@@ -118,6 +118,18 @@ test('subject-assigned teachers can write one mark but cannot assign themselves 
   await assertFails(set(at('teacherA', 'markAssignments/4th/Math'), 'teacherA'));
 });
 
+test('school-wide marks reads are admin-only; teachers and parents are scoped to students', async () => {
+  await assertSucceeds(get(at('principal', 'marks')));
+  await assertSucceeds(get(at('founder', 'marks')));
+  await assertFails(get(at('teacherA', 'marks')));
+  await assertSucceeds(get(at('teacherA', 'marks/stuA')));
+  await assertFails(get(at('teacherA', 'marks/stuB')));
+  await assertSucceeds(get(at('teacherB', 'marks/stuB')));
+  await assertFails(get(at('parentA', 'marks')));
+  await assertSucceeds(get(at('parentA', 'marks/stuA')));
+  await assertFails(get(at('parentA', 'marks/stuB')));
+});
+
 test('a teacher can create an attributed diary entry but cannot impersonate a colleague', async () => {
   const diary = {
     id: 'new-diary',
