@@ -3868,9 +3868,9 @@
           const active = btn.dataset.loginRole === role;
           btn.className = `login-role-pill py-2 rounded-lg text-[11px] font-bold transition ${active ? 'bg-[#0B1F3A] text-[#F9E6A7] shadow-sm' : 'text-slate-600 dark:text-slate-300'}`;
         });
-        const isStaffName = (role === 'teacher' || role === 'accountant');
-        document.getElementById('loginStaffNameLabel').textContent = role === 'accountant' ? 'Accountant Name' : 'Teacher Name';
-        document.getElementById('loginTeacherName').placeholder = role === 'accountant' ? 'Enter accountant name' : 'Enter your name';
+        const isStaffName = (role === 'admin' || role === 'teacher' || role === 'accountant');
+        document.getElementById('loginStaffNameLabel').textContent = role === 'admin' ? 'Administrator Name' : role === 'accountant' ? 'Accountant Name' : 'Teacher Name';
+        document.getElementById('loginTeacherName').placeholder = role === 'admin' ? 'Enter administrator name' : role === 'accountant' ? 'Enter accountant name' : 'Enter your name';
         document.getElementById('loginTeacherGroup').classList.toggle('hidden', !isStaffName);
         document.getElementById('loginAdmGroup').classList.toggle('hidden', role !== 'parent');
         document.getElementById('loginTeacherName').required = isStaffName;
@@ -3888,7 +3888,9 @@
         if (!sc) { err.textContent = 'Enter your School Code.'; err.classList.remove('hidden'); return; }
         let authEmail = '';
         if (selectedLoginRole === 'admin') {
-          authEmail = `admin.${sc}@edupulse.app`;
+          const name = slugify(document.getElementById('loginTeacherName').value);
+          if (!name) { err.textContent = 'Enter your Administrator Name.'; err.classList.remove('hidden'); return; }
+          authEmail = `admin.${sc}.${name}@edupulse.app`;
         } else if (selectedLoginRole === 'accountant') {
           const aName = slugify(document.getElementById('loginTeacherName').value);
           if (!aName) { err.textContent = 'Enter your Accountant Name.'; err.classList.remove('hidden'); return; }
