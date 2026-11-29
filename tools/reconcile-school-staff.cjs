@@ -1,6 +1,8 @@
 // EduPulse orphaned login recovery. PREVIEW by default; no live changes without --apply.
 // Usage: FIREBASE_DATABASE_URL=... node tools/reconcile-school-staff.cjs --school=ABMT-01
-// Recover: ... --school=ABMT-01 --email=teacher.abmt01.name@edupulse.app --role=teacher --uid=UID --apply --confirm=ABMT-01
+// To inspect individual UIDs privately: add --show-details to the read-only preview.
+// Recover an existing named admin/teacher/accountant account with its verified UID:
+// ... --school=ABMT-01 --email=admin.abmt01.name@edupulse.app --role=admin --uid=UID --apply --confirm=ABMT-01
 // Optional --reset-pin prints a random new PIN privately in Cloud Shell.
 'use strict';
 const {initializeApp,deleteApp}=require('firebase-admin/app');
@@ -10,6 +12,7 @@ const {randomInt}=require('node:crypto');
 const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
+const {expectedRole}=require('./staff-login-identity.cjs');
 
 const PROJECT='edupulse-mw';
 const FOUNDER='mehrajwani771@gmail.com';
@@ -21,9 +24,6 @@ if(!process.env.FIREBASE_DATABASE_URL)throw Error('Set FIREBASE_DATABASE_URL.');
 const apply=flags.has('--apply');
 if(apply && args.confirm!==schoolId)throw Error('Apply requires --confirm='+schoolId);
 
-function slug(s){return String(s).toLowerCase().replace(/[^a-z0-9]/g,'');}
-const prefixByRole={admin:`admin.${slug(schoolId)}@edupulse.app`,teacher:`teacher.${slug(schoolId)}.`,accountant:`accountant.${slug(schoolId)}.`};
-function expectedRole(email){const e=email.toLowerCase();if(e===prefixByRole.admin)return'admin';if(e.startsWith(prefixByRole.teacher)&&e.endsWith('@edupulse.app'))return'teacher';if(e.startsWith(prefixByRole.accountant)&&e.endsWith('@edupulse.app'))return'accountant';return null;}
 
 async function main(){
  const app=initializeApp({projectId:PROJECT,databaseURL:process.env.FIREBASE_DATABASE_URL});
@@ -38,7 +38,7 @@ async function main(){
     do{
       const page=await auth.listUsers(1000,token);
       for(const user of page.users){
-        const role=expectedRole(user.email||'');if(!role)continue;
+        const role=expectedRole(user.email||'',schoolId);if(!role)continue;
         const current=roleSnapshot[user.uid];
         found.push({email:user.email,uid:user.uid,authDisabled:!!user.disabled,expectedRole:role,
           databaseRole:current?.role||null,assignedSchool:current?.schoolId||null,
@@ -46,12 +46,16 @@ async function main(){
       }
       token=page.pageToken;
     }while(token);
-    console.log(JSON.stringify({schoolId,founderVerified:true,staffLogins:found,studentRecordsUnchanged:true},null,2));
+    const counts={READY:0,MISSING_ROLE:0,OTHER_SCHOOL:0,ROLE_MISMATCH:0};
+    found.forEach(record=>{counts[record.status]++;});
+    console.log(JSON.stringify({schoolId,founderVerified:true,totalStaffAuthAccounts:found.length,counts,studentRecordsUnchanged:true},null,2));
+    if(flags.has('--show-details')) console.log(JSON.stringify({staffLogins:found},null,2));
+    else console.log('Use --show-details only in your private Cloud Shell to see emails and UIDs for recovery.');
     console.log('READ-ONLY PREVIEW. Nothing changed.');return;
   }
   const email=String(args.email||'').toLowerCase();
   const requestedRole=args.role, requestedUid=args.uid;
-  if(!['admin','teacher','accountant'].includes(requestedRole)||expectedRole(email)!==requestedRole)throw Error('Role does not match school login naming.');
+  if(!['admin','teacher','accountant'].includes(requestedRole)||expectedRole(email,schoolId)!==requestedRole)throw Error('Role does not match school login naming.');
   if(!requestedUid||!/^[A-Za-z0-9_-]{8,128}$/.test(requestedUid))throw Error('Pass the exact UID from the preview using --uid=...');
   if(email===FOUNDER||requestedUid===owner.uid)throw Error('Founder account is protected.');
   const account=await auth.getUserByEmail(email);
@@ -65,8 +69,9 @@ async function main(){
   fs.mkdirSync(backupDir,{recursive:true,mode:0o700});
   const backupFile=path.join(backupDir,`staff-role-${schoolId}-${Date.now()}.json`);
   fs.writeFileSync(backupFile,JSON.stringify({schoolId,email,uid:account.uid,previousRole:existing||null,operator:owner.uid},null,2),{mode:0o600,flag:'wx'});
-  const displayName=args.name||account.displayName||existing?.displayName||requestedRole;
-  const nextRole={...existing,role:requestedRole,schoolId,displayName,assignedAt:Date.now()};
+  const identifier=email.split('@')[0].split('.')[2]||'';
+  const displayName=args.name||account.displayName||existing?.displayName||identifier||requestedRole;
+  const nextRole={...existing,role:requestedRole,schoolId,loginEmail:email,displayName,assignedAt:Date.now()};
   const audit=db.ref(`schools_platform_v1/schools/${schoolId}/auditLogs`).push();
   await audit.set({actorUid:owner.uid,actorEmail:FOUNDER,role:'founder',action:'RESTORE_EXISTING_STAFF_LOGIN',target:account.uid,
     details:{email,role:requestedRole,pinResetRequested:flags.has('--reset-pin')},status:'started',recordedAt:Date.now()});

@@ -1236,6 +1236,19 @@
     }
 
     async function issueSchoolLogin(email, password, roleRecord) {
+      // Verify Founder authority before creating an Auth account. The Auth
+      // account and database role cannot be created in one atomic operation.
+      const issuingUid = state.user?.uid;
+      if (!issuingUid || auth.currentUser?.uid !== issuingUid) {
+        throw Error('Founder session changed. Sign in again before creating a school login.');
+      }
+      if (!roleRecord?.schoolId || !['admin', 'teacher', 'accountant', 'parent'].includes(roleRecord.role)) {
+        throw Error('Choose a valid school and role before creating an account.');
+      }
+      const founderAccess = await get(ref(db, 'founders/' + issuingUid));
+      if (founderAccess.val() !== true) {
+        throw Error('Founder verification failed. No Authentication account was created.');
+      }
       const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:';
       const key = '?key=' + encodeURIComponent(firebaseConfig.apiKey);
       const request = (operation, body) => fetch(endpoint + operation + key, {
@@ -1283,8 +1296,8 @@
           <div class="bg-amber-50 rounded-2xl border border-amber-200 p-4 space-y-2"><h3 class="text-sm font-bold">Private Passcode Vault</h3><p class="text-xs">Unlock to view saved new passcodes. Existing Firebase passwords cannot be retrieved.</p><button id="btnUnlockVault" type="button" class="px-4 py-2 rounded-xl oxford-btn text-xs font-bold">Unlock / Set Vault Passphrase</button></div>
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-4">
             <div>
-              <h3 class="text-base font-bold">Create School Login Passcode (Admin / Teacher / Student)</h3>
-              <p class="text-xs text-slate-500 mt-0.5">Creates a secure Firebase Auth login directly from here (no Firebase Console needed). Passcodes must be at least 6 digits. Copy or print newly issued passcodes during this session. Signing out or reloading clears them.</p>
+              <h3 class="text-base font-bold">Create School Login Passcode (Admin / Accountant / Teacher / Parent)</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Creates a Firebase Auth account and its school role together. Use a unique 6–12 digit PIN. Existing Auth accounts without roles need supervised recovery; do not create duplicates. Copy or print newly issued passcodes during this session.</p>
             </div>
             <form id="formAssignRole" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <select id="roleSchool" required class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold">
@@ -1300,7 +1313,7 @@
               <input id="rolePasscode" type="password" inputmode="numeric" minlength="6" required placeholder="6+ digit passcode" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono" />
               <button id="btnCreateLogin" type="submit" class="px-4 py-2.5 rounded-xl oxford-btn text-sm font-semibold">Create Login</button>
             </form>
-            <p id="roleHintLine" class="text-[11px] text-slate-500">Enter a unique Admin name to appoint an administrator. This creates a named login; existing legacy Admin usernames are not reused. For Accountant or Teacher, enter their exact Name. For Student/Parent, enter exact Admission No.</p>
+            <p id="roleHintLine" class="text-[11px] text-slate-500">Enter a unique Admin name to appoint an administrator. No school receives an admin automatically. For Accountant or Teacher, enter their exact name. For Parent, enter exact Admission No. Existing logins missing from this list require supervised role reconciliation.</p>
           </div>
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-3">
@@ -1343,7 +1356,7 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                  ${filtered.length === 0 ? `<tr><td colspan="5" class="py-8 text-center text-slate-400">No school logins created yet.</td></tr>` : filtered.map((r) => {
+                  ${filtered.length === 0 ? `<tr><td colspan="5" class="py-8 text-center text-slate-400">No assigned school roles in this view. Authentication accounts may still exist; ask for supervised recovery before recreating them.</td></tr>` : filtered.map((r) => {
                     const vaultRec = state.issuedPasscodes?.[r.uid];
                     const pin = vaultRec?.passcode || '';
                     const shown = state.revealedUids.has(r.uid);
@@ -1526,8 +1539,8 @@
         const passcode = document.getElementById('rolePasscode').value.trim();
         const btn = document.getElementById('btnCreateLogin');
 
-        if (!schoolId || passcode.length < 6) {
-          showToast('Passcode must be at least 6 characters.', 'error');
+        if (!schoolId || !/^\d{6,12}$/.test(passcode)) {
+          showToast('Enter a numeric PIN containing 6–12 digits.', 'error');
           return;
         }
         if ((role === 'admin' || role === 'teacher' || role === 'accountant' || role === 'parent') && !identifier) {
@@ -1570,7 +1583,7 @@
           showToast(`Login created! Ready to sign in on the School App.`);
         } catch (err) {
           if (err.code === 'auth/email-already-in-use') {
-            showToast('This Firebase login already exists but may have no school role. Do not create a duplicate: use the existing-account recovery tool in Cloud Shell.', 'error');
+            showToast('This Auth account already exists. It may be missing its school role. Do not create a duplicate; use the supervised staff recovery tool in Cloud Shell.', 'error');
           } else {
             showSyncError(err.message);
           }

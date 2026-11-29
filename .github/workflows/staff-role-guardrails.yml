@@ -1,0 +1,27 @@
+name: EduPulse offline role and rule checks
+
+on:
+  pull_request:
+    paths:
+      - 'founder/web/index.html'
+      - 'firebase/database.rules.json'
+      - 'tools/staff-login-identity.cjs'
+      - 'tools/reconcile-school-staff.cjs'
+      - 'tools/staff-role-guardrails.test.cjs'
+      - '.github/workflows/staff-role-guardrails.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run offline role and rules guardrails
+        run: node --test tools/staff-role-guardrails.test.cjs
