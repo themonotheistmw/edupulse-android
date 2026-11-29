@@ -16,13 +16,19 @@ android {
         ]
         minSdk 24
         targetSdk 34
-        versionCode 18
-        versionName "3.2.6"
+        versionCode 19
+        versionName "3.2.7"
 
     }
 
     if (founderEdition) {
-        sourceSets.main.assets.srcDirs = [rootProject.file('founder/web')]
+        def workspaceAssets = layout.buildDirectory.dir('generated/founderAssets')
+        def prepareWorkspace = tasks.register('prepareFounderWorkspace', Sync) {
+            from(rootProject.file('app/src/main/assets')) { into 'workspace' }
+            into workspaceAssets
+        }
+        sourceSets.main.assets.srcDirs = [rootProject.file('founder/web'), workspaceAssets]
+        tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn prepareWorkspace }
     }
 
     signingConfigs {

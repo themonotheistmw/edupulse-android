@@ -103,7 +103,7 @@
           <span>Sign In</span>
         </button>
 
-        <p class="text-center text-[11px] text-slate-400 pt-1">EduPulse v3.2.6 • School ERP</p>
+        <p class="text-center text-[11px] text-slate-400 pt-1">EduPulse v3.2.7 • School ERP</p>
       </form>
     </div>
   </section>
@@ -483,8 +483,9 @@
     const runTransaction = (r, fn) => r.transaction(fn);
     const serverTimestamp = () => firebase.database.ServerValue.TIMESTAMP;
 
-    const APP_VERSION = window.AndroidBridge?.installedVersion?.() || '3.2.6';
-    if (typeof watchSchoolReleases === 'function') watchSchoolReleases(APP_VERSION);
+    const founderWorkspace = location.pathname?.endsWith('/workspace/index.html') === true;
+    const APP_VERSION = window.AndroidBridge?.installedVersion?.() || '3.2.7';
+    if (!founderWorkspace && typeof watchSchoolReleases === 'function') watchSchoolReleases(APP_VERSION);
     const CLASSES = ['Nursery', 'LKG', 'UKG', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
     const SUBJECTS = ['English', 'Math', 'Science', 'Social Science', 'Urdu', 'Kashmiri', 'Computer Science', 'Islamic Studies', 'Arabic', 'Alquran'];
     const TERMS = ['F1', 'F2', 'F3', 'Term 1', 'Term 2'];
@@ -703,7 +704,7 @@
       try {
         await push(ref(db, `schools_platform_v1/schools/${state.schoolId}/auditLogs`), {
           actorUid: state.user.uid,
-          role: state.role,
+          role: founderWorkspace ? 'founder' : state.role,
           action,
           target,
           details,
@@ -730,9 +731,39 @@
         err.textContent = 'School access was revoked. Contact your school administrator.';
         err.classList.remove('hidden');
       };
-      state.unsubs.push(onValue(ref(db, `${base}/status`), (snap) => {
-        if (snap.val() === 'Paused') showPaused();
-      }, showPaused));
+      if (founderWorkspace) {
+        const leave = () => location.replace('../index.html');
+        state.unsubs.push(onValue(ref(db, 'founders/' + state.user.uid), snap => {
+          if (snap.val() !== true) leave();
+        }, leave));
+        state.unsubs.push(onValue(ref(db, base + '/name'), snap => {
+          if (!snap.exists()) leave();
+        }, leave));
+      } else {
+        state.unsubs.push(onValue(ref(db, `${base}/status`), snap => {
+          if (snap.val() === 'Paused') showPaused();
+        }, showPaused));
+        const accessChanged = async () => {
+          clearUnsubs();
+          await signOut(auth);
+          const err = document.getElementById('loginError');
+          err.textContent = 'Your school access changed. Sign in again with the details from your Founder.';
+          err.classList.remove('hidden');
+        };
+        state.unsubs.push(onValue(ref(db, 'user_roles/' + state.user.uid), snap => {
+          const next = snap.val();
+          if (!next?.schoolId || !['admin', 'teacher', 'accountant', 'parent'].includes(next.role) || (next.role === 'parent' && !next.studentId)) {
+            accessChanged();
+          } else if (next.schoolId !== state.schoolId || next.role !== state.role || (next.studentId || '') !== state.studentId) {
+            clearUnsubs();
+            document.getElementById('appShell').classList.add('hidden');
+            location.reload();
+          } else if (state.displayName !== (next.displayName || '')) {
+            state.displayName = next.displayName || '';
+            renderApp();
+          }
+        }, accessChanged));
+      }
 
       state.unsubs.push(onValue(ref(db, '.info/connected'), (snap) => {
         state.connected = Boolean(snap.val());
@@ -935,7 +966,7 @@
       const name = state.school.name || state.schoolId || 'EduPulse';
       document.getElementById('schoolAvatar').textContent = name.charAt(0).toUpperCase();
       document.getElementById('headerSchoolName').textContent = name;
-      document.getElementById('headerRolePill').textContent = state.role === 'admin' ? 'Principal' : state.role === 'accountant' ? (state.displayName || 'Accountant') : state.role === 'teacher' ? (state.displayName || 'Teacher') : 'Parent';
+      document.getElementById('headerRolePill').textContent = founderWorkspace ? 'Founder' : state.role === 'admin' ? 'Principal' : state.role === 'accountant' ? (state.displayName || 'Accountant') : state.role === 'teacher' ? (state.displayName || 'Teacher') : 'Parent';
       renderBottomNav();
 
       const main = document.getElementById('mainContent');
@@ -2276,7 +2307,7 @@
             <div class="rounded-3xl oxford-bg p-5 text-white shadow-xl border-2 border-[#D4AF37]">
               <div class="flex items-start justify-between gap-2">
                 <div>
-                  <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/60 text-[10px] font-bold uppercase tracking-wider text-[#F5D77F]">Principal's Command Desk</span>
+                  <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/60 text-[10px] font-bold uppercase tracking-wider text-[#F5D77F]">${founderWorkspace ? 'Founder school workspace' : "Principal's Command Desk"}</span>
                   <h2 class="text-xl font-extrabold mt-1.5 tracking-tight">${esc(state.school.name || 'School Dashboard')}</h2>
                   <p class="text-xs text-slate-300 mt-0.5">${esc(state.school.meta || todayIST())}</p>
                 </div>
@@ -3856,7 +3887,16 @@
         showToast('Printable file downloaded — open it in Chrome to Print / Save PDF!');
       });
 
-      document.getElementById('btnSignOut').addEventListener('click', async () => { clearUnsubs(); await signOut(auth); });
+      const exitButton = document.getElementById('btnSignOut');
+      if (founderWorkspace) {
+        exitButton.textContent = 'Back to Founder';
+        exitButton.setAttribute('aria-label', 'Back to Founder');
+      }
+      exitButton.addEventListener('click', async () => {
+        clearUnsubs();
+        if (founderWorkspace) location.replace('../index.html');
+        else await signOut(auth);
+      });
 
       let selectedLoginRole = 'admin';
       function slugify(val) {
@@ -3870,7 +3910,7 @@
         });
         const isStaffName = (role === 'admin' || role === 'teacher' || role === 'accountant');
         document.getElementById('loginStaffNameLabel').textContent = role === 'admin' ? 'Administrator Name' : role === 'accountant' ? 'Accountant Name' : 'Teacher Name';
-        document.getElementById('loginTeacherName').placeholder = role === 'admin' ? 'Enter administrator name' : role === 'accountant' ? 'Enter accountant name' : 'Enter your name';
+        document.getElementById('loginTeacherName').placeholder = 'Enter name or assigned login email';
         document.getElementById('loginTeacherGroup').classList.toggle('hidden', !isStaffName);
         document.getElementById('loginAdmGroup').classList.toggle('hidden', role !== 'parent');
         document.getElementById('loginTeacherName').required = isStaffName;
@@ -3887,7 +3927,11 @@
         const pass = document.getElementById('loginPasscode').value.trim();
         if (!sc) { err.textContent = 'Enter your School Code.'; err.classList.remove('hidden'); return; }
         let authEmail = '';
-        if (selectedLoginRole === 'admin') {
+        const staffLogin = document.getElementById('loginTeacherName').value.trim().toLowerCase();
+        const emailParts = staffLogin.match(/^(admin|teacher|accountant)\.([a-z0-9]+)(?:\.[a-z0-9]+)?@edupulse\.app$/);
+        if (selectedLoginRole !== 'parent' && emailParts && emailParts[2] === sc) {
+          authEmail = staffLogin;
+        } else if (selectedLoginRole === 'admin') {
           const name = slugify(document.getElementById('loginTeacherName').value);
           if (!name) { err.textContent = 'Enter your Administrator Name.'; err.classList.remove('hidden'); return; }
           authEmail = `admin.${sc}.${name}@edupulse.app`;
@@ -4134,6 +4178,7 @@
 
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
+        if (founderWorkspace) { location.replace('../index.html'); return; }
         state.user = null; clearUnsubs(); clearTimeout(appSheetTimer); diaryDrafts.clear();
         document.getElementById('sheetStatus').textContent = '';
         state.school = JSON.parse(emptySchoolState);
@@ -4146,23 +4191,36 @@
         return;
       }
       try {
-        const roleSnap = await get(ref(db, `user_roles/${user.uid}`));
-        const roleData = roleSnap.val();
-        if (!roleData?.schoolId || !['admin', 'teacher', 'accountant', 'parent'].includes(roleData.role) || (roleData.role === 'parent' && !roleData.studentId)) {
-          await signOut(auth);
-          const err = document.getElementById('loginError');
-          err.textContent = 'No school role assigned to this account yet. Ask your Founder to assign your role.';
-          err.classList.remove('hidden');
-          return;
+        let roleData;
+        if (founderWorkspace) {
+          const schoolId = new URLSearchParams(location.search).get('school');
+          const founder = await get(ref(db, 'founders/' + user.uid));
+          if (founder.val() !== true || !schoolId || /[.#$\[\]\/\x00-\x1f\x7f]/.test(schoolId)) {
+            location.replace('../index.html'); return;
+          }
+          const name = await get(ref(db, `schools_platform_v1/schools/${schoolId}/name`));
+          if (!name.exists()) { location.replace('../index.html'); return; }
+          roleData = {role: 'admin', displayName: 'Founder', schoolId};
+        } else {
+          const roleSnap = await get(ref(db, `user_roles/${user.uid}`));
+          roleData = roleSnap.val();
+          if (!roleData?.schoolId || !['admin', 'teacher', 'accountant', 'parent'].includes(roleData.role) || (roleData.role === 'parent' && !roleData.studentId)) {
+            await signOut(auth);
+            const err = document.getElementById('loginError');
+            err.textContent = 'No school role assigned to this account yet. Ask your Founder to assign your role.';
+            err.classList.remove('hidden');
+            return;
+          }
+          const statusSnap = await get(ref(db, `schools_platform_v1/schools/${roleData.schoolId}/status`));
+          if (statusSnap.val() === 'Paused') {
+            await signOut(auth);
+            const err = document.getElementById('loginError');
+            err.textContent = 'This school workspace is currently paused.';
+            err.classList.remove('hidden');
+            return;
+          }
         }
-        const statusSnap = await get(ref(db, `schools_platform_v1/schools/${roleData.schoolId}/status`));
-        if (statusSnap.val() === 'Paused') {
-          await signOut(auth);
-          const err = document.getElementById('loginError');
-          err.textContent = 'This school workspace is currently paused.';
-          err.classList.remove('hidden');
-          return;
-        }
+        if (auth.currentUser !== undefined && auth.currentUser?.uid !== user.uid) return;
         state.user = user;
         state.role = roleData.role;
         state.schoolId = roleData.schoolId;

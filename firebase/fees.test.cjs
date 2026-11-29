@@ -17,6 +17,22 @@ async function run() {
       founder_passcode_vault:{fixture:true}
     }));
     const acct=env.authenticatedContext('a').database(), owner=env.authenticatedContext('owner').database();
+    const teacherClient = env.authenticatedContext('teacher').database();
+    await owner.ref('user_roles/admin').remove();
+    const teacherName = teacherClient.ref(path + '/name');
+    let release, rejectUpdate;
+    const received = new Promise((resolve, reject) => { release = resolve; rejectUpdate = reject; });
+    const timer = setTimeout(() => rejectUpdate(Error('School listener timed out')), 10000);
+    const listen = teacherName.on('value', snap => {
+      if (snap.val() === 'Updated school') release();
+    }, rejectUpdate);
+    try {
+      await owner.ref(path + '/name').set('Updated school');
+      await received;
+    } finally { clearTimeout(timer); teacherName.off('value', listen); }
+    await owner.ref(path + '/timetable/8th/Mon/P1').set({subject:'Math', teacher:'Example'});
+    assert.equal((await teacherClient.ref(path + '/timetable/8th/Mon/P1/subject').get()).val(), 'Math');
+    await owner.ref('user_roles/admin').set({role:'admin', schoolId:'A', displayName:'Appointed admin'});
     const post=(db,actor,details)=>ctx.postSchoolFee(db,'A','s',details,actor,'2026-11-27');
     const req=(id,rupees)=>({id,type:'PAYMENT',amountPaise:rupees*100});
     for (const db of [acct,owner,env.unauthenticatedContext().database()]) {
