@@ -1,18 +1,41 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-async function test(file,school){
+async function test(file,school,workspace=false){
  const html=fs.readFileSync(file,'utf8');
  const shell=html.slice(0,html.indexOf('<script src="https://www.gstatic.com'));
  const ids=new Map(),roles=[];
- const make=()=>({value:'',dataset:{}, events:{},replaceChildren(){},style:{},classList:{add(){},remove(){},toggle(){}},addEventListener(n,cb){this.events[n]=cb;}});
+ const make=()=>({value:'',dataset:{}, events:{},setAttribute(){},replaceChildren(){},style:{},classList:{add(){},remove(){},toggle(){}},addEventListener(n,cb){this.events[n]=cb;}});
  for(const m of shell.matchAll(/\bid="([^"]+)"/g))ids.set(m[1],make());
  for(const m of shell.matchAll(/data-login-role="([^"]+)"/g)){const e=make();e.dataset.loginRole=m[1];roles.push(e);}
  const document={getElementById:k=>ids.get(k)||null,documentElement:make(),querySelectorAll:k=>k==='.login-role-pill'?roles:[]};
  let attempt,authChange,signOuts=0; const fixture=new Map();
  const auth={signOut:async()=>{signOuts++;await authChange(null);},onAuthStateChanged:fn=>{authChange=fn;return fn(null)},signInWithEmailAndPassword:async(e,p)=>{attempt=[e,p];throw Error('test login failure')}};
- const firebase={apps:[],initializeApp:()=>({}),auth:()=>auth,database:()=>({ref:path=>({once:async()=>({val:()=>fixture.get(path)})})})};
- const ctx=vm.createContext({document,firebase,clearTimeout,setTimeout,tailwind:{},location:{protocol:'https:',origin:'https://test.local'},localStorage:{getItem(){}},console});ctx.window=ctx;
+ const listeners = new Map(), reads = [];
+ const firebase={apps:[],initializeApp:()=>({}),auth:()=>auth,database:()=>({ref:path=>({
+   on:(event,fn)=>{listeners.set(path,fn);return fn;},off:()=>listeners.delete(path),
+   once:async()=>{reads.push(path);return {val:()=>fixture.get(path),exists:()=>fixture.has(path)};}
+ })})};
+ let redirected, reloaded=false;
+ const ctx=vm.createContext({document,firebase,URLSearchParams,clearTimeout,setTimeout,tailwind:{},location:{protocol:'https:',origin:'https://test.local',pathname:workspace?'/assets/workspace/index.html':'/assets/index.html',search:'?school=A',replace:url=>{redirected=url},reload:()=>{reloaded=true}},localStorage:{getItem(){}},console});ctx.window=ctx;
  const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
  for(const js of scripts)vm.runInContext(js,ctx,{filename:file});
+ if(workspace){
+  vm.runInContext('renderApp=()=>{};',ctx);
+  fixture.set('schools_platform_v1/schools/A/name','Test school');
+  await authChange({uid:'owner'});
+  assert.equal(redirected,'../index.html');
+  assert.equal(listeners.size,0);
+  redirected=null; reads.length=0;
+  fixture.set('founders/owner',true);
+  await authChange({uid:'owner'});
+  assert.equal(redirected,null);
+  assert.equal(vm.runInContext('state.schoolId',ctx),'A');
+  assert(!reads.includes('user_roles/owner'));
+  assert(listeners.has('schools_platform_v1/schools/A/staff'));
+  listeners.get('founders/owner')({val:()=>false});
+  assert.equal(redirected,'../index.html');
+  console.log('Founder workspace checks ownership, needs no school role and observes revocation');
+  return;
+ }
  if(school){
   assert(roles.length===4);
   for(const b of roles){
@@ -46,6 +69,15 @@ async function test(file,school){
   assert.equal(ids.get('dCw').value,'Subtract fractions');
   vm.runInContext("state.diaryClass='8th'; renderDiary(testPanel)",ctx);
   assert.equal(ids.get('dCw').value,'');
+  vm.runInContext('renderApp=()=>{};',ctx);
+  fixture.set('schools_platform_v1/schools/TEST-01/status','Active');
+  await authChange({uid:'test'});
+  const onRole=listeners.get('user_roles/test');
+  onRole({val:()=>({schoolId:'TEST-01',role:'teacher',displayName:'Renamed'})});
+  assert.equal(vm.runInContext('state.displayName',ctx),'Renamed');
+  onRole({val:()=>({schoolId:'TEST-01',role:'admin'})});
+  assert(reloaded);
+  assert.equal(listeners.size,0);
  }else{
   ids.get('founderEmail').value='founder@example.test';ids.get('founderPassword').value='testonly';
   await ids.get('formFounderLogin').events.submit({preventDefault(){}});
@@ -54,4 +86,4 @@ async function test(file,school){
  }
  console.log(file+': startup and sign-in handlers passed');
 }
-(async()=>{await test('app/src/main/assets/index.html',true); await test('founder/web/index.html',false);})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{await test('app/src/main/assets/index.html',true); await test('founder/web/index.html',false); await test('app/src/main/assets/index.html',true,true);})().catch(e=>{console.error(e);process.exitCode=1});
