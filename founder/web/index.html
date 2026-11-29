@@ -1271,7 +1271,7 @@
               <input id="rolePasscode" type="password" inputmode="numeric" minlength="6" required placeholder="6+ digit passcode" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono" />
               <button id="btnCreateLogin" type="submit" class="px-4 py-2.5 rounded-xl oxford-btn text-sm font-semibold">Create Login</button>
             </form>
-            <p id="roleHintLine" class="text-[11px] text-slate-500">For Principal/Admin, leave the 3rd box blank (signs in with School Code + Passcode). For Accountant or Teacher, enter their exact Name. For Student/Parent, enter exact Admission No.</p>
+            <p id="roleHintLine" class="text-[11px] text-slate-500">Only one legacy Admin username exists per school. The name field is not used for Admin; use a staff recovery/transfer workflow to replace an existing Admin. For Accountant or Teacher, enter their exact Name. For Student/Parent, enter exact Admission No.</p>
           </div>
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-3">
@@ -1474,6 +1474,19 @@
         });
       });
 
+      const roleSelector = document.getElementById('roleType');
+      const roleNameInput = document.getElementById('roleIdentifier');
+      const syncRoleName = () => {
+        const admin = roleSelector?.value === 'admin';
+        if (roleNameInput) {
+          roleNameInput.disabled = admin;
+          if (admin) roleNameInput.value = '';
+          roleNameInput.placeholder = admin ? 'Admin uses School Code; name is not used' : 'Exact teacher/accountant name or admission number';
+        }
+      };
+      roleSelector?.addEventListener('change', syncRoleName);
+      syncRoleName();
+
       document.getElementById('formAssignRole')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const schoolId = document.getElementById('roleSchool').value;
@@ -1527,7 +1540,7 @@
           showToast(`Login created! Ready to sign in on the School App.`);
         } catch (err) {
           if (err.code === 'auth/email-already-in-use') {
-            showToast('A login for this Admin/Teacher/Admission No already exists. Use Firebase Authentication to manage the existing account.', 'error');
+            showToast('This Firebase login already exists but may have no school role. Do not create a duplicate: use the existing-account recovery tool in Cloud Shell.', 'error');
           } else {
             showSyncError(err.message);
           }
