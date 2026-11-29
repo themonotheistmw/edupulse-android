@@ -26,6 +26,10 @@ async function test(file,school){
    const name=role==='admin'?'admin.test01.testuser':role==='parent'?'parent.test01.a10':role+'.test01.testuser';
    assert.deepEqual(attempt,[name+'@edupulse.app','123456']);
   }
+  roles.find(b => b.dataset.loginRole === 'admin').events.click();
+  ids.get('loginTeacherName').value='teacher.test01.original@edupulse.app';
+  await ids.get('formLogin').events.submit({preventDefault(){}});
+  assert.deepEqual(attempt,['teacher.test01.original@edupulse.app','123456']);
   assert(ids.get('stuClass').innerHTML.includes('Nursery'));assert(ids.get('stuClass').innerHTML.includes('8th'));
   fixture.set('user_roles/test',{schoolId:'TEST-01',role:'parent'});await authChange({uid:'test'});
   assert.equal(signOuts,1);

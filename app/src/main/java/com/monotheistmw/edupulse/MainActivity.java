@@ -226,7 +226,9 @@ public class MainActivity extends Activity {
     private boolean handleExternalUrl(Uri uri) {
         if (uri == null) return true;
         if ("https".equals(uri.getScheme()) && "appassets.androidplatform.net".equals(uri.getEncodedAuthority())
-                && "/assets/index.html".equals(uri.getPath())) {
+                && ("/assets/index.html".equals(uri.getPath())
+                    || ("com.monotheistmw.edupulse.founder".equals(getPackageName())
+                        && "/assets/workspace/index.html".equals(uri.getPath())))) {
             return false;
         }
         String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";

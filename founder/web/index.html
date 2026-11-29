@@ -45,7 +45,7 @@
             <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center font-extrabold text-lg">EP</div>
             <div>
               <h1 class="text-lg font-extrabold tracking-tight">EduPulse Founder</h1>
-              <p class="text-xs text-[#F5D77F]">Private Multi-School Control • v3.2.6</p>
+              <p class="text-xs text-[#F5D77F]">Private Multi-School Control • v3.2.7</p>
             </div>
           </div>
           <button id="btnLoginTheme" type="button" aria-label="Toggle theme" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition">
@@ -169,6 +169,12 @@
   </div>
 
   <!-- ===================== MODAL: CONFIRM ACTION ===================== -->
+  <dialog id="recordEditor" class="rounded-xl p-5 max-w-sm w-full dark:bg-slate-900 dark:text-white">
+    <form class="space-y-3"><h3 class="font-bold"></h3><div data-fields class="space-y-2"></div>
+      <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+      <button type="submit" class="oxford-btn px-4 py-2 rounded-lg">Save</button>
+    </form>
+  </dialog>
   <div id="modalConfirm" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
       <h3 id="confirmTitle" class="text-base font-bold">Confirm Action</h3>
@@ -258,6 +264,7 @@
     </div>
   </div>
 
+  <script src="school-records.js"></script>
   <script src="school-export.js"></script>
   <script src="session-close.js"></script>
   <script src="fee-posting.js"></script>
@@ -467,7 +474,7 @@
 
     async function pushSchoolToGoogleSheet(code, sc, cfg) {
       const students = toArray(sc.students);
-      const timetable = toArray(sc.timetable);
+      const timetable = founderTimetableRows(sc.timetable);
       const checkins = toArray(sc.staffCheckins);
       const stuMap = Object.fromEntries(students.map((s) => [s._key, s]));
       const payments = [];
@@ -489,7 +496,7 @@
         syncedAtIST: `${todayIST()} ${timeIST()}`,
         students: students.map((s) => [s.admNo || '', s.name || '', s.className || '', s.guardian || '', s.phone || '', Number(s.monthlyFee) || 0, Number(s.feeBalance) || 0, Number(s.totalPaid) || 0, s.receiptNo || '', s.paidDate || '', s.feeStatus || 'Pending']),
         payments,
-        timetable: timetable.map((t) => [t.teacher || '', t.className || '', t.subject || '']),
+        timetable: timetable.map((t) => [t.teacher || '', t.className || '', t.subject || '', t.day || '', t.period || '']),
         attendance
       };
       try {
@@ -600,7 +607,7 @@
     }
 
     function renderOverview(root) {
-      const schoolList = Object.entries(state.schools).map(([code, sc]) => ({ code, ...sc }));
+      const schoolList = Object.entries(state.schools).map(([code, sc]) => ({ ...sc, code }));
       const activeCount = schoolList.filter((s) => s.status !== 'Paused').length;
       const totalStudents = schoolList.reduce((acc, s) => acc + toArray(s.students).length, 0);
       const totalFees = schoolList.reduce((acc, s) => acc + computeSchoolPaymentsTotal(s), 0);
@@ -666,7 +673,7 @@
     }
 
     function renderSchools(root) {
-      const schoolList = Object.entries(state.schools).map(([code, sc]) => ({ code, ...sc }));
+      const schoolList = Object.entries(state.schools).map(([code, sc]) => ({ ...sc, code }));
       root.innerHTML = `
         <div class="space-y-6">
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-4">
@@ -760,7 +767,7 @@
       if (typeof XLSX === 'undefined') { showToast('Excel library not loaded.', 'error'); return; }
       const wb = XLSX.utils.book_new();
       const students = toArray(sc.students);
-      const timetable = toArray(sc.timetable);
+      const timetable = founderTimetableRows(sc.timetable);
       const checkins = toArray(sc.staffCheckins);
       const stuMap = Object.fromEntries(students.map((s) => [s._key, s]));
       const payments = [];
@@ -805,8 +812,8 @@
       wsPay['!cols'] = [{ wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 24 }, { wch: 15 }, { wch: 10 }, { wch: 24 }];
       XLSX.utils.book_append_sheet(wb, wsPay, 'Payment Ledger');
 
-      const ttRows = [['Teacher Name', 'Assigned Class', 'Subject / Period']];
-      timetable.forEach((t) => ttRows.push([t.teacher || '', t.className || '', t.subject || '']));
+      const ttRows = [['Teacher Name', 'Assigned Class', 'Subject', 'Day', 'Period']];
+      timetable.forEach((t) => ttRows.push([t.teacher || '', t.className || '', t.subject || '', t.day || '', t.period || '']));
       const wsTt = XLSX.utils.aoa_to_sheet(ttRows);
       wsTt['!cols'] = [{ wch: 24 }, { wch: 16 }, { wch: 28 }];
       XLSX.utils.book_append_sheet(wb, wsTt, 'Teachers & Timetable');
@@ -831,9 +838,9 @@
         return;
       }
       const sc = state.schools[state.selectedSchoolCode] || state.schools[codes[0]];
-      const code = sc.code || state.selectedSchoolCode;
+      const code = state.selectedSchoolCode || codes[0];
       const students = toArray(sc.students);
-      const timetable = toArray(sc.timetable);
+      const timetable = founderTimetableRows(sc.timetable);
       const diaries = toArray(sc.diaries);
 
       root.innerHTML = `
@@ -846,8 +853,11 @@
               </select>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
+              ${window.AndroidBridge ? `<a href="workspace/index.html?school=${encodeURIComponent(code)}" class="px-4 py-2 rounded-xl oxford-btn text-sm font-bold">Open school workspace</a>` : ''}
+              <button id="btnSchoolLogins" type="button" class="px-3 py-2 rounded-xl oxford-btn text-xs font-bold">Staff and parent logins</button>
+              <button id="btnEditSchoolProfile" type="button" class="px-3 py-2 rounded-xl oxford-btn text-xs font-bold">Edit school details</button>
               <button id="btnFounderExportExcel" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900 mr-1">Download Excel (.xlsx)</button>
-              ${['students', 'attendance', 'payments', 'timetable', 'diaries'].map((sub) => `
+              ${['students', 'attendance', 'payments', 'timetable', 'diaries', 'records'].map((sub) => `
                 <button type="button" data-sub="${sub}" class="px-3 py-1.5 rounded-xl text-xs font-semibold capitalize transition ${state.inspectorSubtab === sub ? 'oxford-btn' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${sub}</button>
               `).join('')}
             </div>
@@ -857,6 +867,22 @@
         </div>
       `;
 
+      document.getElementById('btnSchoolLogins').onclick = () => {
+        state.roleFilterSchool = code;
+        state.activeTab = 'roles';
+        renderActiveView();
+      };
+      document.getElementById('btnEditSchoolProfile').onclick = async () => {
+        const name = window.prompt('School name', sc.name || '');
+        if (!name?.trim()) return;
+        const meta = window.prompt('Location and academic session', sc.meta || '');
+        if (meta === null) return;
+        try {
+          await update(ref(db, `schools_platform_v1/schools/${code}`), {name: name.trim(), meta: meta.trim()});
+          await writeAudit(code, 'EDIT_SCHOOL_PROFILE', code);
+          showToast('School details saved.');
+        } catch (err) { showSyncError(err.message); }
+      };
       document.getElementById('btnFounderExportExcel')?.addEventListener('click', () => exportFounderSchoolExcel(sc, code));
       document.getElementById('inspectorSchoolSelect')?.addEventListener('change', (e) => {
         state.selectedSchoolCode = e.target.value;
@@ -872,6 +898,7 @@
       else if (state.inspectorSubtab === 'attendance') renderInspectorAttendance(body, code, sc, students);
       else if (state.inspectorSubtab === 'payments') renderInspectorPayments(body, code, sc, students);
       else if (state.inspectorSubtab === 'timetable') renderInspectorTimetable(body, code, timetable);
+      else if (state.inspectorSubtab === 'records') renderFounderRecords(body, code, sc);
       else renderInspectorDiaries(body, code, diaries);
     }
 
@@ -1108,8 +1135,10 @@
           <form id="formAddTt" class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-4 gap-3">
             <input id="ttTeacher" type="text" required placeholder="Teacher full name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
             <select id="ttClass" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">${CLASSES.map((c) => `<option value="${c}">${c}</option>`).join('')}</select>
+            <select id="ttDay" aria-label="Day" class="border rounded p-2">${['Mon','Tue','Wed','Thu','Fri','Sat'].map(day => `<option>${day}</option>`).join('')}</select>
+            <select id="ttPeriod" aria-label="Period" class="border rounded p-2">${[1,2,3,4,5,6,7,8].map(p => `<option>P${p}</option>`).join('')}</select>
             <input id="ttSubject" type="text" required placeholder="Subject / Period" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-            <button type="submit" class="px-4 py-2 rounded-xl oxford-btn text-sm font-semibold">+ Assign Period</button>
+            <button type="submit" class="px-4 py-2 rounded-xl oxford-btn text-sm font-semibold">Save period</button>
           </form>
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
@@ -1128,7 +1157,7 @@
                     <tr>
                       <td class="py-3 px-4 font-semibold">${esc(t.teacher)}</td>
                       <td class="py-3 px-4">${esc(t.className)}</td>
-                      <td class="py-3 px-4 text-xs font-semibold text-emerald-700 dark:text-emerald-300">${esc(t.subject)}</td>
+                      <td class="py-3 px-4 text-xs font-semibold text-emerald-700 dark:text-emerald-300">${esc(t.subject)} · ${esc(t.day || 'Unscheduled')} ${esc(t.period || '')}</td>
                       <td class="py-3 px-4 text-right"><button type="button" data-del-tt="${esc(t._key)}" class="text-xs font-semibold text-rose-600">Remove</button></td>
                     </tr>
                   `).join('')}
@@ -1141,17 +1170,17 @@
 
       document.getElementById('formAddTt')?.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const id = `tt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        const entry = {
-          id,
-          teacher: document.getElementById('ttTeacher').value.trim(),
-          className: document.getElementById('ttClass').value,
-          subject: document.getElementById('ttSubject').value.trim()
-        };
+        const cls = document.getElementById('ttClass').value;
+        const day = document.getElementById('ttDay').value;
+        const period = document.getElementById('ttPeriod').value;
+        const entry = {teacher: document.getElementById('ttTeacher').value.trim(), subject: document.getElementById('ttSubject').value.trim()};
+        const path = [cls, day, period].join('/');
+        const previous = timetable.find(t => t._key === path);
+        if (previous && !window.confirm(`Replace ${previous.subject || 'subject'} for ${cls}, ${day} ${period}?`)) return;
         setSyncState('syncing');
         try {
-          await set(ref(db, `schools_platform_v1/schools/${code}/timetable/${id}`), entry);
-          await writeAudit(code, 'ADD_TIMETABLE', id, entry);
+          await set(ref(db, `schools_platform_v1/schools/${code}/timetable/${path}`), entry);
+          await writeAudit(code, 'SAVE_TIMETABLE', path, entry);
           e.target.reset();
           showToast('Timetable entry saved.');
         } catch (err) {
@@ -1259,7 +1288,7 @@
             </div>
             <form id="formAssignRole" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <select id="roleSchool" required class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold">
-                ${codes.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+                ${codes.map((c) => `<option value="${esc(c)}" ${c === state.roleFilterSchool ? 'selected' : ''}>${esc(c)}</option>`).join('')}
               </select>
               <select id="roleType" required class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
                 <option value="admin">Principal / Admin</option>
@@ -1331,6 +1360,7 @@
                       </td>
                       <td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
                         ${pin ? `<button type="button" data-copy-login="${esc(r.uid)}" class="text-xs font-semibold text-emerald-600 hover:underline">Copy</button>` : ''}
+                        ${['admin', 'teacher', 'accountant'].includes(r.role) ? `<button type="button" data-edit-staff-role="${esc(r.uid)}" class="text-xs font-semibold text-blue-600">Edit staff access</button>` : ''}
                         <button type="button" data-save-pin="${esc(r.uid)}" class="text-xs font-semibold text-blue-600 hover:underline">Save PIN</button>
 
                         ${r.role === 'admin' ? `<button type="button" data-delete-admin="${esc(r.uid)}" class="text-xs font-semibold text-rose-700 hover:underline">Permanent Delete Request</button>` : ''}
@@ -1551,6 +1581,28 @@
         }
       });
 
+      root.querySelectorAll('[data-edit-staff-role]').forEach(button => button.onclick = async () => {
+        const uid = button.dataset.editStaffRole;
+        const before = state.userRoles[uid];
+        if (!before || uid === state.user?.uid) return;
+        const name = window.prompt('Staff display name', before.displayName || '');
+        if (!name?.trim()) return;
+        const role = window.prompt('School access (admin, teacher, or accountant)', before.role)?.trim().toLowerCase();
+        if (!role) return;
+        if (!['admin', 'teacher', 'accountant'].includes(role)) return showToast('Choose admin, teacher, or accountant.', 'error');
+        const loginEmail = before.loginEmail || buildAuthEmail(before.role, before.schoolId, before.role === 'admin' ? '' : before.displayName);
+        try {
+          const target = ref(db, 'user_roles/' + uid);
+          const result = await runTransaction(target, current => {
+            if (!current || current.schoolId !== before.schoolId || current.role !== before.role || current.displayName !== before.displayName) return;
+            return {...current, loginEmail, displayName: name.trim(), role};
+          });
+          if (!result.committed) throw Error('This account changed. Reopen it and try again.');
+          await writeAudit(before.schoolId, 'EDIT_STAFF_ACCESS', uid, {role});
+          showToast('Access saved. Staff can use the login email shown with their existing PIN.');
+        } catch (err) { showSyncError(err.message); }
+      });
+
       root.querySelectorAll('[data-delete-admin]').forEach((button) => button.addEventListener('click', async () => {
         const targetUid = button.dataset.deleteAdmin;
         const target = state.userRoles?.[targetUid];
@@ -1590,6 +1642,7 @@
         const v = state.issuedPasscodes?.[uid] || {};
         const roleLabel = r.role === 'admin' ? 'Admin' : r.role === 'teacher' ? 'Teacher' : 'Student';
         const lines = [`*EduPulse Login (${roleLabel})*`, `School Code: ${r.schoolId || ''}`];
+        if (r.loginEmail && r.role !== 'parent') lines.push(`Login email: ${r.loginEmail}`);
         if (r.role === 'admin') lines.push(`Admin Name: ${r.displayName || ''}`);
         if (r.role === 'teacher' || r.role === 'accountant') lines.push(`Staff Name: ${r.displayName || ''}`);
         if (r.role === 'parent') lines.push(`Admission No: ${r.admNo || ''}`);
