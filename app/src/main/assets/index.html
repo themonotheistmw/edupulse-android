@@ -570,6 +570,16 @@
       return new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' IST';
     }
 
+    function checkinDisplayDate(record) {
+      const stamp = Number(record?.recordedAt);
+      return Number.isFinite(stamp) && stamp > 0 ? new Date(stamp).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : (record?.date || '');
+    }
+
+    function checkinDisplayTime(record) {
+      const stamp = Number(record?.recordedAt);
+      return Number.isFinite(stamp) && stamp > 0 ? new Date(stamp).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' IST' : (record?.time || '');
+    }
+
     function admissionIndexKey(number) {
       // Match the parent-login email identifier so punctuation variants cannot share a login.
       return String(number || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -702,7 +712,7 @@
         Object.entries(state.school.attendance || {}).sort(([a], [b]) => b.localeCompare(a)).forEach(([dt, dayMap]) => {
           Object.entries(dayMap || {}).forEach(([sk, st]) => attendance.push(['Student Attendance', dt, stuMap[sk]?.name || sk, stuMap[sk]?.className || '', st]));
         });
-        checkins.forEach((c) => attendance.push(['Teacher Check-In', c.date || '', c.teacher || '', c.location || '', c.time || '']));
+        checkins.forEach((c) => attendance.push(['Teacher Check-In', checkinDisplayDate(c), c.teacher || '', c.location || '', checkinDisplayTime(c)]));
         const payload = {
           secret: cfg.secret,
           schoolName: state.school.name || state.schoolId,
@@ -2290,7 +2300,7 @@
       let present = 0, absent = 0;
       students.forEach((s) => { if (todayMap[s._key] === 'P') present++; else if (todayMap[s._key] === 'A') absent++; });
       const pct = students.length ? Math.round((present / students.length) * 100) : 0;
-      const checkins = toArr(state.school.staffCheckins).filter((c) => c.date === todayIST());
+      const checkins = toArr(state.school.staffCheckins).filter((c) => checkinDisplayDate(c) === todayIST());
       const msgs = Object.entries(state.school.parentMessages || {}).flatMap(([sid, bag]) => Object.entries(bag || {}).filter(([, m]) => m && typeof m === 'object').map(([mid, m]) => ({ ...m, _key: mid, studentId: sid }))).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
       const openMsgs = msgs.filter((m) => m.status !== 'Replied').length;
       const pendingStuLeaves = Object.values(state.school.studentLeaves || {}).flatMap((bag) => Object.values(bag || {})).filter((l) => l.status === 'Pending').length;
@@ -2434,7 +2444,7 @@
                   ${checkins.map((c) => `
                     <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
                       <div><p class="font-bold text-sm">${esc(c.teacher)}</p><p class="text-slate-500 font-mono">${esc(c.location)}</p></div>
-                      <span class="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-semibold">${esc(c.time)}</span>
+                      <span class="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-semibold">${esc(checkinDisplayTime(c))}</span>
                     </div>
                   `).join('')}
                 </div>
@@ -2616,7 +2626,7 @@
           attRows.push(['Student Attendance', dt, stuMap[sk]?.name || sk, stuMap[sk]?.className || '', st]);
         });
       });
-      checkins.forEach((c) => attRows.push(['Teacher Check-In', c.date || '', c.teacher || '', c.location || '', c.time || '']));
+      checkins.forEach((c) => attRows.push(['Teacher Check-In', checkinDisplayDate(c), c.teacher || '', c.location || '', checkinDisplayTime(c)]));
       const wsAtt = XLSX.utils.aoa_to_sheet(attRows);
       wsAtt['!cols'] = [{ wch: 20 }, { wch: 14 }, { wch: 24 }, { wch: 28 }, { wch: 14 }];
       XLSX.utils.book_append_sheet(wb, wsAtt, 'Attendance & Check-Ins');
@@ -2643,7 +2653,7 @@
 
     function renderTeacherHome(main) {
       const today = todayIST();
-      const myCheckin = toArr(state.school.staffCheckins).find((c) => c.date === today && c.uid === state.user.uid);
+      const myCheckin = toArr(state.school.staffCheckins).find((c) => checkinDisplayDate(c) === today && c.uid === state.user.uid);
       const dayName = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date().getDay()];
       const myPeriods = [];
       CLASSES.forEach((cls) => {
@@ -2665,7 +2675,7 @@
 
       if (sub === 'hub') {
         const tiles = [
-          { go: 'sub:gps', title: 'GPS Check-In', desc: myCheckin ? `Checked in ${myCheckin.time}` : 'Tap to punch in live GPS', icon: 'locate-fixed', badge: myCheckin ? 'Done ✓' : 'Pending' },
+          { go: 'sub:gps', title: 'GPS Check-In', desc: myCheckin ? `Checked in ${checkinDisplayTime(myCheckin)}` : 'Tap to punch in live GPS', icon: 'locate-fixed', badge: myCheckin ? 'Done ✓' : 'Pending' },
           { go: 'tab:attendance', title: 'Class Attendance', desc: 'Mark daily register', icon: 'check-circle-2', badge: '' },
           { go: 'tab:diary', title: 'Classwork & Diary', desc: 'Post & share 9:16 PNG', icon: 'book-open', badge: '' },
           { go: 'tab:marks', title: 'Marks & Broadsheet', desc: 'Enter scores & merit list', icon: 'award', badge: '' },
@@ -2682,7 +2692,7 @@
               <h2 class="text-xl font-extrabold mt-1">${esc(state.displayName || 'Teacher')}</h2>
               <p class="text-xs text-slate-300 mt-0.5">${esc(state.school.name || '')} • ${today}</p>
               <div class="grid grid-cols-2 gap-2 mt-3.5 text-xs">
-                <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2.5"><p class="text-[10px] text-[#F5D77F]">GPS Status</p><p class="font-extrabold">${myCheckin ? esc(myCheckin.time) : 'Not Punched'}</p></div>
+                <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2.5"><p class="text-[10px] text-[#F5D77F]">GPS Status</p><p class="font-extrabold">${myCheckin ? esc(checkinDisplayTime(myCheckin)) : 'Not Punched'}</p></div>
                 <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2.5"><p class="text-[10px] text-[#F5D77F]">Today (${dayName})</p><p class="font-extrabold">${myPeriods.length} Periods</p></div>
               </div>
             </div>
@@ -2718,7 +2728,7 @@
               <div class="w-14 h-14 mx-auto rounded-2xl bg-[#0B1F3A] border border-[#D4AF37] text-[#F5D77F] flex items-center justify-center"><i data-lucide="locate-fixed" class="w-7 h-7"></i></div>
               <div>
                 <h2 class="text-lg font-extrabold">Teacher GPS Attendance</h2>
-                <p class="text-xs text-slate-500 mt-1">${myCheckin ? `Checked in at ${esc(myCheckin.time)} • ${esc(myCheckin.location)}` : 'Verified GPS coordinates required to punch in.'}</p>
+                <p class="text-xs text-slate-500 mt-1">${myCheckin ? `Checked in at ${esc(checkinDisplayTime(myCheckin))} • ${esc(myCheckin.location)}` : 'Device GPS coordinates are requested to punch in.'}</p>
               </div>
               <button id="btnGpsPunch" type="button" class="w-full py-3.5 rounded-2xl oxford-btn font-bold text-sm">
                 ${myCheckin ? 'Update GPS Check-In' : 'Punch In with Live GPS'}
@@ -2735,7 +2745,7 @@
             const id = `sc_${today}_${state.user.uid}`;
             try {
               await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/staffCheckins/${id}`), {
-                id, uid: state.user.uid, teacher: state.displayName || state.user.email, date: today, time: timeIST(), location: loc, accuracyMeters: acc
+                id, uid: state.user.uid, teacher: state.displayName || state.user.email, date: today, time: timeIST(), location: loc, accuracyMeters: acc, recordedAt: serverTimestamp()
               });
               showToast('GPS check-in saved!');
             } catch (err) { showToast(err.message, 'error'); }
