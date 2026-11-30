@@ -62,7 +62,10 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android API 36 for the updated build tools
+        run: sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0'
       - name: Build release APK
         run: gradle :app:assembleRelease -PedupulseFounder=${{ matrix.founder }}
       - name: Verify Founder rollover asset

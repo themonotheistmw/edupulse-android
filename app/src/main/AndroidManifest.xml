@@ -44,6 +44,7 @@
 
         <activity
             android:name="com.monotheistmw.edupulse.MainActivity"
+            android:enableOnBackInvokedCallback="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:exported="true">
             <intent-filter>

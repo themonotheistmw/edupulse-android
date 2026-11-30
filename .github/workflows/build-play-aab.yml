@@ -1,0 +1,70 @@
+name: Build Google Play School AAB candidate
+
+on:
+  push:
+    branches: [security/play-readiness]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  school-play-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android 16 SDK
+        run: sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Check Play requirements and privacy paths
+        run: node --test firebase/play-readiness.test.cjs
+      - name: Build signed School-only API 36 App Bundle
+        env:
+          SIGNING_STORE: ${{ secrets.EDUPULSE_REINSTALL_KEY_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.EDUPULSE_REINSTALL_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.EDUPULSE_REINSTALL_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          : "${SIGNING_STORE:?Missing established EduPulse release key}"
+          : "${SIGNING_PASSWORD:?Missing established key password}"
+          [[ "$EXPECTED_CERT" =~ ^[0-9a-f]{64}$ ]]
+          umask 077
+          export KEYSTORE_FILE="$RUNNER_TEMP/edupulse-play-upload.p12"
+          export KEYSTORE_PASSWORD="$SIGNING_PASSWORD"
+          export KEY_PASSWORD="$SIGNING_PASSWORD"
+          export KEY_ALIAS=edupulse
+          printf '%s' "$SIGNING_STORE" | base64 -d > "$KEYSTORE_FILE"
+          test "$(keytool -exportcert -keystore "$KEYSTORE_FILE" -alias "$KEY_ALIAS" -storepass:env KEYSTORE_PASSWORD | sha256sum | cut -d' ' -f1)" = "$EXPECTED_CERT"
+          gradle :app:bundleRelease -PedupulseFounder=false -PedupulsePlay=true
+          bundle=app/build/outputs/bundle/release/app-release.aab
+          test -s "$bundle"
+          unzip -p "$bundle" base/assets/index.html | cmp - app/src/main/assets/index.html
+          unzip -p "$bundle" base/assets/fee-posting.js | cmp - app/src/main/assets/fee-posting.js
+          if unzip -Z1 "$bundle" | grep -q '^base/assets/workspace/'; then
+            echo 'Founder workspace unexpectedly present in public School bundle' >&2
+            exit 1
+          fi
+          jarsigner -verify "$bundle" | grep -F 'jar verified.'
+          cp "$bundle" EduPulse-School-3.2.9-Play.aab
+          sha256sum EduPulse-School-3.2.9-Play.aab > SHA256SUMS-Play.txt
+      - name: Remove temporary signing material
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/edupulse-play-upload.p12"; then
+            shred -u "$RUNNER_TEMP/edupulse-play-upload.p12" || rm -f "$RUNNER_TEMP/edupulse-play-upload.p12"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EduPulse-School-3.2.9-Play-candidate
+          path: |
+            EduPulse-School-3.2.9-Play.aab
+            SHA256SUMS-Play.txt
+          if-no-files-found: error

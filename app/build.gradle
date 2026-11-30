@@ -3,10 +3,15 @@ plugins {
 }
 
 def founderEdition = providers.gradleProperty('edupulseFounder').map { it.toBoolean() }.getOrElse(false)
+def playEdition = providers.gradleProperty('edupulsePlay').map { it.toBoolean() }.getOrElse(false)
+
+if (founderEdition && playEdition) {
+    throw new GradleException('The Google Play build is only for the public School app. The Founder edition remains private.')
+}
 
 android {
     namespace 'com.monotheistmw.edupulse'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId = founderEdition ? 'com.monotheistmw.edupulse.founder' : 'com.monotheistmw.edupulse'
@@ -15,7 +20,8 @@ android {
             launcherLabel: founderEdition ? 'EduPulse Founder' : '@string/app_name'
         ]
         minSdk 24
-        targetSdk 34
+        // Preserve the existing APK distribution until the API 36 release is verified.
+        targetSdk playEdition ? 36 : 34
         versionCode 21
         versionName "3.2.9"
 
