@@ -4383,7 +4383,11 @@
         e.preventDefault();
         if (state.role !== 'admin') return showToast('Only the Principal can change fees for an entire class.', 'error');
         const cls = document.getElementById('bulkFeeClass').value;
-        const amt = Math.max(0, Number(document.getElementById('bulkFeeAmt').value) || 0);
+        const feeInput = document.getElementById('bulkFeeAmt').value.trim();
+        const amt = Number(feeInput);
+        if (!feeInput || !Number.isSafeInteger(amt) || amt < 0) {
+          return showToast('Enter a valid non-negative whole-rupee monthly fee.', 'error');
+        }
         const patch = {};
         let count = 0;
         toArr(state.school.students).forEach((st) => {
@@ -4393,6 +4397,7 @@
           }
         });
         if (!count) { showToast(`No active students in Class ${cls}.`, 'info'); return; }
+        if (amt === 0 && !window.confirm(`Set the monthly tuition fee to ₹0 for all ${count} active students in Class ${cls}?`)) return;
         setSyncPill('syncing');
         try {
           await update(ref(db, `schools_platform_v1/schools/${state.schoolId}`), patch);
