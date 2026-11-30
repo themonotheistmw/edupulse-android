@@ -17,7 +17,7 @@ const databaseRules = JSON.parse(fs.readFileSync(path.join(__dirname, 'database.
 function harness(options = {}) {
   const state = {
     role: 'admin', user: { uid: 'principal' }, schoolId: 'ABMT-01', connected: true,
-    school: { billedMonths: options.alreadyBilled ? { '2026-11': true } : {}, students: { child: { monthlyFee: 100, feeBalance: 0, status: 'Active' } } },
+    school: { billedMonths: options.alreadyBilled ? { '2026-11': true } : {}, students: options.students || { child: { monthlyFee: 100, feeBalance: 0, status: 'Active' } } },
   };
   const button = { disabled: false }, form = { dataset: {}, querySelector: () => button };
   const updates = [], gets = [], tasks = [], notices = [], statuses = [];
@@ -105,3 +105,25 @@ test('Concurrent month conflict explains that no additional charges were saved',
   assert.match(h.notices[0], /billed by another session.*No duplicate charges saved/);
   assert.equal(h.button.disabled, false);
 });
+
+test('Tuition and transport are combined in paise before a monthly charge', async () => {
+  const h = harness({ students: { child: { monthlyFee: 0.1, transportFee: 0.2, status: 'Active' } } });
+  const first = h.submit();
+  h.tasks[0]({ exists: () => false });
+  await first;
+  assert.equal(h.updates.length, 1);
+  assert.equal(h.updates[0].values['students/child/feeBalance'].inc, 0.3);
+});
+
+for (const fee of ['not-a-number', -100, 0.001, Number.POSITIVE_INFINITY]) {
+  test(`Invalid existing monthly fee ${fee} blocks the whole billing batch`, async () => {
+    const h = harness({ students: {
+      good: { name: 'Pupil A', monthlyFee: 100, status: 'Active' },
+      bad: { name: 'Pupil B', monthlyFee: fee, status: 'Active' },
+    } });
+    await h.submit();
+    assert.equal(h.gets.length, 0);
+    assert.equal(h.updates.length, 0);
+    assert.match(h.notices[0], /Billing stopped: invalid tuition or transport fee for Pupil B/);
+  });
+}

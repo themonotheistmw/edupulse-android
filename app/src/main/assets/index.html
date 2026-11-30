@@ -4463,15 +4463,26 @@
         }
         const patch = {};
         let count = 0;
-        toArr(state.school.students).forEach((st) => {
-          if (st.status === 'Left') return;
-          const addAmt = (Number(st.monthlyFee) || 0) + (Number(st.transportFee) || 0);
-          if (addAmt <= 0) return;
+        for (const st of toArr(state.school.students)) {
+          if (st.status === 'Left') continue;
+          const tuition = Number(st.monthlyFee ?? 0);
+          const transport = Number(st.transportFee ?? 0);
+          const tuitionPaise = Math.round(tuition * 100);
+          const transportPaise = Math.round(transport * 100);
+          if (![tuition, transport].every(v => Number.isFinite(v) && v >= 0) ||
+              !Number.isSafeInteger(tuitionPaise) || !Number.isSafeInteger(transportPaise) ||
+              Math.abs(tuition * 100 - tuitionPaise) > 1e-6 ||
+              Math.abs(transport * 100 - transportPaise) > 1e-6 ||
+              !Number.isSafeInteger(tuitionPaise + transportPaise)) {
+            return showToast(`Billing stopped: invalid tuition or transport fee for ${st.name || st._key}. Correct the student fee first.`, 'error');
+          }
+          const addAmt = (tuitionPaise + transportPaise) / 100;
+          if (addAmt <= 0) continue;
           const nextBal = firebase.database.ServerValue.increment(addAmt);
           patch[`students/${st._key}/feeBalance`] = nextBal;
           patch[`students/${st._key}/feeStatus`] = 'Pending';
           count++;
-        });
+        }
         if (!count) { showToast('No active students have monthly/transport fees set.', 'info'); return; }
         patch[`billedMonths/${monthKey}`] = { billedAt: todayIST(), billedBy: state.user.uid, count };
         e.target.dataset.submitting = '1';
