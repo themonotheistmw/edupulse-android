@@ -1562,7 +1562,7 @@
           ...(isAdmin ? [{ id: 'marks', title: 'Marks & Broadsheet', desc: 'Term scores, Merit #1-3 & PNG', icon: 'award', badge: '' }] : []),
           { id: 'timetable', title: 'Timetable & Datesheet', desc: 'Weekly periods & exam dates', icon: 'calendar-days', badge: '' },
           ...(isAdmin ? [{ id: 'admissions', title: 'Admissions CRM', desc: 'Enquiries & 1-tap admit', icon: 'user-plus', badge: openLeads ? `${openLeads} Open` : '' }] : []),
-          { id: 'leaves', title: 'Leave Approvals', desc: 'Student & staff leave desk', icon: 'calendar-check', badge: (pendingStuLeaves + pendingStaffLeaves) ? `${pendingStuLeaves + pendingStaffLeaves} Pending` : '' },
+          { id: 'leaves', title: isAdmin ? 'Leave Approvals' : 'My Leave Requests', desc: isAdmin ? 'Student & staff leave desk' : 'Apply and check your leave status', icon: 'calendar-check', badge: (isAdmin ? pendingStuLeaves + pendingStaffLeaves : pendingStaffLeaves) ? `${isAdmin ? pendingStuLeaves + pendingStaffLeaves : pendingStaffLeaves} Pending` : '' },
           ...(isAdmin ? [{ id: 'hr', title: 'HR & Payroll', desc: 'Staff directory & salary slips', icon: 'wallet', badge: '' }] : []),
           ...(isAdmin ? [{ id: 'transport', title: 'Transport & Routes', desc: 'Buses, drivers & student stops', icon: 'bus', badge: '' }] : []),
           { id: 'library', title: 'Library', desc: 'Book catalog, issue & returns', icon: 'library', badge: issuedBooks ? `${issuedBooks} Out` : '' },
@@ -1776,7 +1776,7 @@
     }
 
     function renderLeavesModule(main, backBar, isAdmin) {
-      const stuLeaves = Object.entries(state.school.studentLeaves || {}).flatMap(([sid, bag]) => toArr(bag).map((l) => ({ ...l, studentId: sid }))).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+      const stuLeaves = isAdmin ? Object.entries(state.school.studentLeaves || {}).flatMap(([sid, bag]) => toArr(bag).map((l) => ({ ...l, studentId: sid }))).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)) : [];
       const staffLeaves = toArr(state.school.staffLeaves).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
       main.innerHTML = `
         <div class="space-y-4">
@@ -1794,7 +1794,7 @@
             </form>
           ` : ''}
 
-          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
+          ${isAdmin ? `<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Student Leave Applications (${stuLeaves.length})</h3>
             ${stuLeaves.length === 0 ? `<p class="text-slate-400 text-center py-4">No student leave requests.</p>` : stuLeaves.map((l) => `
               <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
@@ -1804,10 +1804,10 @@
                 ${l.status === 'Pending' ? `<div class="flex gap-2 pt-1"><button type="button" data-stu-lv="${esc(l.studentId)}|${esc(l._key)}|Approved" class="px-3 py-1 rounded-lg oxford-btn font-bold">Approve</button><button type="button" data-stu-lv="${esc(l.studentId)}|${esc(l._key)}|Rejected" class="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold">Reject</button></div>` : ''}
               </div>
             `).join('')}
-          </div>
+          </div>` : ''}
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
-            <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Staff Leave Requests (${staffLeaves.length})</h3>
+            <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">${isAdmin ? 'Staff Leave Requests' : 'My Leave Requests'} (${staffLeaves.length})</h3>
             ${staffLeaves.length === 0 ? `<p class="text-slate-400 text-center py-4">No staff leave requests.</p>` : staffLeaves.map((l) => `
               <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
                 <div class="flex justify-between"><span class="font-bold">${esc(l.teacherName)} (${esc(l.type)})</span><span class="font-bold ${l.status === 'Approved' ? 'text-emerald-600' : l.status === 'Rejected' ? 'text-rose-600' : 'text-amber-600'}">${esc(l.status)}</span></div>
@@ -1822,6 +1822,7 @@
       bindBackCampus(main);
       document.getElementById('formStaffLeave')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (state.role !== 'teacher') return;
         const id = `sl_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/staffLeaves/${id}`), {
@@ -1833,10 +1834,12 @@
         } catch (err) { showToast(err.message, 'error'); }
       });
       main.querySelectorAll('[data-stu-lv]').forEach((b) => b.addEventListener('click', async () => {
+        if (!isAdmin || state.role !== 'admin') return;
         const [sid, lid, st] = b.dataset.stuLv.split('|');
         try { await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/studentLeaves/${sid}/${lid}`), { status: st, reviewedBy: state.displayName || state.role }); showToast(`Leave ${st}!`); } catch (err) { showToast(err.message, 'error'); }
       }));
       main.querySelectorAll('[data-stf-lv]').forEach((b) => b.addEventListener('click', async () => {
+        if (!isAdmin || state.role !== 'admin') return;
         const [lid, st] = b.dataset.stfLv.split('|');
         try { await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/staffLeaves/${lid}`), { status: st }); showToast(`Staff leave ${st}!`); } catch (err) { showToast(err.message, 'error'); }
       }));
@@ -2810,7 +2813,7 @@
           { go: 'tab:diary', title: 'Classwork & Diary', desc: 'Post & share 9:16 PNG', icon: 'book-open', badge: '' },
           { go: 'tab:marks', title: 'Marks & Broadsheet', desc: 'Enter scores & merit list', icon: 'award', badge: '' },
           { go: 'sub:timetable', title: 'My Timetable', desc: `${myPeriods.length} periods today (${dayName})`, icon: 'calendar-days', badge: '' },
-          { go: 'campus:leaves', title: 'Leave Desk', desc: 'Apply & approve student leaves', icon: 'calendar-check', badge: '' },
+          { go: 'campus:leaves', title: 'Leave Desk', desc: 'Apply & track your leave requests', icon: 'calendar-check', badge: '' },
           { go: 'campus:library', title: 'Library', desc: 'Issue & return books', icon: 'library', badge: '' },
           { go: 'campus:ptm', title: 'PTM Slots', desc: 'View parent meetings', icon: 'users', badge: '' },
           { go: 'sub:salary', title: 'My Salary Slips', desc: `${mySlips.length} slips available`, icon: 'wallet', badge: '' }
