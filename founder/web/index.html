@@ -1265,16 +1265,19 @@
         </div>
       `;
 
-      body.querySelectorAll('[data-del-diary]').forEach((b) => b.addEventListener('click', async () => {
+      body.querySelectorAll('[data-del-diary]').forEach((b) => b.addEventListener('click', () => {
         const key = b.dataset.delDiary;
-        setSyncState('syncing');
-        try {
-          await remove(ref(db, `schools_platform_v1/schools/${code}/diaries/${key}`));
-          await writeAudit(code, 'DELETE_DIARY', key);
-          showToast('Diary entry deleted.', 'info');
-        } catch (err) {
-          showSyncError(err.message);
-        }
+        const diary = diaries.find((d) => d._key === key);
+        confirmAction('Delete Diary Entry', `Delete ${diary?.subject || 'this diary entry'} for Class ${diary?.className || '—'} on ${diary?.date || 'the selected date'}? This cannot be undone.`, async () => {
+          setSyncState('syncing');
+          try {
+            await remove(ref(db, `schools_platform_v1/schools/${code}/diaries/${key}`));
+            await writeAudit(code, 'DELETE_DIARY', key);
+            showToast('Diary entry deleted.', 'info');
+          } catch (err) {
+            showSyncError(err.message);
+          }
+        });
       }));
     }
 
