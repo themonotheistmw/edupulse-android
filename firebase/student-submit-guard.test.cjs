@@ -18,6 +18,7 @@ function harness(options = {}) {
     stuGuardian: 'Guardian', stuPhone: '', stuMonthlyFee: '200', stuTransportFee: '0',
     stuArrears: '0', stuStatus: 'Active',
   };
+  Object.assign(fields, options.fields || {});
   const button = { disabled: false };
   const form = { dataset: {}, querySelector: () => button };
   const reservations = [], writes = [], notices = [], statuses = [];
@@ -63,4 +64,36 @@ test('Failed student creation restores form submit and connection indicator', as
   assert.equal(h.form.dataset.submitting, '');
   assert.match(h.notices[0], /Write denied/);
   assert.equal(h.statuses.at(-1), 'connected');
+});
+
+for (const invalid of ['', '-10', 'not-a-fee', 'Infinity', '1.001', '999999999999999999']) {
+  test(`Invalid tuition fee ${JSON.stringify(invalid)} never reserves or creates a pupil`, async () => {
+    const h = harness({ fields: { stuMonthlyFee: invalid } });
+    await h.submit();
+    assert.equal(h.reservations.length, 0);
+    assert.equal(h.writes.length, 0);
+    assert.equal(h.button.disabled, false);
+    assert.match(h.notices[0], /Tuition fee: enter a non-negative amount/);
+  });
+}
+
+test('Invalid transport fee or opening arrears cannot silently become zero', async () => {
+  for (const field of ['stuTransportFee', 'stuArrears']) {
+    const h = harness({ fields: { [field]: '-50' } });
+    await h.submit();
+    assert.equal(h.reservations.length, 0);
+    assert.equal(h.writes.length, 0);
+  }
+});
+
+test('Valid two-decimal fees and opening arrears retain paise precision', async () => {
+  const h = harness({ fields: { stuMonthlyFee: '200.25', stuTransportFee: '35.50', stuArrears: '0.01' } });
+  const first = h.submit();
+  h.reservations[0].resolve(null);
+  await first;
+  assert.equal(h.writes.length, 1);
+  assert.equal(h.writes[0].value.monthlyFee, 200.25);
+  assert.equal(h.writes[0].value.transportFee, 35.5);
+  assert.equal(h.writes[0].value.feeBalance, 0.01);
+  assert.match(html, /id="stuMonthlyFee"[^>]*step="0\.01"/);
 });

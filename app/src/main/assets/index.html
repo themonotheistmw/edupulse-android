@@ -189,17 +189,17 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="stuMonthlyFee" class="block text-xs font-semibold text-slate-500 mb-1">Tuition Fee (₹)</label>
-            <input id="stuMonthlyFee" type="number" min="0" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuMonthlyFee" type="number" min="0" step="0.01" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuTransportFee" class="block text-xs font-semibold text-slate-500 mb-1">Transport Fee (₹)</label>
-            <input id="stuTransportFee" type="number" min="0" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuTransportFee" type="number" min="0" step="0.01" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="stuArrears" class="block text-xs font-semibold text-slate-500 mb-1">Balance / Arrears (₹)</label>
-            <input id="stuArrears" type="number" min="0" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuArrears" type="number" min="0" step="0.01" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuStatus" class="block text-xs font-semibold text-slate-500 mb-1">Student Status</label>
@@ -4347,6 +4347,16 @@
         const admNo = document.getElementById('stuAdmNo').value.trim();
         const dup = admNo && toArr(state.school.students).some((s) => s._key !== editKey && admissionIndexKey(s.admNo) === admissionIndexKey(admNo));
         if (admNo && dup) { showToast('Admission number must be unique and non-empty.', 'error'); return; }
+        const feeAmounts = {};
+        for (const [field, label] of [['stuMonthlyFee', 'Tuition fee'], ['stuTransportFee', 'Transport fee'], ['stuArrears', 'Opening arrears']]) {
+          const raw = document.getElementById(field).value.trim();
+          const value = Number(raw);
+          if (!/^\d+(\.\d{1,2})?$/.test(raw) || !Number.isSafeInteger(Math.round(value * 100))) {
+            showToast(`${label}: enter a non-negative amount with at most two decimal places (enter 0 if none).`, 'error');
+            return;
+          }
+          feeAmounts[field] = value;
+        }
         const key = editKey || `stu_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         const prev = (editKey && state.school.students?.[editKey]) || {};
         const payload = {
@@ -4355,9 +4365,9 @@
           className: document.getElementById('stuClass').value,
           guardian: document.getElementById('stuGuardian').value.trim(),
           phone: document.getElementById('stuPhone').value.trim(),
-          monthlyFee: Math.max(0, Number(document.getElementById('stuMonthlyFee').value) || 0),
-          transportFee: Math.max(0, Number(document.getElementById('stuTransportFee').value) || 0),
-          feeBalance: Math.max(0, Number(document.getElementById('stuArrears').value) || 0),
+          monthlyFee: feeAmounts.stuMonthlyFee,
+          transportFee: feeAmounts.stuTransportFee,
+          feeBalance: feeAmounts.stuArrears,
           status: document.getElementById('stuStatus').value || 'Active',
           feeStatus: prev.feeStatus || 'Pending'
         };
