@@ -20,6 +20,7 @@ function harness(options = {}) {
     hash: createHash('sha256').update(sessionFingerprintInput(school)).digest('hex'),
   };
   let transactions = 0, connections = 0, closes = 0;
+  let planReads = 0, founderReads = 0;
   const snapshot = value => ({ val: () => value });
   const schoolRef = {
     on() {}, off() {},
@@ -34,8 +35,14 @@ function harness(options = {}) {
   };
   const database = { ref: resource => {
     if (resource === 'schools_platform_v1/schools/ABMT-01') return schoolRef;
-    if (resource === 'sessionCloseRequests/ABMT-01') return { once: async () => snapshot(plan) };
-    if (resource === 'founders/founder') return { once: async () => snapshot(options.revokeFounder ? false : true) };
+    if (resource === 'sessionCloseRequests/ABMT-01') return { once: async () => {
+      planReads++;
+      return snapshot(options.changePlan && planReads > 1 ? { ...plan, choices: { pupil: 'Retain' } } : plan);
+    } };
+    if (resource === 'founders/founder') return { once: async () => {
+      founderReads++;
+      return snapshot(options.revokeFounder || (options.revokeAfterPreview && founderReads > 1) ? false : true);
+    } };
     throw Error(`Unexpected read: ${resource}`);
   } };
   const deps = {
@@ -94,6 +101,22 @@ test('Year-end operator rejects an insecure backup directory before changing rec
     fs.rmSync(backupDir, { recursive: true, force: true });
   }
 });
+
+for (const [label, options, errorPattern] of [
+  ['plan changed', { changePlan: true }, /changed or withdrew the year-end plan/],
+  ['Founder revoked', { revokeAfterPreview: true }, /no longer has Founder access/],
+]) {
+  test(`Year-end operator aborts if ${label} just before commit`, async () => {
+    const h = harness(options);
+    const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'edupulse-stale-'));
+    try {
+      await assert.rejects(apply('ABMT-01', 'https://example.invalid', { execute: true, deps: h.deps, backupDir }), errorPattern);
+      assert.equal(h.status().transactions, 0);
+      assert.equal(h.status().school.students.pupil.className, '3rd');
+      assert.equal(fs.readdirSync(backupDir).length, 1, 'private backup is retained for review');
+    } finally { fs.rmSync(backupDir, { recursive: true, force: true }); }
+  });
+}
 
 test('Revoked Founder cannot even preview a stale year-end plan', async () => {
   const h = harness({ revokeFounder: true });

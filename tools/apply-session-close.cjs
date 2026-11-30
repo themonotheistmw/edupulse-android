@@ -56,6 +56,13 @@ async function apply(code, databaseURL, { execute = false, deps = {}, backupDir 
     fs.writeFileSync(backupPath, JSON.stringify({ formatVersion: 1, schoolCode: code, savedAt: new Date().toISOString(), school: baseline, plan }, null, 2), { encoding: 'utf8', flag: 'wx', mode: 0o600 });
     verifySessionBackup(backupPath, code, hash);
     console.log('Private pre-close backup saved:', backupPath);
+    const currentPlan = (await db.ref('sessionCloseRequests/' + code).once('value')).val();
+    if (sessionFingerprintInput(currentPlan) !== sessionFingerprintInput(plan)) {
+      throw Error('The Founder changed or withdrew the year-end plan. No records changed; submit a fresh preview.');
+    }
+    if ((await db.ref('founders/' + plan.actor).once('value')).val() !== true) {
+      throw Error('The plan author no longer has Founder access. No records changed.');
+    }
     const tx = await commitSessionClose(school,baseline,reviewed);
     if (!tx.committed) throw Error('School records changed during the close. Review again.');
     console.log('Archived',plan.ending,'and opened',plan.next,'for',code);
