@@ -1802,7 +1802,7 @@
 
           <form id="sessionClose" class="p-5 space-y-3 oxford-card rounded-xl">
             <h3 class="font-bold">Review academic year</h3>
-            <p>Select a school above, then review its roster before submitting the year-end plan. The Firebase operator first runs tools/apply-session-close.cjs in read-only preview mode; an explicit --apply flag is required to close the year. Fee balances carry forward.</p>
+            <p>Select a school above, then review its roster before submitting the year-end plan. The Firebase operator first runs tools/apply-session-close.cjs in read-only preview mode; an explicit --apply flag creates a private, non-overwriting backup before closing the year. Keep that backup secure. Fee balances carry forward.</p>
             <label>Ending session <input name="ending" required placeholder="2026-27"></label>
             <label>New session <input name="next" required placeholder="2027-28"></label>
             <label>Last class offered <select name="last">${CLASSES.map(c => `<option ${c === (state.schools[state.selectedSchoolCode]?.terminalClass || '8th') ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>

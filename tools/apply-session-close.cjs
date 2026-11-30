@@ -1,8 +1,11 @@
 // Run with the project's existing Firebase Admin credentials and firebase-admin installed.
 const { createHash } = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { prepareSessionClose, commitSessionClose, sessionFingerprintInput } = require('../founder/web/session-close.js');
 
-async function apply(code, databaseURL, { execute = false, deps = {} } = {}) {
+async function apply(code, databaseURL, { execute = false, deps = {}, backupDir } = {}) {
   if (!code || /[.#$/\[\]]/.test(code) || !databaseURL) throw Error('Provide the school code and FIREBASE_DATABASE_URL.');
   const { initializeApp, deleteApp } = deps.app || require('firebase-admin/app');
   const { getDatabase } = deps.database || require('firebase-admin/database');
@@ -20,10 +23,18 @@ async function apply(code, databaseURL, { execute = false, deps = {} } = {}) {
       console.log('DRY RUN ONLY:', code, plan.ending, 'to', plan.next, '—', Object.keys(plan.choices).length, 'reviewed pupils. No school records changed.');
       return { applied: false, schoolCode: code, ending: plan.ending, next: plan.next };
     }
+    const directory = backupDir || path.join(os.homedir(), 'edupulse-secure-backups');
+    fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const directoryInfo = fs.statSync(directory);
+    if (!directoryInfo.isDirectory() || (directoryInfo.mode & 0o077)) throw Error('Year-end backup directory must be private (0700). No school records changed.');
+    const safeName = text => String(text).replace(/[^A-Za-z0-9_-]/g, '_');
+    const backupPath = path.join(directory, `session-close_${safeName(code)}_${safeName(plan.ending)}_${Date.now()}.json`);
+    fs.writeFileSync(backupPath, JSON.stringify({ formatVersion: 1, schoolCode: code, savedAt: new Date().toISOString(), school: baseline, plan }, null, 2), { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+    console.log('Private pre-close backup saved:', backupPath);
     const tx = await commitSessionClose(school,baseline,reviewed);
     if (!tx.committed) throw Error('School records changed during the close. Review again.');
     console.log('Archived',plan.ending,'and opened',plan.next,'for',code);
-    return { applied: true, schoolCode: code, ending: plan.ending, next: plan.next };
+    return { applied: true, schoolCode: code, ending: plan.ending, next: plan.next, backupPath };
   } finally {
     await deleteApp(app);
   }

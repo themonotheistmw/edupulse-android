@@ -2,6 +2,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { apply } = require('./apply-session-close.cjs');
 const { sessionFingerprintInput } = require('../founder/web/session-close.js');
 
@@ -44,22 +47,52 @@ function harness(options = {}) {
 
 test('Year-end operator defaults to a read-only dry run', async () => {
   const h = harness();
-  const result = await apply('ABMT-01', 'https://example.invalid', { deps: h.deps });
-  assert.equal(result.applied, false);
-  assert.equal(h.status().transactions, 0);
-  assert.equal(h.status().school.students.pupil.className, '3rd');
-  assert.equal(h.status().closes, 1);
+  const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'edupulse-preview-'));
+  try {
+    const result = await apply('ABMT-01', 'https://example.invalid', { deps: h.deps, backupDir });
+    assert.equal(result.applied, false);
+    assert.equal(h.status().transactions, 0);
+    assert.equal(h.status().school.students.pupil.className, '3rd');
+    assert.equal(h.status().closes, 1);
+    assert.deepEqual(fs.readdirSync(backupDir), []);
+  } finally {
+    fs.rmSync(backupDir, { recursive: true, force: true });
+  }
 });
 
 test('Explicit apply commits a reviewed year-end archive once', async () => {
   const h = harness();
-  const result = await apply('ABMT-01', 'https://example.invalid', { execute: true, deps: h.deps });
-  assert.equal(result.applied, true);
-  assert.equal(h.status().transactions, 1);
-  assert.equal(h.status().school.students.pupil.className, '4th');
-  assert.equal(h.status().school.students.pupil.feeBalance, 250);
-  assert.equal(h.status().school.archives['2026-27'].students.pupil.className, '3rd');
-  assert.equal(h.status().closes, 1);
+  const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'edupulse-close-'));
+  try {
+    const result = await apply('ABMT-01', 'https://example.invalid', { execute: true, deps: h.deps, backupDir });
+    assert.equal(result.applied, true);
+    assert.equal(h.status().transactions, 1);
+    assert.equal(h.status().school.students.pupil.className, '4th');
+    assert.equal(h.status().school.students.pupil.feeBalance, 250);
+    assert.equal(h.status().school.archives['2026-27'].students.pupil.className, '3rd');
+    assert.equal(h.status().closes, 1);
+    const backup = JSON.parse(fs.readFileSync(result.backupPath, 'utf8'));
+    assert.equal(backup.school.students.pupil.className, '3rd');
+    assert.equal(backup.school.students.pupil.feeBalance, 250);
+    assert.equal(backup.plan.hash, h.plan.hash);
+    assert.equal(fs.statSync(result.backupPath).mode & 0o777, 0o600);
+  } finally {
+    fs.rmSync(backupDir, { recursive: true, force: true });
+  }
+});
+
+test('Year-end operator rejects an insecure backup directory before changing records', async () => {
+  const h = harness();
+  const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'edupulse-open-'));
+  try {
+    fs.chmodSync(backupDir, 0o755);
+    await assert.rejects(apply('ABMT-01', 'https://example.invalid', { execute: true, deps: h.deps, backupDir }), /backup directory must be private/);
+    assert.equal(h.status().transactions, 0);
+    assert.equal(h.status().school.students.pupil.className, '3rd');
+  } finally {
+    fs.chmodSync(backupDir, 0o700);
+    fs.rmSync(backupDir, { recursive: true, force: true });
+  }
 });
 
 test('Revoked Founder cannot even preview a stale year-end plan', async () => {
