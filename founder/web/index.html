@@ -1303,6 +1303,17 @@
       if (!schoolAccess.exists() || schoolAccess.val()?.status === 'Paused') {
         throw Error('The selected school is missing or paused. No Authentication account was created.');
       }
+      if (roleRecord.role === 'parent') {
+        const admissionKey = admissionIndexKey(roleRecord.admNo);
+        if (!roleRecord.studentId || !admissionKey) {
+          throw Error('Select a valid student and admission number before creating a parent login.');
+        }
+        const linkedStudent = await get(ref(db, `schools_platform_v1/schools/${roleRecord.schoolId}/students/${roleRecord.studentId}`));
+        const student = linkedStudent.val();
+        if (!linkedStudent.exists() || student.status === 'Left' || admissionIndexKey(student.admNo) !== admissionKey) {
+          throw Error('Student record or admission number changed. No parent Authentication account was created.');
+        }
+      }
       const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:';
       const key = '?key=' + encodeURIComponent(firebaseConfig.apiKey);
       const request = (operation, body) => fetch(endpoint + operation + key, {

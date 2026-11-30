@@ -11,8 +11,11 @@ const end = html.indexOf('\n    async function storeIssuedLoginPasscode', start)
 assert.ok(start > -1 && end > start);
 const source = html.slice(start, end);
 
-function harness({ errorCode = null, savedRole = null, roleReadFails = false, schoolStatus = 'Active', schoolMissing = false } = {}) {
-  const role = { role: 'teacher', schoolId: 'ABMT-01', loginEmail: 'teacher.abmt01.mehraj@edupulse.app', displayName: 'Mehraj', assignedAt: { '.sv': 'timestamp' } };
+function harness({ errorCode = null, savedRole = null, roleReadFails = false, schoolStatus = 'Active', schoolMissing = false,
+  parent = false, student = { admNo: '366', status: 'Active' } } = {}) {
+  const role = parent ? { role:'parent', schoolId:'ABMT-01', studentId:'student-key', admNo:'366',
+    loginEmail:'parent.abmt01.366@edupulse.app', assignedAt:{'.sv':'timestamp'} } :
+    { role: 'teacher', schoolId: 'ABMT-01', loginEmail: 'teacher.abmt01.mehraj@edupulse.app', displayName: 'Mehraj', assignedAt: { '.sv': 'timestamp' } };
   const requests = [], writes = [];
   const context = {
     state: { user: { uid: 'founder' } }, auth: { currentUser: { uid: 'founder' } }, db: {},
@@ -22,6 +25,9 @@ function harness({ errorCode = null, savedRole = null, roleReadFails = false, sc
       if (resource === 'founders/founder') return { val: () => true };
       if (resource === 'schools_platform_v1/schools/ABMT-01') return {
         exists: () => !schoolMissing, val: () => schoolMissing ? null : { status: schoolStatus }
+      };
+      if (resource === 'schools_platform_v1/schools/ABMT-01/students/student-key') return {
+        exists: () => student !== null, val: () => student
       };
       if (resource === 'user_roles/new-uid') {
         if (roleReadFails) throw Error('Read timed out');
@@ -38,6 +44,7 @@ function harness({ errorCode = null, savedRole = null, roleReadFails = false, sc
       requests.push({ operation, body: JSON.parse(options.body) });
       return { ok: true, json: async () => operation === 'signUp' ? { localId: 'new-uid', idToken: 'fresh-token' } : {} };
     },
+    admissionIndexKey: value => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ''),
   };
   return { issue: () => vm.runInNewContext(`${source}\n issueSchoolLogin(${JSON.stringify(role.loginEmail)}, '123456', role)`, { ...context, role }), role, requests, writes };
 }
@@ -87,4 +94,20 @@ test('No Authentication account is issued for a removed school', async () => {
   await assert.rejects(h.issue(), /school is missing or paused/);
   assert.equal(h.requests.length, 0);
   assert.equal(h.writes.length, 0);
+});
+
+test('Parent account preflight rejects a deleted student and a changed admission number', async () => {
+  for (const student of [null, { admNo:'367', status:'Active' }, { admNo:'366', status:'Left' }]) {
+    const h = harness({ parent:true, student });
+    await assert.rejects(h.issue(), /Student record or admission number changed/);
+    assert.deepEqual(h.requests, []);
+    assert.equal(h.writes.length, 0);
+  }
+});
+
+test('Parent account creation proceeds when the live student and admission number match', async () => {
+  const h = harness({ parent:true });
+  assert.equal(await h.issue(), 'new-uid');
+  assert.deepEqual(h.requests.map(r => r.operation), ['signUp']);
+  assert.equal(h.writes[0].value.studentId, 'student-key');
 });
