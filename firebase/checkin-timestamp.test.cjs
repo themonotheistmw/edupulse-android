@@ -72,7 +72,7 @@ test('School check-in writes server timestamp and displays server time where ava
   assert.match(html,/accuracyMeters: acc, recordedAt: serverTimestamp\(\)/);
   assert.match(html,/checkinDisplayDate\(c\) === todayIST\(\)/);
   assert.match(html,/checkinDisplayTime\(myCheckin\)/);
-  assert.match(html,/Device GPS coordinates are requested to punch in/);
+  assert.match(html,/Location notice:.*precise GPS position/);
   const helperSource=html.match(/    function checkinDisplayDate\(record\) \{[\s\S]*?\n    \}\n\n    function checkinDisplayTime\(record\) \{[\s\S]*?\n    \}/);
   assert.ok(helperSource);
   const helpers=vm.runInNewContext(helperSource[0]+'\n({checkinDisplayDate,checkinDisplayTime})');
