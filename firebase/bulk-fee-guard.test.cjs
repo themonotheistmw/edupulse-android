@@ -12,23 +12,25 @@ const end = html.indexOf('\n      });', start + signature.length);
 assert.ok(start > -1 && end > start);
 const body = html.slice(start + signature.length, end);
 
-function harness(input, approval = true) {
-  const writes = [], notices = [], confirmations = [];
+function harness(input, approval = true, pending = false) {
+  const writes = [], notices = [], confirmations = [], tasks = [];
+  const button = { disabled: false };
+  const form = { dataset: {}, querySelector: () => button };
   const fields = { bulkFeeClass: { value: '8' }, bulkFeeAmt: { value: input } };
   const context = {
-    e: { preventDefault() {} },
-    state: { role: 'admin', schoolId: 'school', school: { students: { a: { className: '8', status: 'Active' }, b: { className: '8', status: 'Left' } } } },
+    e: { preventDefault() {}, target: form },
+    state: { role: 'admin', schoolId: 'school', connected: true, school: { students: { a: { className: '8', status: 'Active' }, b: { className: '8', status: 'Left' } } } },
     document: { getElementById: (id) => fields[id] },
     toArr: (entries) => Object.entries(entries).map(([key, item]) => ({ ...item, _key: key })),
     window: { confirm: (prompt) => { confirmations.push(prompt); return approval; } },
     db: {}, ref: (_, resource) => resource,
-    update: async (resource, data) => writes.push({ resource, data }),
+    update: (resource, data) => { writes.push({ resource, data }); return pending ? new Promise((resolve, reject) => tasks.push({ resolve, reject })) : Promise.resolve(); },
     writeAudit: async () => {},
     setSyncPill() {}, closeModal() {},
     showToast: (message) => notices.push(message),
     formatINR: (amount) => `₹${amount}`,
   };
-  return { submit: () => vm.runInNewContext(`(async () => { ${body}\n })()`, context), writes, notices, confirmations };
+  return { submit: () => vm.runInNewContext(`(async () => { ${body}\n })()`, context), writes, notices, confirmations, tasks, button, form };
 }
 
 for (const invalid of ['', ' ', '-12', 'NaN', '1.5', 'Infinity', '999999999999999999999']) {
@@ -61,4 +63,27 @@ test('Valid positive fee requires no zero-fee confirmation', async () => {
   await h.submit();
   assert.equal(h.writes.length, 1);
   assert.equal(h.confirmations.length, 0);
+});
+
+test('Repeated class-wide fee submissions save once while in flight', async () => {
+  const h = harness('1200', true, true);
+  const first = h.submit();
+  await h.submit();
+  assert.equal(h.writes.length, 1);
+  assert.equal(h.button.disabled, true);
+  assert.equal(h.form.dataset.submitting, '1');
+  h.tasks[0].resolve();
+  await first;
+  assert.equal(h.button.disabled, false);
+  assert.equal(h.form.dataset.submitting, '');
+});
+
+test('Rejected bulk update unlocks the form for a retry', async () => {
+  const h = harness('1200', true, true);
+  const first = h.submit();
+  h.tasks[0].reject(Error('Permission denied'));
+  await first;
+  assert.equal(h.button.disabled, false);
+  assert.equal(h.form.dataset.submitting, '');
+  assert.match(h.notices[0], /Permission denied/);
 });

@@ -4432,6 +4432,7 @@
       document.getElementById('formBulkFee').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (state.role !== 'admin') return showToast('Only the Principal can change fees for an entire class.', 'error');
+        if (e.target.dataset.submitting === '1') return;
         const cls = document.getElementById('bulkFeeClass').value;
         const feeInput = document.getElementById('bulkFeeAmt').value.trim();
         const amt = Number(feeInput);
@@ -4448,6 +4449,9 @@
         });
         if (!count) { showToast(`No active students in Class ${cls}.`, 'info'); return; }
         if (amt === 0 && !window.confirm(`Set the monthly tuition fee to ₹0 for all ${count} active students in Class ${cls}?`)) return;
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         setSyncPill('syncing');
         try {
           await update(ref(db, `schools_platform_v1/schools/${state.schoolId}`), patch);
@@ -4455,6 +4459,11 @@
           closeModal('modalBulkFee');
           showToast(`Updated monthly fee to ${formatINR(amt)} for ${count} students!`);
         } catch (err) { showToast(err.message, 'error'); }
+        finally {
+          e.target.dataset.submitting = '';
+          if (submitButton) submitButton.disabled = false;
+          setSyncPill(state.connected ? 'connected' : 'offline');
+        }
       });
 
       document.getElementById('formBillMonth').addEventListener('submit', async (e) => {
