@@ -2990,6 +2990,7 @@
         return clsOk && filOk;
       });
       const totalDue = students.reduce((a, s) => a + (Number(s.feeBalance) || 0), 0);
+      const canManageBilling = state.role === 'admin';
 
       main.innerHTML = `
         <div class="space-y-3">
@@ -3007,10 +3008,10 @@
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <span class="text-xs font-semibold text-slate-500">${students.length} students • Due: <strong class="text-rose-600">${formatINR(totalDue)}</strong></span>
-              <div class="flex gap-1.5">
+              ${canManageBilling ? `<div class="flex gap-1.5">
                 <button id="btnOpenBulkFee" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800">Class Fee</button>
                 <button id="btnOpenBillMonth" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold oxford-btn">+ Bill Month</button>
-              </div>
+              </div>` : '<span class="text-[11px] text-slate-500">Class fee changes and monthly billing require the Principal.</span>'}
             </div>
           </div>
 
@@ -3044,17 +3045,20 @@
         const s = state.school.students?.[b.dataset.remind]; if (!s) return;
         const bal = Number(s.feeBalance) || 0;
         const msg = `Dear ${s.guardian || 'Parent'}, friendly reminder: pending school fee balance for ${s.name} (Class ${s.className}) is ${formatINR(bal)}. Please clear at the school office. — ${state.school.name}`;
-        // Also post private in-app notice to parent
-        const nid = `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/studentNotices/${b.dataset.remind}/${nid}`), {
-            id: nid, title: `Fee Reminder (${formatINR(bal)})`, message: msg, date: todayIST(), time: timeIST(), scope: 'private', sentBy: state.user.uid
-          });
-        } catch {}
+        let inAppSaved = false;
+        if (state.role === 'admin') {
+          const nid = `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          try {
+            await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/studentNotices/${b.dataset.remind}/${nid}`), {
+              id: nid, title: `Fee Reminder (${formatINR(bal)})`, message: msg, date: todayIST(), time: timeIST(), scope: 'private', sentBy: state.user.uid
+            });
+            inAppSaved = true;
+          } catch (_) { showToast('In-app fee notice could not be sent. You can still share the WhatsApp reminder.', 'error'); }
+        }
         const digits = String(s.phone || '').replace(/\D/g, '');
         const phone = digits.length === 10 ? '91' + digits : digits;
         if (phone) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
-        else copyText(msg, 'In-app notice sent & WhatsApp reminder copied!');
+        else copyText(msg, inAppSaved ? 'In-app notice sent; WhatsApp reminder text copied!' : 'Reminder text copied for WhatsApp. No in-app notice was sent.');
       }));
       main.querySelectorAll('[data-pay]').forEach((b) => b.addEventListener('click', () => {
         const s = state.school.students?.[b.dataset.pay]; if (!s) return;
@@ -4263,6 +4267,7 @@
       });
       document.getElementById('formBulkFee').addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (state.role !== 'admin') return showToast('Only the Principal can change fees for an entire class.', 'error');
         const cls = document.getElementById('bulkFeeClass').value;
         const amt = Math.max(0, Number(document.getElementById('bulkFeeAmt').value) || 0);
         const patch = {};
@@ -4285,6 +4290,7 @@
 
       document.getElementById('formBillMonth').addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (state.role !== 'admin') return showToast('Only the Principal can bill the whole school for a month.', 'error');
         const monthKey = document.getElementById('billMonthInput').value;
         if (!monthKey) return;
         if (state.school.billedMonths?.[monthKey]) {

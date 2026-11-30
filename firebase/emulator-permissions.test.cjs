@@ -111,6 +111,15 @@ test('staff read permissions match role-specific synchronization paths', async (
   await assertSucceeds(get(at('principal', 'studentNotices')));
 });
 
+test('Accountants cannot invoke Principal-only bulk billing or in-app student notices', async () => {
+  await assertFails(set(at('accountant','billedMonths/2026-11'), { billedAt:'2026-11-30' }));
+  await assertFails(update(at('accountant','students/stuA'), { monthlyFee:100 }));
+  await assertFails(set(at('accountant','studentNotices/stuA/feeReminder'), {
+    title:'Fee Reminder',message:'Please pay',date:'2026-11-30',
+  }));
+  await assertSucceeds(get(at('accountant','payments')));
+});
+
 test('teacher attendance is limited to their class and valid status values', async () => {
   await assertSucceeds(set(at('teacherA', 'attendance/2026-11-30 Morning/stuA'), 'P'));
   await assertFails(set(at('teacherA', 'attendance/2026-11-30 Morning/stuB'), 'A'));
