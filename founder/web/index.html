@@ -2,18 +2,18 @@
 <html lang="en" class="h-full">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>EduPulse — Founder Manager Portal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+          fontFamily: { sans: ['Outfit', 'system-ui', 'sans-serif'] }
         }
       }
     };
@@ -22,11 +22,41 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     .hidden { display: none; }
-    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body { font-family: 'Outfit', system-ui, -apple-system, sans-serif; min-width: 0; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    #loginScreen, #appShell { min-height: 100vh; min-height: 100dvh; }
+    #sidebar { height: 100vh; height: 100dvh; }
+    #mainContent { min-width: 0; overflow-wrap: break-word; }
+    #mainContent .grid > * { min-width: 0; }
+    #mainContent .overflow-x-auto { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+    button, a, input, select, textarea { touch-action: manipulation; }
+    :is(button, a, input, select, textarea):focus-visible { outline: 2px solid #D4AF37; outline-offset: 2px; }
+    #btnOpenSidebar, #btnCloseSidebar, #btnHeaderTheme, #btnLogout, #btnLoginTheme, [role="dialog"] [data-close] { min-height: 44px; min-width: 44px; }
+    .nav-btn { min-height: 44px; }
+    #mainContent button { min-height: 40px; }
+    #mainContent :is(input:not([type="checkbox"]), select, textarea) { min-height: 44px; }
+    [role="dialog"][id^="modal"] { overflow-y: auto; overscroll-behavior: contain; }
+    [role="dialog"][id^="modal"] > div:first-child { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
+    #recordEditor { max-width: min(26rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; }
+    #recordEditor::backdrop { background: rgba(11, 31, 58, .62); }
+    @media (max-width: 639px) {
+      #loginScreen > div > div:first-child, #loginScreen form { padding: 1.25rem; }
+      #mainContent { padding: .875rem; }
+      [role="dialog"][id^="modal"] > div:first-child { padding: 1.125rem; }
+    }
+    @media (max-width: 410px) {
+      #liveStatusPill { padding: .5rem; }
+      #liveStatusText { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      #headerTitle { font-size: .875rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+    }
     .oxford-bg { background: linear-gradient(135deg, #07152B 0%, #0E2749 55%, #091B36 100%); }
     .oxford-card { border: 1.5px solid rgba(212, 175, 55, 0.45); }
     .oxford-btn { background: #0B1F3A; color: #F9E6A7; border: 1px solid #D4AF37; }
     .oxford-btn:hover { background: #132F57; }
+    .oxford-btn:active { transform: translateY(1px); }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 9999px; }
   </style>
@@ -45,7 +75,7 @@
             <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center font-extrabold text-lg">EP</div>
             <div>
               <h1 class="text-lg font-extrabold tracking-tight">EduPulse Founder</h1>
-              <p class="text-xs text-[#F5D77F]">Private Multi-School Control • v3.2.8</p>
+              <p class="text-xs text-[#F5D77F]">Private Multi-School Control • v3.2.9</p>
             </div>
           </div>
           <button id="btnLoginTheme" type="button" aria-label="Toggle theme" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition">
@@ -2086,6 +2116,7 @@
           state.activeTab = btn.dataset.tab;
           closeSidebar();
           renderActiveView();
+          window.scrollTo(0, 0);
         });
       });
 

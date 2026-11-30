@@ -30,6 +30,8 @@ jobs:
         run: node firebase/interface.test.cjs
       - name: Verify Android navigation, dialog accessibility, audit and webhook status
         run: node --test firebase/android-modal-navigation.test.cjs firebase/founder-audit-reporting.test.cjs firebase/founder-sheets-delivery.test.cjs
+      - name: Verify responsive mobile layouts and reduced-motion support
+        run: node --test firebase/mobile-ui-layout.test.cjs
       - name: Verify Founder role revocation stays scoped and auditable
         run: node --test firebase/founder-role-revocation.test.cjs
       - name: Run authenticated permissions against the database emulator
