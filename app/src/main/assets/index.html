@@ -3290,7 +3290,7 @@
               <input aria-label="Register date" id="attDt" type="date" value="${esc(state.attDate)}" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold" />
             </div>
             <div class="flex gap-1.5">
-              <button id="btnAllP" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Present All</button>
+              <button id="btnAllP" type="button" ${access.allowed ? '' : 'disabled aria-disabled="true"'} class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 ${access.allowed ? '' : 'opacity-50 cursor-not-allowed'}">Present All</button>
               <button id="btnCopyAbs" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300">Copy absentees</button>
               <button id="btnSaveAtt" type="button" ${students.length && !unmarked && access.allowed ? '' : 'disabled'} class="px-3.5 py-2 rounded-xl text-xs font-bold ${access.allowed ? 'oxford-btn' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">Save</button>
             </div>
@@ -3298,7 +3298,7 @@
           <p role="status">${unmarked} unmarked of ${students.length} pupils</p><div class="space-y-2">
             ${students.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No active students in Class ${esc(state.attClass)}. Ask the school admin to check enrolment.</p>` : students.map((s) => {
               const val = state.attDraft[s._key] || savedDay[s._key] || '';
-              const btn = (code, activeCls) => `<button type="button" data-att="${esc(s._key)}" data-val="${code}" class="w-9 h-9 rounded-xl text-xs font-extrabold transition ${val === code ? activeCls : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${code}</button>`;
+              const btn = (code, activeCls) => `<button type="button" data-att="${esc(s._key)}" data-val="${code}" ${access.allowed ? '' : 'disabled aria-disabled="true"'} class="w-9 h-9 rounded-xl text-xs font-extrabold transition ${val === code ? activeCls : 'bg-slate-100 dark:bg-slate-800 text-slate-500'} ${access.allowed ? '' : 'opacity-50 cursor-not-allowed'}">${code}</button>`;
               return `
                 <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                   ${(() => {
@@ -3327,8 +3327,8 @@
         if (phone) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
         else copyText(msg, 'No phone saved — absentee message copied for WhatsApp!');
       }));
-      main.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => { state.attDraft[b.dataset.att] = b.dataset.val; renderAttendance(main); }));
-      document.getElementById('btnAllP')?.addEventListener('click', () => { students.forEach((s) => { state.attDraft[s._key] = 'P'; }); renderAttendance(main); });
+      main.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => { if (!canTeacherAccessClass(state.attClass).allowed) return; state.attDraft[b.dataset.att] = b.dataset.val; renderAttendance(main); }));
+      document.getElementById('btnAllP')?.addEventListener('click', () => { if (!canTeacherAccessClass(state.attClass).allowed) return; students.forEach((s) => { state.attDraft[s._key] = 'P'; }); renderAttendance(main); });
       document.getElementById('btnSaveAtt')?.addEventListener('click', async () => {
         if (!access.allowed) { showToast(`Only ${access.assignedTo} or Principal can save Class ${state.attClass} attendance.`, 'error'); return; }
         const multiPatch = {};
