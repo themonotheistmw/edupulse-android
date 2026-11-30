@@ -1368,6 +1368,7 @@
         </div>
       `).join('');
       box.querySelectorAll('[data-del-hol]').forEach((b) => b.addEventListener('click', async () => {
+        if (!window.confirm('Remove this holiday? This cannot be undone.')) return;
         try {
           await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/holidays/${b.dataset.delHol}`));
           await writeAudit('REMOVE_HOLIDAY', b.dataset.delHol);
@@ -1702,6 +1703,7 @@
         } catch (err) { showToast(err.message, 'error'); }
       });
       main.querySelectorAll('[data-del-ds]').forEach((b) => b.addEventListener('click', async () => {
+        if (!window.confirm('Delete this exam date? This cannot be undone.')) return;
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/examDatesheet/${b.dataset.delDs}`)); } catch (err) { showToast(err.message, 'error'); }
       }));
     }
@@ -1978,6 +1980,7 @@
         try { await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${sid}`), { routeId: rid || null }); showToast('Student route updated!'); } catch (err) { showToast(err.message, 'error'); }
       });
       main.querySelectorAll('[data-del-rt]').forEach((b) => b.addEventListener('click', async () => {
+        if (!window.confirm('Delete this transport route? Students assigned to it may lose their route details.')) return;
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/transport/${b.dataset.delRt}`)); } catch (err) { showToast(err.message, 'error'); }
       }));
     }
@@ -2111,6 +2114,7 @@
         } catch (error) { showToast(error.message,'error'); }
       });
       main.querySelectorAll('[data-del-ptm]').forEach((b) => b.addEventListener('click', async () => {
+        if (!window.confirm('Delete this PTM slot? Existing parent bookings for this slot will be lost.')) return;
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/ptmSlots/${b.dataset.delPtm}`)); } catch (err) { showToast(err.message, 'error'); }
       }));
       document.getElementById('formGatePass')?.addEventListener('submit', async (e) => {
@@ -3337,6 +3341,7 @@
         }
       });
       main.querySelectorAll('[data-del-d]').forEach((b) => b.addEventListener('click', async () => {
+        if (!window.confirm('Delete this classwork/diary entry? This cannot be undone.')) return;
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${b.dataset.delD}`)); showToast('Entry deleted.', 'info'); } catch (err) { showToast(err.message, 'error'); }
       }));
       document.getElementById('btnShareWaPng')?.addEventListener('click', () => shareDiaryPng(entries));
