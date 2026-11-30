@@ -1231,16 +1231,19 @@
         }
       });
 
-      body.querySelectorAll('[data-del-tt]').forEach((b) => b.addEventListener('click', async () => {
+      body.querySelectorAll('[data-del-tt]').forEach((b) => b.addEventListener('click', () => {
         const key = b.dataset.delTt;
-        setSyncState('syncing');
-        try {
-          await remove(ref(db, `schools_platform_v1/schools/${code}/timetable/${key}`));
-          await writeAudit(code, 'DELETE_TIMETABLE', key);
-          showToast('Timetable entry removed.', 'info');
-        } catch (err) {
-          showSyncError(err.message);
-        }
+        const entry = timetable.find((t) => t._key === key);
+        confirmAction('Remove Timetable Period', `Remove ${entry?.subject || 'this period'} for Class ${entry?.className || '—'} (${entry?.day || ''} ${entry?.period || ''})? This cannot be undone.`, async () => {
+          setSyncState('syncing');
+          try {
+            await remove(ref(db, `schools_platform_v1/schools/${code}/timetable/${key}`));
+            await writeAudit(code, 'DELETE_TIMETABLE', key);
+            showToast('Timetable entry removed.', 'info');
+          } catch (err) {
+            showSyncError(err.message);
+          }
+        });
       }));
     }
 
