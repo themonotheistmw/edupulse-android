@@ -4405,6 +4405,7 @@
       document.getElementById('formBillMonth').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (state.role !== 'admin') return showToast('Only the Principal can bill the whole school for a month.', 'error');
+        if (e.target.dataset.submitting === '1') return;
         const monthKey = document.getElementById('billMonthInput').value;
         if (!monthKey) return;
         if (state.school.billedMonths?.[monthKey]) {
@@ -4424,13 +4425,23 @@
         });
         if (!count) { showToast('No active students have monthly/transport fees set.', 'info'); return; }
         patch[`billedMonths/${monthKey}`] = { billedAt: todayIST(), billedBy: state.user.uid, count };
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         setSyncPill('syncing');
         try {
+          const billedNow = await get(ref(db, `schools_platform_v1/schools/${state.schoolId}/billedMonths/${monthKey}`));
+          if (billedNow.exists()) return showToast(`Month ${monthKey} was already billed by another session. No additional charges saved.`, 'error');
           await update(ref(db, `schools_platform_v1/schools/${state.schoolId}`), patch);
           await writeAudit('BILL_MONTH', monthKey, { count });
           closeModal('modalBillMonth');
           showToast(`Billed ${monthKey} for ${count} active students!`);
         } catch (err) { showToast(err.message, 'error'); }
+        finally {
+          e.target.dataset.submitting = '';
+          if (submitButton) submitButton.disabled = false;
+          setSyncPill(state.connected ? 'connected' : 'offline');
+        }
       });
 
       document.getElementById('formVoid').addEventListener('submit', async (e) => {
