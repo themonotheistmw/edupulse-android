@@ -3,6 +3,9 @@
 function prepareSessionClose(school, ending, next, terminalClass, decisions, classes, actor, timestamp) {
   if (!school || !ending || !next || ending === next || /[.#$/\[\]]/.test(ending + next)) throw Error('Enter two different valid session names.');
   if (school.archives?.[ending] || (school.academicSession && school.academicSession !== ending)) throw Error('The ending session is already archived or does not match the active session.');
+  if (!Array.isArray(classes) || !classes.length || classes.some(c => typeof c !== 'string' || !c.trim()) || new Set(classes).size !== classes.length) {
+    throw Error('The class sequence must contain unique, non-empty classes in promotion order.');
+  }
   const roster = Object.entries(school.students || {}).filter(([, s]) => !['Left','Graduated','Transferred'].includes(s.status));
   if (!roster.length || roster.length !== Object.keys(decisions).length) throw Error('The roster changed. Refresh the preview.');
   const index = classes.indexOf(terminalClass);
@@ -14,6 +17,7 @@ function prepareSessionClose(school, ending, next, terminalClass, decisions, cla
   for (const [id, pupil] of roster) {
     const outcome = decisions[id];
     const position = classes.indexOf(pupil.className);
+    if (position < 0 || position > index) throw Error('Class for ' + pupil.name + ' is outside the reviewed school class sequence.');
     if (!['Promote','Retain','Graduate','Transfer'].includes(outcome) || (outcome === 'Promote' && (position < 0 || position >= index)) || (outcome === 'Graduate' && position !== index)) throw Error('Review the outcome for ' + pupil.name);
     if (outcome === 'Promote') students[id] = { ...pupil, className: classes[position + 1] };
     if (outcome === 'Graduate' || outcome === 'Transfer') students[id] = { ...pupil, status:'Left', leavingReason:outcome, leavingSession:ending };
