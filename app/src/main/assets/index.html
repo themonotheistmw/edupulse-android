@@ -4311,7 +4311,9 @@
         let authEmail = '';
         const staffLogin = document.getElementById('loginTeacherName').value.trim().toLowerCase();
         const emailParts = staffLogin.match(/^(admin|teacher|accountant)\.([a-z0-9]+)(?:\.[a-z0-9]+)?@edupulse\.app$/);
-        if (selectedLoginRole !== 'parent' && emailParts && emailParts[2] === sc) {
+        if (selectedLoginRole !== 'parent' && emailParts) {
+          if (emailParts[2] !== sc) { err.textContent = 'This login belongs to a different School Code.'; err.classList.remove('hidden'); return; }
+          if (emailParts[1] !== selectedLoginRole) { err.textContent = `This is a ${emailParts[1]} login. Select the matching role to continue.`; err.classList.remove('hidden'); return; }
           authEmail = staffLogin;
         } else if (selectedLoginRole === 'admin') {
           const name = slugify(document.getElementById('loginTeacherName').value);
