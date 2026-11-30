@@ -126,14 +126,15 @@ async function main(){
   await audit.set({actorUid:owner.uid,actorEmail:FOUNDER,role:'founder',action:'ACTIVATE_VERIFIED_STAFF_LOGIN',
     target:account.uid,details:{email,role:requestedRole},status:'started',recordedAt:Date.now()});
   try{
-    // Fresh PIN and expired old tokens are now the only usable credentials.
-    await auth.updateUser(account.uid,{disabled:false});
+    // Keep Auth disabled until the linked school role is committed successfully.
     const roleRef=db.ref('user_roles/'+account.uid);
     const result=await roleRef.transaction(current=>{
       if(current?.role||(current?.schoolId&&current.schoolId!==schoolId))return;
       return {...current,...nextRole};
     },undefined,false);
     if(!result.committed)throw Error('Concurrent role assignment detected; inspect before retrying.');
+    // Only after assignment succeeds may the verified staff member sign in.
+    await auth.updateUser(account.uid,{disabled:false});
     await audit.update({status:'completed',completedAt:Date.now()});
     stage.status='activated';stage.activatedAt=Date.now();
     fs.writeFileSync(stageFile,JSON.stringify(stage,null,2),{mode:0o600});

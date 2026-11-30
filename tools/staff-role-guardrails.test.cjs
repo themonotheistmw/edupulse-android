@@ -80,6 +80,7 @@ test('mock recovery never grants an orphan role before token expiry and verified
   const files = new Map();
   const roleRecords = {};
   const actions = [];
+  let failRoleTransaction = false;
   const staff = { uid, email, disabled: false, displayName: 'Mehraj', tokensValidAfterTime: null };
   let now = Date.parse('2026-11-29T12:00:00Z');
   const fakeAuth = {
@@ -100,6 +101,7 @@ test('mock recovery never grants an orphan role before token expiry and verified
         return { val: () => value, exists: () => value != null };
       },
       async transaction(change) {
+        if (failRoleTransaction) throw Error('Role transaction rejected');
         const value = change(roleRecords[uid] || null);
         if (value === undefined) return { committed: false };
         roleRecords[uid] = value;
@@ -159,11 +161,17 @@ test('mock recovery never grants an orphan role before token expiry and verified
   assert.equal(staff.disabled, true);
 
   now += 66 * 60 * 1000;
+  failRoleTransaction = true;
+  const blockedActivation = await run('--activate');
+  assert.equal(blockedActivation.exitCode, 1);
+  assert.equal(staff.disabled, true, 'A failed role transaction must leave Authentication disabled');
+  assert.equal(roleRecords[uid], undefined);
+  failRoleTransaction = false;
   const activated = await run('--activate');
   assert.equal(activated.exitCode, 0, activated.errors.join(' '));
   assert.equal(staff.disabled, false);
   assert.equal(roleRecords[uid].role, 'teacher');
   assert.equal(roleRecords[uid].schoolId, 'ABMT-01');
-  assert.deepEqual(actions, ['auth-update', 'revoke', 'auth-update', 'role-granted']);
+  assert.deepEqual(actions, ['auth-update', 'revoke', 'role-granted', 'auth-update']);
   assert.equal(JSON.parse([...files.values()][0]).status, 'activated');
 });
