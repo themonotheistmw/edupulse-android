@@ -3181,7 +3181,7 @@
         ['Class', stu.className || '—'],
         ['Guardian', stu.guardian || '—'],
         ['Payment Mode / Notes', pay.notes || 'Fee Payment'],
-        ['Remaining Balance', formatINR(stu.feeBalance)]
+        ['Current Balance', `${formatINR(stu.feeBalance)} (as of ${todayIST()})`]
       ];
       let y = 170;
       rows.forEach(([k, v]) => {
@@ -3196,7 +3196,7 @@
 
       const b64 = canvas.toDataURL('image/png').split(',')[1];
       const fname = `Receipt_${pay.receiptNo || stu.admNo || 'fee'}.png`;
-      const caption = `*${state.school.name} — Official Fee Receipt*\nReceipt: ${pay.receiptNo}\nStudent: ${stu.name} (Class ${stu.className})\nAmount Paid: ${formatINR(amt)}\nRemaining Balance: ${formatINR(stu.feeBalance)}\nDate: ${pay.paidDate || todayIST()}`;
+      const caption = `*${state.school.name} — Official Fee Receipt*\nReceipt: ${pay.receiptNo}\nStudent: ${stu.name} (Class ${stu.className})\nAmount Paid: ${formatINR(amt)}\nCurrent Balance (as of ${todayIST()}): ${formatINR(stu.feeBalance)}\nPayment Date: ${pay.paidDate || todayIST()}`;
       if (window.AndroidBridge?.shareImageToWhatsApp) {
         window.AndroidBridge.shareImageToWhatsApp(fname, b64, caption);
         return;
