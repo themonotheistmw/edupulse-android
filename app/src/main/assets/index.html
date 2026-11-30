@@ -2727,10 +2727,14 @@
         `;
         document.getElementById('formSendNotice')?.addEventListener('submit', async (e) => {
           e.preventDefault();
+          if (e.target.dataset.submitting === '1') return;
           const target = document.getElementById('noticeTarget').value;
           const title = document.getElementById('noticeTitle').value.trim();
           const message = document.getElementById('noticeBody').value.trim();
           if (!title || !message) return;
+          e.target.dataset.submitting = '1';
+          const submitButton = e.target.querySelector('button[type="submit"]');
+          if (submitButton) submitButton.disabled = true;
           const id = `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
           const payload = { id, title, message, date: todayIST(), time: timeIST(), scope: target === 'GENERAL' ? 'general' : 'private', sentBy: state.user.uid };
           const path = target === 'GENERAL'
@@ -2743,6 +2747,7 @@
             e.target.reset();
             showToast('Notice published live!');
           } catch (err) { showToast(err.message, 'error'); }
+          finally { e.target.dataset.submitting = ''; if (submitButton) submitButton.disabled = false; }
         });
       }
 
