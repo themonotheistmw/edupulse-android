@@ -65,15 +65,14 @@ test('Principal retains billing controls and can send private in-app fee notices
   await screen.remind();
   assert.equal(screen.notices.length,1);
   assert.match(screen.notices[0],/studentNotices\/stuA\/n_/);
-  assert.ok(screen.messages.some(m=>m.text?.includes('In-app notice sent')));
+  assert.ok(screen.messages.some(m=>m.text?.includes('In-app fee notice sent')));
 });
 
 test('failed Principal notice does not falsely report delivery', async () => {
   const screen = feeScreen('admin',true);
   await screen.remind();
   assert.ok(screen.messages.some(m=>m.text?.includes('could not be sent')));
-  assert.ok(screen.messages.some(m=>m.text?.includes('No in-app notice was sent')));
-  assert.ok(!screen.messages.some(m=>m.text?.includes('In-app notice sent;')));
+  assert.ok(!screen.messages.some(m=>m.text?.includes('In-app fee notice sent')));
 });
 
 test('direct bulk-fee and monthly-billing submissions remain role-guarded', () => {

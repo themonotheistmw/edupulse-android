@@ -3052,20 +3052,28 @@
         const s = state.school.students?.[b.dataset.remind]; if (!s) return;
         const bal = Number(s.feeBalance) || 0;
         const msg = `Dear ${s.guardian || 'Parent'}, friendly reminder: pending school fee balance for ${s.name} (Class ${s.className}) is ${formatINR(bal)}. Please clear at the school office. — ${state.school.name}`;
-        let inAppSaved = false;
+        let noticeTask = null;
         if (state.role === 'admin') {
           const nid = `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
           try {
-            await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/studentNotices/${b.dataset.remind}/${nid}`), {
+            noticeTask = set(ref(db, `schools_platform_v1/schools/${state.schoolId}/studentNotices/${b.dataset.remind}/${nid}`), {
               id: nid, title: `Fee Reminder (${formatINR(bal)})`, message: msg, date: todayIST(), time: timeIST(), scope: 'private', sentBy: state.user.uid
             });
-            inAppSaved = true;
-          } catch (_) { showToast('In-app fee notice could not be sent. You can still share the WhatsApp reminder.', 'error'); }
+          } catch (_) { noticeTask = Promise.reject(_); }
         }
         const digits = String(s.phone || '').replace(/\D/g, '');
         const phone = digits.length === 10 ? '91' + digits : digits;
-        if (phone) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
-        else copyText(msg, inAppSaved ? 'In-app notice sent; WhatsApp reminder text copied!' : 'Reminder text copied for WhatsApp. No in-app notice was sent.');
+        if (phone) {
+          try {
+            if (!window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank')) {
+              copyText(msg, 'WhatsApp may not have opened. Reminder text copied for sharing.');
+            }
+          } catch (_) { copyText(msg, 'WhatsApp could not open. Reminder text copied for sharing.'); }
+        } else copyText(msg, 'No phone number saved. Reminder text copied for WhatsApp.');
+        if (noticeTask) {
+          try { await noticeTask; showToast('In-app fee notice sent.'); }
+          catch (_) { showToast('In-app fee notice could not be sent. You can still share the WhatsApp reminder.', 'error'); }
+        } else showToast('No in-app notice was sent. Share the reminder through WhatsApp.', 'info');
       }));
       main.querySelectorAll('[data-pay]').forEach((b) => b.addEventListener('click', () => {
         const s = state.school.students?.[b.dataset.pay]; if (!s) return;
