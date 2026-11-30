@@ -24,7 +24,7 @@ function harness(options = {}) {
   const reservations = [], writes = [], notices = [], statuses = [];
   const context = {
     e: { preventDefault() {}, target: form },
-    state: { role: 'admin', user: { uid: 'principal' }, connected: true, schoolId: 'ABMT-01', school: { students: {} } },
+    state: { role: 'admin', user: { uid: 'principal' }, connected: true, schoolId: 'ABMT-01', school: { students: options.students || {} } },
     document: { getElementById: (id) => ({ value: fields[id] }) },
     admissionIndexKey: value => String(value || '').toLowerCase(),
     toArr: (value) => Object.entries(value || {}).map(([key, data]) => ({ ...data, _key: key })),
@@ -96,4 +96,32 @@ test('Valid two-decimal fees and opening arrears retain paise precision', async 
   assert.equal(h.writes[0].value.transportFee, 35.5);
   assert.equal(h.writes[0].value.feeBalance, 0.01);
   assert.match(html, /id="stuMonthlyFee"[^>]*step="0\.01"/);
+});
+
+test('Editing a legacy student keeps existing non-cent balance and unchanged legacy fees', async () => {
+  const existing = { id: 'existing', name: 'Original', monthlyFee: 199.999, transportFee: 0,
+    feeBalance: 12.3456, status: 'Active', admNo: '', admNoKey: '' };
+  const h = harness({
+    fields: { stuEditKey: 'existing', stuMonthlyFee: '199.999', stuTransportFee: '0', stuArrears: '12.3456' },
+    students: { existing },
+  });
+  const first = h.submit();
+  h.reservations[0].resolve(null);
+  await first;
+  assert.equal(h.writes.length, 1);
+  assert.equal(h.writes[0].value.feeBalance, undefined);
+  assert.equal(h.writes[0].value.monthlyFee, undefined);
+  assert.equal(h.writes[0].value.transportFee, undefined);
+  assert.equal(h.writes[0].value.name, 'First student');
+});
+
+test('Editing a student can still update a valid tuition fee without rewriting the current balance', async () => {
+  const existing = { id: 'existing', name: 'Original', monthlyFee: 100, transportFee: 0,
+    feeBalance: 12.3456, status: 'Active', admNo: '', admNoKey: '' };
+  const h = harness({ fields: { stuEditKey: 'existing', stuMonthlyFee: '250.50', stuArrears: '12.3456' }, students: { existing } });
+  const first = h.submit();
+  h.reservations[0].resolve(null);
+  await first;
+  assert.equal(h.writes[0].value.monthlyFee, 250.5);
+  assert.equal(h.writes[0].value.feeBalance, undefined);
 });

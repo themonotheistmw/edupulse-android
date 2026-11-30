@@ -4347,10 +4347,17 @@
         const admNo = document.getElementById('stuAdmNo').value.trim();
         const dup = admNo && toArr(state.school.students).some((s) => s._key !== editKey && admissionIndexKey(s.admNo) === admissionIndexKey(admNo));
         if (admNo && dup) { showToast('Admission number must be unique and non-empty.', 'error'); return; }
+        const prev = (editKey && state.school.students?.[editKey]) || {};
         const feeAmounts = {};
         for (const [field, label] of [['stuMonthlyFee', 'Tuition fee'], ['stuTransportFee', 'Transport fee'], ['stuArrears', 'Opening arrears']]) {
+          if (editKey && field === 'stuArrears') continue; // Balance is ledger-managed after admission.
           const raw = document.getElementById(field).value.trim();
           const value = Number(raw);
+          const previous = field === 'stuMonthlyFee' ? prev.monthlyFee : prev.transportFee;
+          if (editKey && previous != null && value === Number(previous) && Number.isFinite(value) && value >= 0) {
+            feeAmounts[field] = previous; // Leave unchanged legacy precision untouched.
+            continue;
+          }
           if (!/^\d+(\.\d{1,2})?$/.test(raw) || !Number.isSafeInteger(Math.round(value * 100))) {
             showToast(`${label}: enter a non-negative amount with at most two decimal places (enter 0 if none).`, 'error');
             return;
@@ -4358,7 +4365,6 @@
           feeAmounts[field] = value;
         }
         const key = editKey || `stu_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        const prev = (editKey && state.school.students?.[editKey]) || {};
         const payload = {
           ...prev, id: key, admNo, admNoKey: admissionIndexKey(admNo),
           name: document.getElementById('stuName').value.trim(),
@@ -4367,7 +4373,7 @@
           phone: document.getElementById('stuPhone').value.trim(),
           monthlyFee: feeAmounts.stuMonthlyFee,
           transportFee: feeAmounts.stuTransportFee,
-          feeBalance: feeAmounts.stuArrears,
+          feeBalance: editKey ? (prev.feeBalance ?? 0) : feeAmounts.stuArrears,
           status: document.getElementById('stuStatus').value || 'Active',
           feeStatus: prev.feeStatus || 'Pending'
         };
