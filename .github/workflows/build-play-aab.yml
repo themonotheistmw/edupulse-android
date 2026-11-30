@@ -22,7 +22,10 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Install Android 16 SDK
-        run: sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0'
+        run: |
+          sdk_manager=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)
+          test -x "$sdk_manager"
+          "$sdk_manager" --install 'platforms;android-36' 'build-tools;36.0.0'
       - name: Check Play requirements and privacy paths
         run: node --test firebase/play-readiness.test.cjs
       - name: Build signed School-only API 36 App Bundle

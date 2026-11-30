@@ -64,7 +64,10 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Install Android API 36 for the updated build tools
-        run: sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0'
+        run: |
+          sdk_manager=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)
+          test -x "$sdk_manager"
+          "$sdk_manager" --install 'platforms;android-36' 'build-tools;36.0.0'
       - name: Build release APK
         run: gradle :app:assembleRelease -PedupulseFounder=${{ matrix.founder }}
       - name: Verify Founder rollover asset
