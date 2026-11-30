@@ -1909,20 +1909,33 @@
       });
       document.getElementById('formPaySalary')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (e.target.dataset.submitting === '1') return;
         const sid = document.getElementById('payStfId').value;
         const s = state.school.staff?.[sid]; if (!s) return;
+        const month = document.getElementById('paySalMonth').value;
+        const alreadyPaid = toArr(state.school.payroll).some((p) => p.month === month && (p.staffId === sid || (!p.staffId && p.staffName === s.name))) ||
+          (state.lastSalaryPosted?.staffId === sid && state.lastSalaryPosted?.month === month);
+        if (alreadyPaid && !window.confirm(`A salary payment for ${s.name} (${month}) is already recorded. Record an additional payment anyway?`)) return;
         const base = Number(s.baseSalary) || 0;
         const bonus = Number(document.getElementById('paySalBonus').value) || 0;
         const ded = Number(document.getElementById('paySalDed').value) || 0;
         const netPaid = Math.max(0, base + bonus - ded);
         const id = `sal_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/payroll/${id}`), {
-            id, staffId: sid, staffName: s.name, month: document.getElementById('paySalMonth').value,
+            id, staffId: sid, staffName: s.name, month,
             baseSalary: base, bonus, deductions: ded, netPaid, mode: document.getElementById('paySalMode').value, paidDate: todayIST(), createdAt: Date.now()
           });
+          state.lastSalaryPosted = { staffId: sid, month };
           showToast(`Paid ${formatINR(netPaid)} to ${s.name}!`);
         } catch (err) { showToast(err.message, 'error'); }
+        finally {
+          e.target.dataset.submitting = '';
+          if (submitButton) submitButton.disabled = false;
+        }
       });
       main.querySelectorAll('[data-slip-id]').forEach((b) => b.addEventListener('click', () => {
         const p = state.school.payroll?.[b.dataset.slipId]; if (p) shareSalarySlipPng(p);
