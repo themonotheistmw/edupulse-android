@@ -66,6 +66,7 @@ test('orphan recovery requires independent verification, credential rotation, an
   assert.match(recovery, /auth\.revokeRefreshTokens\(account\.uid\)/);
   assert.match(recovery, /COOLDOWN_MS=65\*60\*1000/);
   assert.match(recovery, /Date\.now\(\)-stage\.stagedAt<COOLDOWN_MS/);
+  assert.match(recovery, /Date\.now\(\)-revokedAt<COOLDOWN_MS/);
   assert.match(recovery, /if\(!securedAccount\.disabled/);
   assert.match(recovery, /roleRef\.transaction\(current=>/);
   const stageCode = recovery.split('if(!activate){')[1].split('const stage=JSON.parse')[0];
@@ -159,6 +160,19 @@ test('mock recovery never grants an orphan role before token expiry and verified
   assert.equal(tooSoon.exitCode, 1);
   assert.equal(roleRecords[uid], undefined);
   assert.equal(staff.disabled, true);
+
+  // Editing the private checkpoint's clock cannot shorten Firebase's real cooldown.
+  const checkpointPath = [...files.keys()][0];
+  const originalCheckpoint = files.get(checkpointPath);
+  const forgedCheckpoint = JSON.parse(originalCheckpoint);
+  forgedCheckpoint.stagedAt -= 66 * 60 * 1000;
+  files.set(checkpointPath, JSON.stringify(forgedCheckpoint));
+  const forgedEarly = await run('--activate');
+  assert.equal(forgedEarly.exitCode, 1);
+  assert.match(forgedEarly.errors.join(' '), /token revocation is too recent/);
+  assert.equal(staff.disabled, true);
+  assert.equal(roleRecords[uid], undefined);
+  files.set(checkpointPath, originalCheckpoint);
 
   now += 66 * 60 * 1000;
   failRoleTransaction = true;

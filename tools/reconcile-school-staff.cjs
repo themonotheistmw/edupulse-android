@@ -118,6 +118,11 @@ async function main(){
   if(!securedAccount.disabled||!Number.isFinite(revokedAt)||revokedAt<stage.revokedAt){
     throw Error('Account disable/token revocation could not be verified. Leave role unassigned and inspect manually.');
   }
+  // A local checkpoint timestamp is not authoritative: enforce the waiting
+  // period against Firebase Auth's actual token-revocation timestamp too.
+  if(Date.now()-revokedAt<COOLDOWN_MS){
+    throw Error('Firebase Auth token revocation is too recent. Wait at least 65 minutes before activation.');
+  }
   const currentRole=(await db.ref('user_roles/'+account.uid).get()).val();
   if(currentRole?.role||currentRole?.schoolId&&currentRole.schoolId!==schoolId){
     throw Error('Role changed since staging. Do not overwrite another assignment.');
