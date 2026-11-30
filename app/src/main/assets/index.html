@@ -2227,6 +2227,10 @@
       bindBackCampus(main);
       document.getElementById('formAddExp')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (e.target.dataset.submitting === '1') return;
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         const id = `exp_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/expenses/${id}`), {
@@ -2235,6 +2239,7 @@
           });
           e.target.reset(); showToast('Expense recorded!');
         } catch (err) { showToast(err.message, 'error'); }
+        finally { e.target.dataset.submitting = ''; if (submitButton) submitButton.disabled = false; }
       });
     }
 
@@ -2371,9 +2376,13 @@
       main.querySelectorAll('[data-lg-fil]').forEach((b) => b.addEventListener('click', () => { state.ledgerFilter = b.dataset.lgFil; renderLedgerModule(main, backBar); }));
       document.getElementById('formAddLedger')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (e.target.dataset.submitting === '1') return;
         const id = `lg_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         const amt = Number(document.getElementById('lgAmt').value) || 0;
         if (amt <= 0) return;
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/ledgerEntries/${id}`), {
             id, kind: document.getElementById('lgKind').value, mode: document.getElementById('lgMode').value,
@@ -2384,6 +2393,7 @@
           e.target.reset();
           showToast('Ledger entry posted!');
         } catch (err) { showToast(err.message, 'error'); }
+        finally { e.target.dataset.submitting = ''; if (submitButton) submitButton.disabled = false; }
       });
     }
 
