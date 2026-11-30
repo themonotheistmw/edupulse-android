@@ -4342,6 +4342,7 @@
 
       document.getElementById('formStudent').addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (e.target.dataset.submitting === '1') return;
         const editKey = document.getElementById('stuEditKey').value;
         const admNo = document.getElementById('stuAdmNo').value.trim();
         const dup = admNo && toArr(state.school.students).some((s) => s._key !== editKey && admissionIndexKey(s.admNo) === admissionIndexKey(admNo));
@@ -4360,6 +4361,9 @@
           status: document.getElementById('stuStatus').value || 'Active',
           feeStatus: prev.feeStatus || 'Pending'
         };
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         setSyncPill('syncing');
         try {
           if (editKey && admissionIndexKey(prev.admNo) !== admissionIndexKey(admNo)) {
@@ -4383,6 +4387,11 @@
           closeModal('modalStudent');
           showToast(cleanupFailed ? 'Student saved, but an old admission-number reservation needs Founder review.' : 'Student saved live!');
         } catch (err) { showToast('Student save failed. An admission-number reservation may need review: ' + err.message, 'error'); }
+        finally {
+          e.target.dataset.submitting = '';
+          if (submitButton) submitButton.disabled = false;
+          setSyncPill(state.connected ? 'connected' : 'offline');
+        }
       });
 
       document.getElementById('formPay').addEventListener('submit', async (e) => {
