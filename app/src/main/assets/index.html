@@ -2769,6 +2769,7 @@
 
     function renderTeacherHome(main) {
       const today = todayIST();
+      const myName = String(state.displayName || '').trim().toLowerCase();
       const myCheckin = toArr(state.school.staffCheckins).find((c) => checkinDisplayDate(c) === today && c.uid === state.user.uid);
       const dayName = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date().getDay()];
       const myPeriods = [];
