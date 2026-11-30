@@ -3122,7 +3122,8 @@
       main.querySelectorAll('[data-hist]').forEach((b) => b.addEventListener('click', () => openReceiptsModal(b.dataset.hist)));
     }
 
-    function shareReceiptPngWhatsApp(stu, pay) {
+    function shareReceiptPngWhatsApp(stu, pay, voided = false) {
+      if (!pay || pay.type !== 'PAYMENT' || voided) return showToast('This payment receipt has been voided or is not valid for sharing.', 'error');
       const canvas = document.getElementById('diaryCanvas');
       const ctx = canvas.getContext('2d');
       canvas.width = 900; canvas.height = 540;
@@ -3165,6 +3166,8 @@
     function openReceiptsModal(stuKey) {
       const s = state.school.students?.[stuKey]; if (!s) return;
       const list = toArr(state.school.payments?.[stuKey]).reverse();
+      const isVoided = (payment) => toArr(state.school.payments?.[stuKey]).some((entry) =>
+        entry.type === 'REVERSAL' && (entry.originalId === payment._key || (payment.receiptNo && entry.receiptNo === 'REV-' + payment.receiptNo)));
       state.lastDocTitle = `Receipts_${s.admNo || stuKey}`;
       state.lastDocText = `*${state.school.name} — Fee Receipts*\nStudent: ${s.name} (Class ${s.className})\n` + list.map((p) => `${p.receiptNo}: ${formatINR((p.amountPaise || 0) / 100)} (${p.paidDate})`).join('\n');
       document.getElementById('docBody').innerHTML = `
@@ -3173,24 +3176,31 @@
           <p class="text-xs text-slate-500">Official Payment History • ${esc(s.name)} (Class ${esc(s.className)})</p>
         </div>
         <div class="divide-y divide-slate-100 dark:divide-slate-800 mt-3">
-          ${list.map((p, idx) => `
+          ${list.map((p, idx) => {
+            const voided = p.type === 'PAYMENT' && isVoided(p);
+            return `
             <div class="py-2.5 flex items-center justify-between gap-2 text-xs sm:text-sm">
-              <div><p class="font-mono font-bold">${esc(p.receiptNo)}</p><p class="text-slate-500 text-xs">${esc(p.paidDate)} ${p.notes ? '• ' + esc(p.notes) : ''}</p></div>
+              <div><p class="font-mono font-bold">${esc(p.receiptNo)}${voided ? ' · VOIDED' : ''}</p><p class="text-slate-500 text-xs">${esc(p.paidDate)} ${p.notes ? '• ' + esc(p.notes) : ''}</p></div>
               <div class="flex items-center gap-2 shrink-0">
                 <span class="font-extrabold ${p.type === 'REVERSAL' ? 'text-rose-600' : p.type === 'WAIVER' ? 'text-amber-600' : 'text-emerald-600'}">${p.type === 'REVERSAL' ? '-' : ''}${formatINR(Math.abs(p.amountPaise || 0) / 100)}</span>
-                ${p.type === 'PAYMENT' ? `<button type="button" data-wa-rcp="${idx}" class="px-2 py-1 rounded-lg oxford-btn text-[11px] font-bold">WA PNG</button>` : `<span class="text-[10px] font-bold uppercase text-slate-400">${esc(p.type)}</span>`}
-                ${(state.role === 'admin' || state.role === 'accountant') && p.type === 'PAYMENT' ? `<button type="button" data-void-rcp="${idx}" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600 text-[11px] font-bold">Void</button>` : ''}
+                ${p.type === 'PAYMENT' && !voided ? `<button type="button" data-wa-rcp="${idx}" class="px-2 py-1 rounded-lg oxford-btn text-[11px] font-bold">WA PNG</button>` : `<span class="text-[10px] font-bold uppercase text-slate-400">${voided ? 'Voided' : esc(p.type)}</span>`}
+                ${(state.role === 'admin' || state.role === 'accountant') && p.type === 'PAYMENT' && !voided ? `<button type="button" data-void-rcp="${idx}" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600 text-[11px] font-bold">Void</button>` : ''}
               </div>
             </div>
-          `).join('')}
+          `; }).join('')}
         </div>
       `;
       document.getElementById('docBody').querySelectorAll('[data-wa-rcp]').forEach((b) => {
-        b.addEventListener('click', () => shareReceiptPngWhatsApp(s, list[Number(b.dataset.waRcp)]));
+        b.addEventListener('click', () => {
+          const pay = list[Number(b.dataset.waRcp)];
+          if (!pay || isVoided(pay)) return showToast('This receipt was voided and cannot be shared.', 'error');
+          shareReceiptPngWhatsApp(s, pay);
+        });
       });
       document.getElementById('docBody').querySelectorAll('[data-void-rcp]').forEach((b) => {
         b.addEventListener('click', () => {
           const pay = list[Number(b.dataset.voidRcp)];
+          if (!pay || isVoided(pay)) return showToast('This receipt is already voided.', 'error');
           document.getElementById('voidStuKey').value = stuKey;
           document.getElementById('voidReceiptNo').value = pay.receiptNo || '';
           document.getElementById('voidReceiptNo').dataset.originalId = pay._key;
