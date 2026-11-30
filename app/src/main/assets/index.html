@@ -549,6 +549,7 @@
       campusSubTab: 'hub',
       adminSubView: 'hub',
       teacherSubView: 'hub',
+      gpsPunchPending: false,
       parentSubView: 'hub',
       accountantSubView: 'hub',
       ledgerFilter: 'ALL',
@@ -815,6 +816,7 @@
     function clearUnsubs() {
       state.unsubs.forEach((fn) => { try { fn(); } catch {} });
       state.unsubs = [];
+      state.gpsPunchPending = false;
       for (const stop of teacherMarksSubscriptions.values()) stop();
       teacherMarksSubscriptions.clear();
       syncReadErrors.clear();
@@ -2878,29 +2880,47 @@
                 <h2 class="text-lg font-extrabold">Teacher GPS Attendance</h2>
                 <p class="text-xs text-slate-500 mt-1">${myCheckin ? `Checked in at ${esc(checkinDisplayTime(myCheckin))} • ${esc(myCheckin.location)}` : 'Device GPS coordinates are requested to punch in.'}</p>
               </div>
-              <button id="btnGpsPunch" type="button" class="w-full py-3.5 rounded-2xl oxford-btn font-bold text-sm">
-                ${myCheckin ? 'Update GPS Check-In' : 'Punch In with Live GPS'}
+              <button id="btnGpsPunch" type="button" class="w-full py-3.5 rounded-2xl oxford-btn font-bold text-sm" ${state.gpsPunchPending ? 'disabled aria-busy="true"' : ''}>
+                ${state.gpsPunchPending ? 'Checking GPS / Saving...' : myCheckin ? 'Update GPS Check-In' : 'Punch In with Live GPS'}
               </button>
             </div>
           </div>
         `;
         document.getElementById('btnGpsPunch')?.addEventListener('click', () => {
+          if (state.gpsPunchPending) return;
           if (!navigator.geolocation) { showToast('GPS is not supported on this device.', 'error'); return; }
+          state.gpsPunchPending = true;
+          const btn = document.getElementById('btnGpsPunch');
+          btn.disabled = true;
+          btn.setAttribute('aria-busy', 'true');
+          btn.textContent = 'Checking GPS / Saving...';
           setSyncPill('syncing');
-          navigator.geolocation.getCurrentPosition(async (pos) => {
-            const acc = Math.round(pos.coords.accuracy || 0);
-            const loc = `GPS ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)} (±${acc}m)`;
-            const id = `sc_${today}_${state.user.uid}`;
+          const finishPunch = () => {
+            state.gpsPunchPending = false;
+            const activeButton = document.getElementById('btnGpsPunch');
+            if (activeButton) {
+              activeButton.disabled = false;
+              activeButton.removeAttribute('aria-busy');
+              activeButton.textContent = myCheckin ? 'Update GPS Check-In' : 'Punch In with Live GPS';
+            }
+            setSyncPill(state.connected ? 'connected' : 'offline');
+          };
+          try { navigator.geolocation.getCurrentPosition(async (pos) => {
             try {
+              const acc = Math.round(pos.coords.accuracy || 0);
+              const loc = `GPS ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)} (±${acc}m)`;
+              const id = `sc_${today}_${state.user.uid}`;
               await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/staffCheckins/${id}`), {
                 id, uid: state.user.uid, teacher: state.displayName || state.user.email, date: today, time: timeIST(), location: loc, accuracyMeters: acc, recordedAt: serverTimestamp()
               });
               showToast('GPS check-in saved!');
             } catch (err) { showToast(err.message, 'error'); }
+            finally { finishPunch(); }
           }, () => {
-            setSyncPill(state.connected ? 'connected' : 'offline');
+            finishPunch();
             showToast('Enable high-accuracy GPS location to punch in.', 'error');
-          }, { enableHighAccuracy: true, timeout: 10000 });
+          }, { enableHighAccuracy: true, timeout: 10000 }); }
+          catch (_) { finishPunch(); showToast('GPS request could not start. Check location permissions.', 'error'); }
         });
       } else if (sub === 'timetable') {
         main.innerHTML = `
