@@ -10,7 +10,7 @@ const schoolHtml = fs.readFileSync(path.join(__dirname, '..', 'app', 'src', 'mai
 const start = schoolHtml.indexOf('    function renderTeacherHome(main) {');
 const stop = schoolHtml.indexOf('      const sub = state.teacherSubView', start);
 assert.ok(start >= 0 && stop > start, 'Teacher Dashboard computation must exist');
-const compute = schoolHtml.slice(start, stop) + '\n      return { myPeriods, mySlips };\n    }';
+const compute = schoolHtml.slice(start, stop) + '\n      return { myPeriods };\n    }';
 
 function calculate(displayName, teacherName, salaryName) {
   const state = {
@@ -32,21 +32,18 @@ function calculate(displayName, teacherName, salaryName) {
   return fn(null);
 }
 
-test('Teacher Dashboard loads populated timetable and salary records without crashing', () => {
+test('Teacher Dashboard loads populated timetable without depending on private payroll', () => {
   const result = calculate('Mehraj Hasan Wani', 'Mehraj Hasan Wani', 'Mehraj Hasan Wani');
   assert.equal(result.myPeriods.length, 1);
   assert.equal(result.myPeriods[0].subject, 'Math');
-  assert.equal(result.mySlips.length, 1);
 });
 
-test('Teacher Dashboard excludes another staff member’s timetable and salary records', () => {
+test('Teacher Dashboard excludes another staff member’s timetable', () => {
   const result = calculate('Mehraj Hasan Wani', 'Other Teacher', 'Other Teacher');
   assert.equal(result.myPeriods.length, 0);
-  assert.equal(result.mySlips.length, 0);
 });
 
 test('Teacher Dashboard handles missing display names without a reference error', () => {
   const result = calculate('', 'Other Teacher', 'Other Teacher');
   assert.equal(result.myPeriods.length, 0);
-  assert.equal(result.mySlips.length, 0);
 });

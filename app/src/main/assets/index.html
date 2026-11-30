@@ -2797,7 +2797,6 @@
           }
         });
       });
-      const mySlips = toArr(state.school.payroll).filter((p) => myName && String(p.staffName || '').trim().toLowerCase().includes(myName));
       const sub = state.teacherSubView || 'hub';
       const backBtn = sub !== 'hub' ? `
         <button id="btnTchBack" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl oxford-btn text-xs font-bold mb-1">
@@ -2816,7 +2815,7 @@
           { go: 'campus:leaves', title: 'Leave Desk', desc: 'Apply & track your leave requests', icon: 'calendar-check', badge: '' },
           { go: 'campus:library', title: 'Library', desc: 'Issue & return books', icon: 'library', badge: '' },
           { go: 'campus:ptm', title: 'PTM Slots', desc: 'View parent meetings', icon: 'users', badge: '' },
-          { go: 'sub:salary', title: 'My Salary Slips', desc: `${mySlips.length} slips available`, icon: 'wallet', badge: '' }
+          { go: 'sub:salary', title: 'Salary Slips', desc: 'Request a copy from your Principal', icon: 'wallet', badge: '' }
         ];
         main.innerHTML = `
           <div class="space-y-4">
@@ -2902,19 +2901,11 @@
           <div class="space-y-4">
             ${backBtn}
             <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2 text-xs">
-              <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">My Salary Slips</h3>
-              ${mySlips.length === 0 ? `<p class="text-slate-400 py-4 text-center">No salary slips issued yet.</p>` : mySlips.map((p) => `
-                <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
-                  <div><p class="font-bold">${esc(p.month)} • ${formatINR(p.netPaid)}</p><p class="text-[11px] text-slate-500">${esc(p.mode)} • ${esc(p.paidDate)}</p></div>
-                  <button type="button" data-tch-slip="${esc(p._key)}" class="px-2.5 py-1 rounded-lg oxford-btn font-bold">Slip PNG</button>
-                </div>
-              `).join('')}
+              <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Salary Slips</h3>
+              <p class="text-slate-600 dark:text-slate-300 py-3">Salary records are private and cannot be viewed from a Teacher account. Please request your salary slip directly from your Principal.</p>
             </div>
           </div>
         `;
-        main.querySelectorAll('[data-tch-slip]').forEach((b) => b.addEventListener('click', () => {
-          const p = state.school.payroll?.[b.dataset.tchSlip]; if (p) shareSalarySlipPng(p);
-        }));
       }
 
       document.getElementById('btnTchBack')?.addEventListener('click', () => {
