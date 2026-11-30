@@ -1566,7 +1566,7 @@
           { id: 'leaves', title: isAdmin ? 'Leave Approvals' : 'My Leave Requests', desc: isAdmin ? 'Student & staff leave desk' : 'Apply and check your leave status', icon: 'calendar-check', badge: (isAdmin ? pendingStuLeaves + pendingStaffLeaves : pendingStaffLeaves) ? `${isAdmin ? pendingStuLeaves + pendingStaffLeaves : pendingStaffLeaves} Pending` : '' },
           ...(isAdmin ? [{ id: 'hr', title: 'HR & Payroll', desc: 'Staff directory & salary slips', icon: 'wallet', badge: '' }] : []),
           ...(isAdmin ? [{ id: 'transport', title: 'Transport & Routes', desc: 'Buses, drivers & student stops', icon: 'bus', badge: '' }] : []),
-          { id: 'library', title: 'Library', desc: 'Book catalog, issue & returns', icon: 'library', badge: issuedBooks ? `${issuedBooks} Out` : '' },
+          { id: 'library', title: 'Library', desc: isAdmin ? 'Book catalog, issue & returns' : 'View catalog and borrowed books', icon: 'library', badge: issuedBooks ? `${issuedBooks} Out` : '' },
           { id: 'ptm', title: 'PTM & Gate Pass', desc: 'Parent slots & early pickups', icon: 'shield-check', badge: '' },
           ...(isAdmin ? [{ id: 'expenses', title: 'Expenses & P&L', desc: 'School expenses & net balance', icon: 'trending-up', badge: '' }] : [])
         ];
@@ -1992,16 +1992,16 @@
       main.innerHTML = `
         <div class="space-y-4">
           ${backBar}
-          <form id="formAddBook" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
+          ${isAdmin ? `<form id="formAddBook" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Add Library Book</h3>
             <div class="grid grid-cols-2 gap-2">
               <input id="bkTitle" type="text" required placeholder="Book Title" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
               <input id="bkAuth" type="text" placeholder="Author" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             </div>
             <button type="submit" class="w-full py-2 rounded-xl oxford-btn font-bold">+ Add Book to Catalog</button>
-          </form>
+          </form>` : ''}
 
-          <form id="formIssueBook" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
+          ${isAdmin ? `<form id="formIssueBook" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Issue Book to Student</h3>
             <div class="grid grid-cols-2 gap-2">
               <select id="issBook" required class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold">${books.length ? books.map((b) => `<option value="${esc(b._key)}">${esc(b.title)}</option>`).join('') : '<option value="">Add a book first</option>'}</select>
@@ -2009,7 +2009,12 @@
             </div>
             <div class="flex items-center gap-2"><span class="text-slate-500 font-semibold shrink-0">Due Date:</span><input id="issDue" type="date" required value="${todayIST()}" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" /></div>
             <button type="submit" class="w-full py-2 rounded-xl oxford-btn font-bold">Issue Book</button>
-          </form>
+          </form>` : ''}
+
+          ${!isAdmin ? `<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2 text-xs">
+            <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Library Catalog (${books.length})</h3>
+            ${books.length ? books.map((b) => `<p class="py-1.5 border-b border-slate-100 dark:border-slate-800"><span class="font-bold">${esc(b.title)}</span>${b.author ? ` · ${esc(b.author)}` : ''}</p>`).join('') : '<p class="text-slate-400">No books in the catalog yet.</p>'}
+          </div>` : ''}
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Issued &amp; Returned Books (${issues.length})</h3>
@@ -2018,7 +2023,7 @@
               return `
                 <div class="py-2 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800">
                   <div><p class="font-bold">${esc(i.bookTitle)} → ${esc(i.studentName)}</p><p class="text-[11px] ${overdue ? 'text-rose-600 font-bold' : 'text-slate-500'}">Due: ${esc(i.dueDate)} • ${esc(i.status)}${overdue ? ' (OVERDUE)' : ''}</p></div>
-                  ${i.status !== 'Returned' ? `<button type="button" data-ret-bk="${esc(i._key)}" class="px-2.5 py-1 rounded-lg oxford-btn font-bold text-[11px]">Return</button>` : ''}
+                  ${isAdmin && i.status !== 'Returned' ? `<button type="button" data-ret-bk="${esc(i._key)}" class="px-2.5 py-1 rounded-lg oxford-btn font-bold text-[11px]">Return</button>` : ''}
                 </div>
               `;
             }).join('')}
@@ -2028,11 +2033,13 @@
       bindBackCampus(main);
       document.getElementById('formAddBook')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!isAdmin || state.role !== 'admin') return;
         const id = `bk_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         try { await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/libraryBooks/${id}`), { id, title: document.getElementById('bkTitle').value.trim(), author: document.getElementById('bkAuth').value.trim() }); e.target.reset(); showToast('Book added!'); } catch (err) { showToast(err.message, 'error'); }
       });
       document.getElementById('formIssueBook')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!isAdmin || state.role !== 'admin') return;
         const b = state.school.libraryBooks?.[document.getElementById('issBook').value];
         const s = state.school.students?.[document.getElementById('issStu').value];
         if (!b || !s) return;
@@ -2046,6 +2053,7 @@
         } catch (err) { showToast(err.message, 'error'); }
       });
       main.querySelectorAll('[data-ret-bk]').forEach((b) => b.addEventListener('click', async () => {
+        if (!isAdmin || state.role !== 'admin') return;
         try { await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/libraryIssues/${b.dataset.retBk}`), { status: 'Returned', returnDate: todayIST() }); showToast('Book marked returned!'); } catch (err) { showToast(err.message, 'error'); }
       }));
     }
@@ -2817,7 +2825,7 @@
           { go: 'tab:marks', title: 'Marks & Broadsheet', desc: 'Enter scores & merit list', icon: 'award', badge: '' },
           { go: 'sub:timetable', title: 'My Timetable', desc: `${myPeriods.length} periods today (${dayName})`, icon: 'calendar-days', badge: '' },
           { go: 'campus:leaves', title: 'Leave Desk', desc: 'Apply & track your leave requests', icon: 'calendar-check', badge: '' },
-          { go: 'campus:library', title: 'Library', desc: 'Issue & return books', icon: 'library', badge: '' },
+          { go: 'campus:library', title: 'Library', desc: 'View books & borrowing status', icon: 'library', badge: '' },
           { go: 'campus:ptm', title: 'PTM Slots', desc: 'View parent meetings', icon: 'users', badge: '' },
           { go: 'sub:salary', title: 'Salary Slips', desc: 'Request a copy from your Principal', icon: 'wallet', badge: '' }
         ];
