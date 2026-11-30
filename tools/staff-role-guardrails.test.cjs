@@ -79,9 +79,11 @@ test('mock recovery never grants an orphan role before token expiry and verified
   const email = 'teacher.abmt01.mehraj@edupulse.app';
   const uid = 'VERIFIED_STAFF_UID';
   const files = new Map();
+  const fileModes = new Map();
   const roleRecords = {};
   const actions = [];
   let failRoleTransaction = false;
+  let directoryMode = 0o700;
   const staff = { uid, email, disabled: false, displayName: 'Mehraj', tokensValidAfterTime: null };
   let now = Date.parse('2026-11-29T12:00:00Z');
   const fakeAuth = {
@@ -113,9 +115,16 @@ test('mock recovery never grants an orphan role before token expiry and verified
   }};
   const fakeFs = {
     mkdirSync() {},
+    lstatSync(filename) {
+      const directory = filename === '/private/edupulse-secure-backups';
+      if (!directory && !files.has(filename)) throw Error('ENOENT');
+      return { uid: 0, mode: directory ? directoryMode : fileModes.get(filename),
+        isDirectory: () => directory, isFile: () => !directory, isSymbolicLink: () => false };
+    },
     writeFileSync(filename, content, options) {
       if (options?.flag === 'wx' && files.has(filename)) throw Error('EEXIST');
       files.set(filename, content);
+      if (options?.mode) fileModes.set(filename, options.mode);
     },
     readFileSync(filename) {
       if (!files.has(filename)) throw Error('ENOENT');
@@ -126,7 +135,7 @@ test('mock recovery never grants an orphan role before token expiry and verified
     const errors = [];
     const fakeProcess = { argv: ['node', 'reconcile-school-staff.cjs',
       '--school=ABMT-01', `--email=${email}`, '--role=teacher', `--uid=${uid}`, '--apply', '--confirm=ABMT-01', ...extra],
-      env: { FIREBASE_DATABASE_URL: 'https://example.invalid' }, exitCode: 0 };
+      env: { FIREBASE_DATABASE_URL: 'https://example.invalid' }, exitCode: 0, getuid: () => 0 };
     const fakeRequire = id => {
       if (id === 'firebase-admin/app') return { initializeApp: () => ({}), deleteApp: async () => {} };
       if (id === 'firebase-admin/auth') return { getAuth: () => fakeAuth };
@@ -161,8 +170,22 @@ test('mock recovery never grants an orphan role before token expiry and verified
   assert.equal(roleRecords[uid], undefined);
   assert.equal(staff.disabled, true);
 
-  // Editing the private checkpoint's clock cannot shorten Firebase's real cooldown.
+  directoryMode = 0o755;
+  const publicDirectory = await run('--activate');
+  assert.equal(publicDirectory.exitCode, 1);
+  assert.match(publicDirectory.errors.join(' '), /private, owner-controlled directory/);
+  assert.equal(roleRecords[uid], undefined);
+  directoryMode = 0o700;
+
   const checkpointPath = [...files.keys()][0];
+  fileModes.set(checkpointPath, 0o644);
+  const publicCheckpoint = await run('--activate');
+  assert.equal(publicCheckpoint.exitCode, 1);
+  assert.match(publicCheckpoint.errors.join(' '), /private, owner-controlled regular file/);
+  assert.equal(roleRecords[uid], undefined);
+  fileModes.set(checkpointPath, 0o600);
+
+  // Editing the private checkpoint's clock cannot shorten Firebase's real cooldown.
   const originalCheckpoint = files.get(checkpointPath);
   const forgedCheckpoint = JSON.parse(originalCheckpoint);
   forgedCheckpoint.stagedAt -= 66 * 60 * 1000;

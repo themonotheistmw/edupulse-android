@@ -70,6 +70,10 @@ async function main(){
   if(existing?.role)throw Error('This account already has a role. Do not reset an active staff login through orphan recovery.');
   const backupDir=path.join(os.homedir(),'edupulse-secure-backups');
   fs.mkdirSync(backupDir,{recursive:true,mode:0o700});
+  const backupInfo=fs.lstatSync(backupDir);
+  if(!backupInfo.isDirectory()||backupInfo.isSymbolicLink()||(backupInfo.mode&0o777)!==0o700||backupInfo.uid!==process.getuid()){
+    throw Error('Recovery directory must be a private, owner-controlled directory (mode 0700). Fix permissions before continuing.');
+  }
   const stageFile=path.join(backupDir,`staff-recovery-${schoolId}-${account.uid}.json`);
   const identifier=email.split('@')[0].split('.')[2]||'';
   const displayName=args.name||account.displayName||existing?.displayName||identifier||requestedRole;
@@ -107,6 +111,11 @@ async function main(){
     console.log('Activate after at least 65 minutes using the same arguments plus --activate --apply --confirm='+schoolId);
     console.log('Private recovery checkpoint:',stageFile);
     return;
+  }
+  const checkpointInfo=fs.lstatSync(stageFile);
+  if(!checkpointInfo.isFile()||checkpointInfo.isSymbolicLink()||(checkpointInfo.mode&0o077)!==0||
+     (checkpointInfo.mode&0o600)!==0o600||checkpointInfo.uid!==process.getuid()){
+    throw Error('Recovery checkpoint must be a private, owner-controlled regular file (mode 0600). Nothing changed.');
   }
   const stage=JSON.parse(fs.readFileSync(stageFile,'utf8'));
   if(stage.status!=='staged'||stage.schoolId!==schoolId||stage.uid!==account.uid||stage.email!==email||stage.role!==requestedRole){
