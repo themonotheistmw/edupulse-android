@@ -3,7 +3,7 @@ async function test(file,school,workspace=false){
  const html=fs.readFileSync(file,'utf8');
  const shell=html.slice(0,html.indexOf('<script src="https://www.gstatic.com'));
  const ids=new Map(),roles=[];
- const make=()=>({value:'',dataset:{}, events:{},setAttribute(){},replaceChildren(){},style:{},classList:{add(){},remove(){},toggle(){}},addEventListener(n,cb){this.events[n]=cb;}});
+ const make=()=>({value:'',dataset:{}, events:{},setAttribute(){},replaceChildren(){},querySelector(){return null;},contains(){return false;},style:{},classList:{add(){},remove(){},toggle(){}},addEventListener(n,cb){this.events[n]=cb;}});
  for(const m of shell.matchAll(/\bid="([^"]+)"/g))ids.set(m[1],make());
  for(const m of shell.matchAll(/data-login-role="([^"]+)"/g)){const e=make();e.dataset.loginRole=m[1];roles.push(e);}
  const document={getElementById:k=>ids.get(k)||null,documentElement:make(),querySelectorAll:k=>k==='.login-role-pill'?roles:[]};
@@ -15,7 +15,7 @@ async function test(file,school,workspace=false){
    once:async()=>{reads.push(path);return {val:()=>fixture.get(path),exists:()=>fixture.has(path)};}
  })})};
  let redirected, reloaded=false;
- const ctx=vm.createContext({document,firebase,URLSearchParams,clearTimeout,setTimeout,tailwind:{},location:{protocol:'https:',origin:'https://test.local',pathname:workspace?'/assets/workspace/index.html':'/assets/index.html',search:'?school=A',replace:url=>{redirected=url},reload:()=>{reloaded=true}},localStorage:{getItem(){}},console});ctx.window=ctx;
+ const ctx=vm.createContext({document,firebase,URLSearchParams,clearTimeout,setTimeout,requestAnimationFrame:fn=>{fn();return 1;},tailwind:{},location:{protocol:'https:',origin:'https://test.local',pathname:workspace?'/assets/workspace/index.html':'/assets/index.html',search:'?school=A',replace:url=>{redirected=url},reload:()=>{reloaded=true}},localStorage:{getItem(){}},console});ctx.window=ctx;
  const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
  for(const js of scripts)vm.runInContext(js,ctx,{filename:file});
  if(workspace){
@@ -51,6 +51,11 @@ async function test(file,school,workspace=false){
   }
   roles.find(b => b.dataset.loginRole === 'admin').events.click();
   ids.get('loginTeacherName').value='teacher.test01.original@edupulse.app';
+  const previousAttempt=attempt;
+  await ids.get('formLogin').events.submit({preventDefault(){}});
+  assert.deepEqual(attempt,previousAttempt,'A selected admin role must not attempt a teacher login');
+  assert.match(ids.get('loginError').textContent,/Select the matching role/);
+  roles.find(b => b.dataset.loginRole === 'teacher').events.click();
   await ids.get('formLogin').events.submit({preventDefault(){}});
   assert.deepEqual(attempt,['teacher.test01.original@edupulse.app','123456']);
   assert(ids.get('stuClass').innerHTML.includes('Nursery'));assert(ids.get('stuClass').innerHTML.includes('8th'));

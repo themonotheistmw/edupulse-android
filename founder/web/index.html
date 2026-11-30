@@ -1319,9 +1319,16 @@
       const request = (operation, body) => fetch(endpoint + operation + key, {
         method: 'POST', headers: { 'Content-Type':'application/json' }, body: JSON.stringify(body)
       });
-      const response = await request('signUp', { email, password, returnSecureToken:true });
-      const account = await response.json();
+      let response, account;
+      try {
+        response = await request('signUp', { email, password, returnSecureToken:true });
+        account = await response.json();
+      } catch (_) {
+        // An interrupted response may hide a successful Authentication creation.
+        throw Error('Authentication creation status is unknown for ' + email + '. Inspect the Auth account before retrying; no role was assigned by this attempt.');
+      }
       if (!response.ok || !account.localId || !account.idToken) {
+        if (!account.error?.message) throw Error('Authentication creation status is unknown for ' + email + '. Inspect the Auth account before retrying; no role was assigned by this attempt.');
         const error = new Error(account.error?.message || 'Account creation could not be confirmed.');
         if (account.error?.message === 'EMAIL_EXISTS') {
           error.code = 'auth/email-already-in-use';
@@ -1491,7 +1498,10 @@
         const cls = document.getElementById('bulkClass')?.value || 'ALL';
         const statusEl = document.getElementById('bulkStatusLine');
         const btn = document.getElementById('btnBulkGen');
+        if (state.isBulkGenerating || btn.dataset.bulkPending === 'true') return;
         if (!schoolId) { showToast('Select a school first.', 'error'); return; }
+        btn.dataset.bulkPending = 'true';
+        try {
         if (!await ensureFounderVault()) return;
         const sc = state.schools[schoolId];
         const allStudents = toArray(sc?.students);
@@ -1533,15 +1543,26 @@
             try {
               await reserveAdmissionNumber(schoolId, String(s.admNo).trim(), s._key);
               const newUid = await issueSchoolLogin(authEmail, passcode, { role:'parent', schoolId, studentId:s._key, admNo:String(s.admNo).trim(), assignedAt:serverTimestamp() });
-              if (state.user?.uid === issuingUid) { state.issuedPasscodes[newUid] = { passcode }; await state.credentialVault.save(newUid,passcode); }
+              // Auth and role are already committed; a vault failure is not an account-creation failure.
               created++;
+              if (state.user?.uid === issuingUid) {
+                state.issuedPasscodes[newUid] = { passcode };
+                try { await state.credentialVault.save(newUid,passcode); }
+                catch (_) {
+                  failures.push(s.name + ': Login created, but PIN vault save failed; copy the PIN now.');
+                  window.prompt('Parent login CREATED, but its PIN could not be saved. Copy before closing this page:', `Email: ${authEmail}\nPIN: ${passcode}`);
+                }
+              } else {
+                failures.push(s.name + ': Login created after Founder session changed; password recovery is required.');
+              }
              } catch (error) {
               if (error.code === 'auth/email-already-in-use') skipped++;
               else failures.push(s.name + ': ' + error.message);
             }
           }
-          await writeAudit(schoolId, 'BULK_CREATE_PARENTS', cls, { created, skipped, failed:failures.length });
-          showToast(`Created ${created} parent logins. ${failures.length} need review.`);
+          try { await writeAudit(schoolId, 'BULK_CREATE_PARENTS', cls, { created, skipped, failed:failures.length }); }
+          catch (_) { failures.push('Audit record could not be saved; inspect created accounts, do not regenerate.'); }
+          showToast(`Created ${created} parent logins. ${failures.length} need review.`, failures.length ? 'error' : undefined);
         } finally {
           state.isBulkGenerating = false;
           renderActiveView();
@@ -1551,6 +1572,7 @@
             refreshedStatus.textContent = `Done! Created ${created} parent logins${skipped ? ` (${skipped} already existed in Auth)` : ''}. Tap "Print / Copy Slips" below. ${failures.join('; ')}`;
           }
         }
+        } finally { delete btn.dataset.bulkPending; }
       });
 
       document.getElementById('btnPrintSlips')?.addEventListener('click', () => {
@@ -1688,16 +1710,19 @@
 
           const newUid = await issueSchoolLogin(authEmail, passcode, payload);
           const passcodeStatus = await storeIssuedLoginPasscode(newUid, passcode, issuingUid);
-          await writeAudit(schoolId, 'CREATE_LOGIN', newUid, { role, identifier: identifier || 'admin' });
+          let auditFailed = false;
+          try { await writeAudit(schoolId, 'CREATE_LOGIN', newUid, { role, identifier: identifier || 'admin' }); }
+          catch (_) { auditFailed = true; }
           e.target.reset();
           if (passcodeStatus.saved) {
-            showToast('Login created! Ready to sign in on the School App.');
+            if (!auditFailed) showToast('Login created! Ready to sign in on the School App.');
           } else if (passcodeStatus.reason === 'vault_failed') {
             window.prompt('Login CREATED, but the PIN vault could not save it. Copy these credentials now; do not create this login again:', `Email: ${authEmail}\nPIN: ${passcode}`);
             showToast('Login created; PIN vault save failed. Verify the saved credentials before closing the Portal.', 'error');
           } else {
             showToast('Login created, but the Founder session changed. Verify this account before trying again.', 'error');
           }
+          if (auditFailed) showToast('Login CREATED, but the audit record failed for UID ' + newUid + '. Inspect the account; do not create it again.', 'error');
         } catch (err) {
           if (err.code === 'auth/email-already-in-use') {
             showToast('This Auth account already exists. It may be missing its school role. Do not create a duplicate; use the supervised staff recovery tool in Cloud Shell.', 'error');
@@ -1721,6 +1746,9 @@
         const role = window.prompt('School access (admin, teacher, or accountant)', before.role)?.trim().toLowerCase();
         if (!role) return;
         if (!['admin', 'teacher', 'accountant'].includes(role)) return showToast('Choose admin, teacher, or accountant.', 'error');
+        // Firebase Auth email still encodes the original staff role. Switching
+        // only user_roles would lock the person out of every School login tab.
+        if (role !== before.role) return showToast('Role changes require a verified Authentication email migration; this editor only changes staff names. No access changed.', 'error');
         const loginEmail = before.loginEmail || buildAuthEmail(before.role, before.schoolId, before.role === 'admin' ? '' : before.displayName);
         try {
           const target = ref(db, 'user_roles/' + uid);

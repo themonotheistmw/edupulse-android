@@ -67,3 +67,30 @@ test('Vault cancellation releases the submission lock for a later attempt', asyn
   assert.equal(button.dataset.issuing, undefined);
   assert.equal(button.disabled, false);
 });
+
+test('Failed audit after account issuance reports the created UID and does not invite duplication', async () => {
+  let submit, created = 0, resets = 0;
+  const toasts = [];
+  const button = {dataset:{},disabled:false,textContent:'Create Login'};
+  const fields = {roleSchool:{value:'ABMT-01'},roleType:{value:'teacher'},
+    roleIdentifier:{value:'Mehraj'},rolePasscode:{value:'123456'},btnCreateLogin:button};
+  const ctx = {
+    document:{getElementById:id=>id==='formAssignRole'
+      ? {addEventListener:(_event,fn)=>{submit=fn;}} : fields[id]},
+    state:{user:{uid:'founder'},connected:true,schools:{}},
+    window:{confirm:()=>true}, slugify:value=>value.toLowerCase(),
+    buildAuthEmail:()=> 'teacher.abmt01.mehraj@edupulse.app',
+    ensureFounderVault:async()=>true, setSyncState:()=>{},
+    serverTimestamp:()=>({'.sv':'timestamp'}),
+    issueSchoolLogin:async()=>{created++;return 'new-uid';},
+    storeIssuedLoginPasscode:async()=>({saved:true}),
+    writeAudit:async()=>{throw Error('Audit unavailable');},
+    showToast:message=>toasts.push(message),showSyncError:message=>{throw Error(message);}
+  };
+  vm.runInNewContext(source,ctx);
+  await submit({preventDefault(){},target:{reset(){resets++;}}});
+  assert.equal(created,1);
+  assert.equal(resets,1);
+  assert.ok(toasts.some(message=>message.includes('Login CREATED') && message.includes('new-uid')));
+  assert.ok(!toasts.some(message=>message.includes('Founder session changed')));
+});

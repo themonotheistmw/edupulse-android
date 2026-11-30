@@ -12,7 +12,8 @@ assert.ok(start > -1 && end > start);
 const source = html.slice(start, end);
 
 function harness({ errorCode = null, savedRole = null, roleReadFails = false, schoolStatus = 'Active', schoolMissing = false,
-  parent = false, student = { admNo: '366', status: 'Active' } } = {}) {
+  parent = false, student = { admNo: '366', status: 'Active' }, signUpNetworkFails = false, signUpInvalidJson = false,
+  signUpPartialResponse = false } = {}) {
   const role = parent ? { role:'parent', schoolId:'ABMT-01', studentId:'student-key', admNo:'366',
     loginEmail:'parent.abmt01.366@edupulse.app', assignedAt:{'.sv':'timestamp'} } :
     { role: 'teacher', schoolId: 'ABMT-01', loginEmail: 'teacher.abmt01.mehraj@edupulse.app', displayName: 'Mehraj', assignedAt: { '.sv': 'timestamp' } };
@@ -42,7 +43,12 @@ function harness({ errorCode = null, savedRole = null, roleReadFails = false, sc
     fetch: async (url, options) => {
       const operation = url.includes('signUp') ? 'signUp' : url.includes('delete') ? 'delete' : 'unknown';
       requests.push({ operation, body: JSON.parse(options.body) });
-      return { ok: true, json: async () => operation === 'signUp' ? { localId: 'new-uid', idToken: 'fresh-token' } : {} };
+      if (operation === 'signUp' && signUpNetworkFails) throw Error('Network disconnected after server received signUp');
+      return { ok: true, json: async () => {
+        if (operation === 'signUp' && signUpInvalidJson) throw Error('Truncated response');
+        if (operation === 'signUp' && signUpPartialResponse) return {localId:'new-uid'};
+        return operation === 'signUp' ? { localId: 'new-uid', idToken: 'fresh-token' } : {};
+      } };
     },
     admissionIndexKey: value => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ''),
   };
@@ -110,4 +116,13 @@ test('Parent account creation proceeds when the live student and admission numbe
   assert.equal(await h.issue(), 'new-uid');
   assert.deepEqual(h.requests.map(r => r.operation), ['signUp']);
   assert.equal(h.writes[0].value.studentId, 'student-key');
+});
+
+test('Interrupted signUp or an invalid response never invites duplicate account issuance', async () => {
+  for (const failure of [{signUpNetworkFails:true},{signUpInvalidJson:true},{signUpPartialResponse:true}]) {
+    const h = harness(failure);
+    await assert.rejects(h.issue(),/Authentication creation status is unknown.*Inspect the Auth account before retrying/);
+    assert.deepEqual(h.requests.map(r=>r.operation),['signUp']);
+    assert.equal(h.writes.length,0);
+  }
 });
