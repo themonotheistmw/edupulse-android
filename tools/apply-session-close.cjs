@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { prepareSessionClose, commitSessionClose, sessionFingerprintInput } = require('../founder/web/session-close.js');
+const { verifySessionBackup } = require('./verify-session-backup.cjs');
 
 async function apply(code, databaseURL, { execute = false, deps = {}, backupDir } = {}) {
   if (!code || /[.#$/\[\]]/.test(code) || !databaseURL) throw Error('Provide the school code and FIREBASE_DATABASE_URL.');
@@ -30,6 +31,7 @@ async function apply(code, databaseURL, { execute = false, deps = {}, backupDir 
     const safeName = text => String(text).replace(/[^A-Za-z0-9_-]/g, '_');
     const backupPath = path.join(directory, `session-close_${safeName(code)}_${safeName(plan.ending)}_${Date.now()}.json`);
     fs.writeFileSync(backupPath, JSON.stringify({ formatVersion: 1, schoolCode: code, savedAt: new Date().toISOString(), school: baseline, plan }, null, 2), { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+    verifySessionBackup(backupPath, code, hash);
     console.log('Private pre-close backup saved:', backupPath);
     const tx = await commitSessionClose(school,baseline,reviewed);
     if (!tx.committed) throw Error('School records changed during the close. Review again.');
