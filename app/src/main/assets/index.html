@@ -4466,7 +4466,18 @@
           await writeAudit('BILL_MONTH', monthKey, { count });
           closeModal('modalBillMonth');
           showToast(`Billed ${monthKey} for ${count} active students!`);
-        } catch (err) { showToast(err.message, 'error'); }
+        } catch (err) {
+          if (err.code === 'PERMISSION_DENIED') {
+            try {
+              const billedAfterConflict = await get(ref(db, `schools_platform_v1/schools/${state.schoolId}/billedMonths/${monthKey}`));
+              if (billedAfterConflict.exists()) {
+                showToast(`Month ${monthKey} was billed by another session. No duplicate charges saved.`, 'error');
+                return;
+              }
+            } catch (_) { /* Keep the original failure when the marker cannot be read. */ }
+          }
+          showToast(err.message, 'error');
+        }
         finally {
           e.target.dataset.submitting = '';
           if (submitButton) submitButton.disabled = false;

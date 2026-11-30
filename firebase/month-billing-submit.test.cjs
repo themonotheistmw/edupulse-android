@@ -12,6 +12,7 @@ const start = html.indexOf(signature);
 const end = html.indexOf('\n      });', start + signature.length);
 assert.ok(start > -1 && end > start);
 const body = html.slice(start + signature.length, end);
+const databaseRules = JSON.parse(fs.readFileSync(path.join(__dirname, 'database.rules.json'), 'utf8')).rules;
 
 function harness(options = {}) {
   const state = {
@@ -27,8 +28,16 @@ function harness(options = {}) {
     firebase: { database: { ServerValue: { increment: (num) => ({ inc: num }) } } },
     todayIST: () => '2026-11-30',
     db: {}, ref: (_db, resource) => resource,
-    get: (resource) => { gets.push(resource); return new Promise((resolve) => tasks.push(resolve)); },
-    update: async (resource, values) => { updates.push({ resource, values }); if (options.failUpdate) throw Error('Network failed'); },
+    get: (resource) => {
+      gets.push(resource);
+      if (options.conflict && gets.length === 2) return Promise.resolve({ exists: () => true });
+      return new Promise((resolve) => tasks.push(resolve));
+    },
+    update: async (resource, values) => {
+      updates.push({ resource, values });
+      if (options.conflict) throw Object.assign(Error('Permission denied'), { code: 'PERMISSION_DENIED' });
+      if (options.failUpdate) throw Error('Network failed');
+    },
     writeAudit: async () => {}, closeModal() {},
     showToast: (message) => notices.push(message),
     setSyncPill: (mode) => statuses.push(mode),
@@ -77,4 +86,22 @@ test('Failed billing restores the button and connection indicator', async () => 
   assert.equal(h.form.dataset.submitting, '');
   assert.equal(h.statuses.at(-1), 'connected');
   assert.match(h.notices[0], /Network failed/);
+});
+
+test('Server rule rejects overwriting an existing month marker', () => {
+  const rule = databaseRules.schools_platform_v1.schools.$schoolId.billedMonths.$month['.validate'];
+  assert.match(rule, /!data\.exists\(\)/);
+  assert.match(body, /await update\(ref\(db, `schools_platform_v1\/schools\/\$\{state\.schoolId\}`\), patch\)/);
+  assert.match(body, /patch\[`billedMonths\/\$\{monthKey\}`\]/);
+});
+
+test('Concurrent month conflict explains that no additional charges were saved', async () => {
+  const h = harness({ conflict: true });
+  const first = h.submit();
+  h.tasks[0]({ exists: () => false });
+  await first;
+  assert.equal(h.gets.length, 2);
+  assert.equal(h.updates.length, 1);
+  assert.match(h.notices[0], /billed by another session.*No duplicate charges saved/);
+  assert.equal(h.button.disabled, false);
 });

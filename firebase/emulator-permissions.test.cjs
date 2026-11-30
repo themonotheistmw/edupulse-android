@@ -13,6 +13,7 @@ const {
 const {
   equalTo,
   get,
+  increment,
   orderByChild,
   query,
   ref,
@@ -118,6 +119,43 @@ test('Accountants cannot invoke Principal-only bulk billing or in-app student no
     title:'Fee Reminder',message:'Please pay',date:'2026-11-30',
   }));
   await assertSucceeds(get(at('accountant','payments')));
+});
+
+test('Concurrent monthly billing updates charge once and preserve the immutable month marker', async () => {
+  const first = update(at('principal', ''), {
+    'students/stuA/feeBalance': increment(100),
+    'students/stuA/feeStatus': 'Pending',
+    'billedMonths/2026-11': { billedAt: '2026-11-30', billedBy: 'principal', count: 1 },
+  });
+  const second = update(at('principal', ''), {
+    'students/stuA/feeBalance': increment(250),
+    'students/stuA/feeStatus': 'Pending',
+    'billedMonths/2026-11': { billedAt: '2026-11-30', billedBy: 'principal', count: 1 },
+  });
+  const outcomes = await Promise.allSettled([first, second]);
+  assert.equal(outcomes.filter((result) => result.status === 'fulfilled').length, 1,
+    'exactly one whole-school billing update should commit');
+  assert.equal(outcomes.filter((result) => result.status === 'rejected').length, 1,
+    'the competing transaction must be rejected atomically');
+  const balance = (await get(at('principal', 'students/stuA/feeBalance'))).val();
+  assert.ok(balance === 100 || balance === 250, `balance ${balance} must be charged once, never 350`);
+  const billed = (await get(at('principal', 'billedMonths/2026-11'))).val();
+  assert.equal(billed.count, 1);
+  assert.equal(billed.billedBy, 'principal');
+});
+
+test('Retrying a previously billed month cannot add even a partial second charge', async () => {
+  await assertSucceeds(update(at('principal', ''), {
+    'students/stuA/feeBalance': increment(100),
+    'billedMonths/2026-11': { billedAt: '2026-11-30', billedBy: 'principal', count: 1 },
+  }));
+  await assertFails(update(at('principal', ''), {
+    'students/stuA/feeBalance': increment(100),
+    'students/stuB/feeBalance': increment(200),
+    'billedMonths/2026-11': { billedAt: '2026-11-30', billedBy: 'principal', count: 2 },
+  }));
+  assert.equal((await get(at('principal', 'students/stuA/feeBalance'))).val(), 100);
+  assert.equal((await get(at('principal', 'students/stuB/feeBalance'))).val(), null);
 });
 
 test('teacher attendance is limited to their class and valid status values', async () => {
