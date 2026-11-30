@@ -6,6 +6,27 @@ const path = require('node:path');
 const { prepareSessionClose, commitSessionClose, sessionFingerprintInput } = require('../founder/web/session-close.js');
 const { verifySessionBackup } = require('./verify-session-backup.cjs');
 
+function summarizeReviewedSession(baseline, reviewed, plan) {
+  const pupils = Object.keys(baseline.students || {});
+  const nextPupils = Object.keys(reviewed.students || {});
+  if (pupils.length !== nextPupils.length || pupils.some(id => !Object.hasOwn(reviewed.students, id))) {
+    throw Error('Year-end review changed the student roster. No changes applied.');
+  }
+  for (const id of pupils) {
+    const before = baseline.students[id], after = reviewed.students[id];
+    if (!Object.is(before.feeBalance, after.feeBalance) || !Object.is(before.totalPaid, after.totalPaid)) {
+      throw Error('Year-end review modified a pupil fee balance or payment total. No changes applied.');
+    }
+  }
+  if (sessionFingerprintInput(baseline.payments || {}) !== sessionFingerprintInput(reviewed.payments || {}) ||
+      sessionFingerprintInput(baseline.billedMonths || {}) !== sessionFingerprintInput(reviewed.billedMonths || {})) {
+    throw Error('Year-end review modified historical payments or billed months. No changes applied.');
+  }
+  const outcomes = { Promote: 0, Retain: 0, Graduate: 0, Transfer: 0 };
+  for (const choice of Object.values(plan.choices)) outcomes[choice]++;
+  return { pupils: pupils.length, outcomes, financesPreserved: true };
+}
+
 async function apply(code, databaseURL, { execute = false, deps = {}, backupDir } = {}) {
   if (!code || /[.#$/\[\]]/.test(code) || !databaseURL) throw Error('Provide the school code and FIREBASE_DATABASE_URL.');
   const { initializeApp, deleteApp } = deps.app || require('firebase-admin/app');
@@ -20,6 +41,8 @@ async function apply(code, databaseURL, { execute = false, deps = {}, backupDir 
     const hash = createHash('sha256').update(sessionFingerprintInput(baseline)).digest('hex');
     if (hash !== plan.hash) throw Error('School records changed. Preview and submit again.');
     const reviewed = prepareSessionClose(baseline,plan.ending,plan.next,plan.last,plan.choices,plan.classes,plan.actor,Date.now());
+    const summary = summarizeReviewedSession(baseline, reviewed, plan);
+    console.log('Reviewed year-end summary:', JSON.stringify(summary));
     if (!execute) {
       console.log('DRY RUN ONLY:', code, plan.ending, 'to', plan.next, '—', Object.keys(plan.choices).length, 'reviewed pupils. No school records changed.');
       return { applied: false, schoolCode: code, ending: plan.ending, next: plan.next };
@@ -51,4 +74,4 @@ if (require.main === module) {
       .catch(e => { console.error(e.message); process.exitCode = 1; });
   }
 }
-module.exports = { apply };
+module.exports = { apply, summarizeReviewedSession };

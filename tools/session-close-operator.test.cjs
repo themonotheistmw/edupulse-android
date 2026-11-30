@@ -5,8 +5,8 @@ const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { apply } = require('./apply-session-close.cjs');
-const { sessionFingerprintInput } = require('../founder/web/session-close.js');
+const { apply, summarizeReviewedSession } = require('./apply-session-close.cjs');
+const { prepareSessionClose, sessionFingerprintInput } = require('../founder/web/session-close.js');
 
 function harness(options = {}) {
   let school = {
@@ -107,4 +107,35 @@ test('Invalid school code and missing database URL fail before connecting', asyn
   await assert.rejects(apply('../other', 'https://example.invalid', { deps: h.deps }), /school code/);
   await assert.rejects(apply('ABMT-01', '', { deps: h.deps }), /FIREBASE_DATABASE_URL/);
   assert.equal(h.status().connections, 0);
+});
+
+test('Year-end preview reports each outcome and verifies all financial balances are retained', () => {
+  const baseline = {
+    students: {
+      a: { name: 'A', className: '3rd', feeBalance: 99.25, totalPaid: 20 },
+      b: { name: 'B', className: '5th', feeBalance: 50, totalPaid: 10 },
+    },
+    payments: { a: { receipt01: { amountPaise: 2000 } } }, billedMonths: { '2026-11': { billedBy: 'principal' } },
+  };
+  const choices = { a: 'Promote', b: 'Graduate' };
+  const reviewed = prepareSessionClose(baseline, '2026-27', '2027-28', '5th', choices, ['3rd', '4th', '5th'], 'founder', 1);
+  const report = summarizeReviewedSession(baseline, reviewed, { choices });
+  assert.equal(report.pupils, 2);
+  assert.equal(report.outcomes.Promote, 1);
+  assert.equal(report.outcomes.Graduate, 1);
+  assert.equal(report.financesPreserved, true);
+  reviewed.students.a.feeBalance = 0;
+  assert.throws(() => summarizeReviewedSession(baseline, reviewed, { choices }), /modified a pupil fee balance/);
+});
+
+test('Year-end financial preflight refuses erased receipts or billed-month markers', () => {
+  const baseline = { students: { a: { name: 'A', className: '3rd', feeBalance: 25 } },
+    payments: { a: { pay01: { amountPaise: 200 } } }, billedMonths: { '2026-11': true } };
+  const choices = { a: 'Retain' };
+  const reviewed = prepareSessionClose(baseline, '2026-27', '2027-28', '5th', choices, ['3rd', '4th', '5th'], 'founder', 1);
+  reviewed.payments = {};
+  assert.throws(() => summarizeReviewedSession(baseline, reviewed, { choices }), /historical payments or billed months/);
+  reviewed.payments = baseline.payments;
+  reviewed.billedMonths = {};
+  assert.throws(() => summarizeReviewedSession(baseline, reviewed, { choices }), /historical payments or billed months/);
 });
