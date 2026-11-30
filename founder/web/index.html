@@ -1628,6 +1628,7 @@
         const issuingUid = state.user.uid;
         const passcode = document.getElementById('rolePasscode').value.trim();
         const btn = document.getElementById('btnCreateLogin');
+        if (btn.dataset.issuing === 'true') return;
 
         if (!schoolId || !/^\d{6,12}$/.test(passcode)) {
           showToast('Enter a numeric PIN containing 6–12 digits.', 'error');
@@ -1655,12 +1656,14 @@
 
         const authEmail = buildAuthEmail(role, schoolId, identifier);
         if (role !== 'parent' && !window.confirm(`I have independently verified ${identifier} as the intended ${role} for ${schoolId}. Create a NEW login? Existing accounts require supervised recovery.`)) return;
-        if (!await ensureFounderVault()) return;
+        // Reserve the submission synchronously, including while the vault is unlocking.
+        btn.dataset.issuing = 'true';
         btn.disabled = true;
         btn.textContent = 'Creating...';
-        setSyncState('syncing');
 
         try {
+          if (!await ensureFounderVault()) return;
+          setSyncState('syncing');
           if (role === 'parent') await reserveAdmissionNumber(schoolId, identifier, linkedStudentId);
           const payload = { role, schoolId, loginEmail: authEmail, assignedAt: serverTimestamp() };
           if (role === 'parent') {
@@ -1691,6 +1694,7 @@
             showSyncError(err.message);
           }
         } finally {
+          delete btn.dataset.issuing;
           btn.disabled = false;
           btn.textContent = 'Create Login';
           if (state.connected) setSyncState('connected');
