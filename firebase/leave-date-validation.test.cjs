@@ -29,7 +29,7 @@ function submit(role, fromDate, toDate, reason) {
     db: {}, ref: (_db, resource) => resource,
     set: async (resource, data) => { writes.push({ resource, data }); },
     showToast: (message, level) => { notices.push({ message, level }); },
-    e: { preventDefault() {}, target: { reset() {} } },
+    e: { preventDefault() {}, target: { dataset: {}, querySelector: () => ({ disabled: false }), reset() {} } },
   };
   const finished = vm.runInNewContext(`(async () => { ${body}\n })()`, context);
   return finished.then(() => ({ writes, notices }));

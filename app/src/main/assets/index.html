@@ -1827,11 +1827,15 @@
       document.getElementById('formStaffLeave')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (state.role !== 'teacher') return;
+        if (e.target.dataset.submitting === '1') return;
         const fromDate = document.getElementById('slFrom').value;
         const toDate = document.getElementById('slTo').value;
         const reason = document.getElementById('slReason').value.trim();
         if (!fromDate || !toDate || toDate < fromDate) return showToast('Leave end date must be on or after the start date.', 'error');
         if (!reason) return showToast('Enter a reason for your leave request.', 'error');
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         const id = `sl_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/staffLeaves/${id}`), {
@@ -1840,6 +1844,7 @@
           });
           showToast('Staff leave submitted!');
         } catch (err) { showToast(err.message, 'error'); }
+        finally { e.target.dataset.submitting = ''; if (submitButton) submitButton.disabled = false; }
       });
       main.querySelectorAll('[data-stu-lv]').forEach((b) => b.addEventListener('click', async () => {
         if (!isAdmin || state.role !== 'admin') return;
@@ -3995,11 +4000,15 @@
         `;
         document.getElementById('formParentLeave')?.addEventListener('submit', async (e) => {
           e.preventDefault();
+          if (e.target.dataset.submitting === '1') return;
           const fromDate = document.getElementById('pLvFrom').value;
           const toDate = document.getElementById('pLvTo').value;
           const reason = document.getElementById('pLvReason').value.trim();
           if (!fromDate || !toDate || toDate < fromDate) return showToast('Leave end date must be on or after the start date.', 'error');
           if (!reason) return showToast('Enter a reason for your leave request.', 'error');
+          e.target.dataset.submitting = '1';
+          const submitButton = e.target.querySelector('button[type="submit"]');
+          if (submitButton) submitButton.disabled = true;
           const id = `lv_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
           try {
             await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/studentLeaves/${state.studentId}/${id}`), {
@@ -4008,6 +4017,7 @@
             });
             e.target.reset(); showToast('Leave application sent!');
           } catch (err) { showToast(err.message, 'error'); }
+          finally { e.target.dataset.submitting = ''; if (submitButton) submitButton.disabled = false; }
         });
       } else if (sub === 'msg') {
         const myMsgs = toArr(state.school.parentMessages?.[state.studentId]).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
