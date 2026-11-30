@@ -2059,17 +2059,33 @@
       document.getElementById('formIssueBook')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!isAdmin || state.role !== 'admin') return;
-        const b = state.school.libraryBooks?.[document.getElementById('issBook').value];
-        const s = state.school.students?.[document.getElementById('issStu').value];
+        if (e.target.dataset.submitting === '1') return;
+        const bookId = document.getElementById('issBook').value;
+        const studentId = document.getElementById('issStu').value;
+        const b = state.school.libraryBooks?.[bookId];
+        const s = state.school.students?.[studentId];
         if (!b || !s) return;
+        const sameTitleCount = toArr(state.school.libraryBooks).filter((item) => item.title === b.title).length;
+        const alreadyIssued = toArr(state.school.libraryIssues).find((issue) => issue.status !== 'Returned' &&
+          (issue.bookId === bookId || (!issue.bookId && sameTitleCount === 1 && issue.bookTitle === b.title)));
+        if (alreadyIssued) return showToast(`"${b.title}" is already issued to ${alreadyIssued.studentName || 'a student'}. Mark it returned before issuing again.`, 'error');
         const id = `iss_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        const issueRecord = {
+          id, bookId, bookTitle: b.title, studentId, studentName: s.name, admNo: s.admNo || '',
+          issueDate: todayIST(), dueDate: document.getElementById('issDue').value, status: 'Issued', createdAt: Date.now()
+        };
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/libraryIssues/${id}`), {
-            id, bookId: b._key, bookTitle: b.title, studentId: s._key, studentName: s.name, admNo: s.admNo || '',
-            issueDate: todayIST(), dueDate: document.getElementById('issDue').value, status: 'Issued', createdAt: Date.now()
-          });
+          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/libraryIssues/${id}`), issueRecord);
+          state.school.libraryIssues[id] = issueRecord;
           showToast(`Issued "${b.title}" to ${s.name}!`);
         } catch (err) { showToast(err.message, 'error'); }
+        finally {
+          e.target.dataset.submitting = '';
+          if (submitButton) submitButton.disabled = false;
+        }
       });
       main.querySelectorAll('[data-ret-bk]').forEach((b) => b.addEventListener('click', async () => {
         if (!isAdmin || state.role !== 'admin') return;
