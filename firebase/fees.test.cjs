@@ -13,7 +13,7 @@ async function run() {
   try {
     await env.withSecurityRulesDisabled(async c => c.database().ref().set({
       founders:{owner:true},user_roles:{admin:{schoolId:'A',role:'admin'},teacher:{schoolId:'A',role:'teacher'},other:{schoolId:'A',role:'teacher'},a:{schoolId:'A',role:'accountant'},b:{schoolId:'B',role:'accountant'},p:{schoolId:'A',role:'parent',studentId:'s'}},
-      schools_platform_v1:{schools:{A:{status:'Active',students:{s:{name:'Example',className:'8th',feeBalance:100,totalPaid:0},t:{name:'Second'}}}}},
+      schools_platform_v1:{schools:{A:{status:'Active',students:{s:{name:'Example',className:'8th',feeBalance:100,totalPaid:0},t:{name:'Second',className:'7th'}}}}},
       founder_passcode_vault:{fixture:true}
     }));
     const acct=env.authenticatedContext('a').database(), owner=env.authenticatedContext('owner').database();

@@ -1461,7 +1461,7 @@
                     <tr>
                       <td class="py-3 px-4 font-mono text-xs font-bold text-emerald-600">${esc(r.schoolId || '—')}</td>
                       <td class="py-3 px-4 uppercase text-xs font-bold">${esc(r.role || '—')}</td>
-                      <td class="py-3 px-4 text-xs font-semibold">${esc(r.admNo || r.displayName || 'School Admin')}<p class="font-mono text-[10px] text-slate-500 mt-1">${esc(r.loginEmail || buildAuthEmail(r.role, r.schoolId, r.role === 'admin' ? '' : (r.admNo || r.displayName || '')))}</p></td>
+                      <td class="py-3 px-4 text-xs font-semibold">${esc(r.admNo || r.displayName || 'School Admin')}<p class="font-mono text-[10px] text-slate-500 mt-1">${r.loginEmail ? esc(r.loginEmail) : 'Auth email not verified — reconcile before sharing credentials'}</p></td>
                       <td class="py-3 px-4 font-mono text-xs">
                         ${pin ? `
                           <span class="font-extrabold text-emerald-700 dark:text-emerald-300">${shown ? esc(pin) : '••••••'}</span>
@@ -1474,7 +1474,7 @@
                         <button type="button" data-save-pin="${esc(r.uid)}" class="text-xs font-semibold text-blue-600 hover:underline">Save PIN</button>
 
                         ${r.role === 'admin' ? `<button type="button" data-delete-admin="${esc(r.uid)}" class="text-xs font-semibold text-rose-700 hover:underline">Permanent Delete Request</button>` : ''}
-                        <button type="button" data-revoke-uid="${esc(r.uid)}" class="text-xs font-semibold text-rose-600 hover:underline">Revoke</button>
+                        ${r.role !== 'founder' ? `<button type="button" data-revoke-uid="${esc(r.uid)}" class="text-xs font-semibold text-rose-600 hover:underline">Revoke</button>` : ''}
                       </td>
                     </tr>`;
                   }).join('')}
@@ -1749,12 +1749,11 @@
         // Firebase Auth email still encodes the original staff role. Switching
         // only user_roles would lock the person out of every School login tab.
         if (role !== before.role) return showToast('Role changes require a verified Authentication email migration; this editor only changes staff names. No access changed.', 'error');
-        const loginEmail = before.loginEmail || buildAuthEmail(before.role, before.schoolId, before.role === 'admin' ? '' : before.displayName);
         try {
           const target = ref(db, 'user_roles/' + uid);
           const result = await runTransaction(target, current => {
             if (!current || current.schoolId !== before.schoolId || current.role !== before.role || current.displayName !== before.displayName) return;
-            return {...current, loginEmail, displayName: name.trim(), role};
+            return {...current, displayName: name.trim(), role};
           });
           if (!result.committed) throw Error('This account changed. Reopen it and try again.');
           await writeAudit(before.schoolId, 'EDIT_STAFF_ACCESS', uid, {role});
@@ -1799,7 +1798,7 @@
         const uid = b.dataset.copyLogin;
         const r = state.userRoles?.[uid] || {};
         const v = state.issuedPasscodes?.[uid] || {};
-        const roleLabel = r.role === 'admin' ? 'Admin' : r.role === 'teacher' ? 'Teacher' : 'Student';
+        const roleLabel = {admin:'Admin',teacher:'Teacher',accountant:'Accountant',parent:'Parent'}[r.role] || 'School User';
         const lines = [`*EduPulse Login (${roleLabel})*`, `School Code: ${r.schoolId || ''}`];
         if (r.loginEmail && r.role !== 'parent') lines.push(`Login email: ${r.loginEmail}`);
         if (r.role === 'admin') lines.push(`Admin Name: ${r.displayName || ''}`);
@@ -1831,11 +1830,26 @@
       }));
       root.querySelectorAll('[data-revoke-uid]').forEach((b) => b.addEventListener('click', () => {
         const uid = b.dataset.revokeUid;
+        const before = state.userRoles?.[uid];
+        if (!before?.schoolId || before.role === 'founder' || uid === state.user?.uid) {
+          showToast('This account cannot be revoked here. Refresh the role list.', 'error');
+          return;
+        }
         confirmAction('Revoke Access', `Remove school access for UID ${uid}?`, async () => {
           setSyncState('syncing');
           try {
-            await remove(ref(db, `user_roles/${uid}`));
+            const result = await runTransaction(ref(db, `user_roles/${uid}`), current => {
+              if (!current || current.schoolId !== before.schoolId || current.role !== before.role ||
+                  current.loginEmail !== before.loginEmail) return;
+              return null;
+            });
+            if (!result.committed) throw Error('The account assignment changed. Refresh the role list before revoking.');
             delete state.issuedPasscodes[uid];
+            try { await writeAudit(before.schoolId, 'REVOKE_LOGIN', uid, { role:before.role }); }
+            catch (_) {
+              showToast('Access revoked, but the audit record could not be saved. Inspect the school audit log.', 'error');
+              return;
+            }
             showToast('Access revoked.', 'info');
           } catch (err) {
             showSyncError(err.message);

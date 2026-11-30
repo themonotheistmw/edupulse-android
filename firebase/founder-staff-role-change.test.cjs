@@ -11,9 +11,10 @@ const end = html.indexOf("      root.querySelectorAll('[data-delete-admin]')", s
 assert.ok(start >= 0 && end > start);
 const code = html.slice(start, end);
 
-function harness(selectedRole) {
+function harness(selectedRole, {legacyEmailMissing = false} = {}) {
   const role = { schoolId:'ABMT-01', role:'teacher', displayName:'Old Name',
     loginEmail:'teacher.abmt01.oldname@edupulse.app' };
+  if (legacyEmailMissing) delete role.loginEmail;
   const clicks = [], messages = [], records = [], audits = [];
   const button = { dataset:{editStaffRole:'staff-uid'} };
   const context = {
@@ -46,4 +47,12 @@ test('Editing a staff display name preserves the matching role and login email',
   assert.equal(h.records[0].displayName,'New Name');
   assert.equal(h.records[0].loginEmail,'teacher.abmt01.oldname@edupulse.app');
   assert.equal(h.audits.length,1);
+});
+
+test('Renaming a legacy staff account does not invent an unverified Auth login email', async () => {
+  const h = harness('teacher', {legacyEmailMissing:true});
+  await h.run();
+  assert.equal(h.records.length,1);
+  assert.equal(Object.hasOwn(h.records[0], 'loginEmail'),false);
+  assert.equal(h.records[0].displayName,'New Name');
 });
