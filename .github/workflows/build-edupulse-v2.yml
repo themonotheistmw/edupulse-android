@@ -24,6 +24,8 @@ jobs:
           node-version: '22'
       - name: Exercise sign-in and diary drafts
         run: node firebase/interface.test.cjs
+      - name: Verify Back navigation, audit failures and webhook delivery states
+        run: node --test firebase/android-modal-navigation.test.cjs firebase/founder-audit-reporting.test.cjs firebase/founder-sheets-delivery.test.cjs
       - name: Verify safe staff recovery tool syntax
         run: node --check tools/reconcile-school-staff.cjs
       - name: Verify public APK update notification

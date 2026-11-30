@@ -175,7 +175,7 @@
       <button type="submit" class="oxford-btn px-4 py-2 rounded-lg">Save</button>
     </form>
   </dialog>
-  <div id="modalConfirm" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalConfirm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
       <h3 id="confirmTitle" class="text-base font-bold">Confirm Action</h3>
       <p id="confirmMessage" class="text-sm text-slate-600 dark:text-slate-300"></p>
@@ -187,11 +187,11 @@
   </div>
 
   <!-- ===================== MODAL: ADD / EDIT STUDENT ===================== -->
-  <div id="modalStudent" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalStudent" role="dialog" aria-modal="true" aria-labelledby="modalStudentTitle" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h3 id="modalStudentTitle" class="text-base font-bold">Add Student</h3>
-        <button type="button" data-close="modalStudent" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close="modalStudent" aria-label="Close student editor" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formStudent" class="space-y-3.5">
         <input type="hidden" id="stuEditId" />
@@ -234,14 +234,14 @@
   </div>
 
   <!-- ===================== MODAL: RECORD FEE PAYMENT ===================== -->
-  <div id="modalPayment" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalPayment" role="dialog" aria-modal="true" aria-label="Record fee payment" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-base font-bold">Record Fee Payment</h3>
           <p id="payStudentLabel" class="text-xs text-slate-500"></p>
         </div>
-        <button type="button" data-close="modalPayment" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close="modalPayment" aria-label="Close payment form" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formPayment" class="space-y-3.5">
         <input type="hidden" id="payStudentId" />
@@ -469,14 +469,74 @@
       if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
     }
 
+    const modalReturnFocus = new Map();
     function openModal(id) {
       const el = document.getElementById(id);
-      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); refreshIcons(); }
+      if (el) {
+        if (el.classList.contains('hidden')) modalReturnFocus.set(id, document.activeElement);
+        el.classList.remove('hidden'); el.classList.add('flex'); refreshIcons();
+        el.querySelector('input:not([type="hidden"]), select, button')?.focus();
+      }
     }
 
     function closeModal(id) {
       const el = document.getElementById(id);
       if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+      const previous = modalReturnFocus.get(id);
+      modalReturnFocus.delete(id);
+      if (previous?.isConnected) previous.focus();
+    }
+
+    function dismissFounderOverlay() {
+      const editor = document.getElementById('recordEditor');
+      if (editor?.open) { editor.close(); return true; }
+      for (const id of ['modalConfirm', 'modalPayment', 'modalStudent']) {
+        const modal = document.getElementById(id);
+        if (modal && !modal.classList.contains('hidden')) {
+          closeModal(id);
+          if (id === 'modalConfirm') state.confirmCb = null;
+          return true;
+        }
+      }
+      const backdrop = document.getElementById('sidebarBackdrop');
+      if (backdrop && !backdrop.classList.contains('hidden')) {
+        document.getElementById('sidebar')?.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+        return true;
+      }
+      return false;
+    }
+
+    window.handleAndroidBack = function () {
+      if (dismissFounderOverlay()) return true;
+      if (state.activeTab !== 'overview') {
+        state.activeTab = 'overview';
+        renderActiveView();
+        return true;
+      }
+      return false;
+    };
+    function trapFounderModalTab(event) {
+      if (event.key !== 'Tab') return;
+      const visible = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+        .filter(el => !el.classList.contains('hidden'));
+      const modal = visible[visible.length - 1];
+      if (!modal) return;
+      const focusables = [...modal.querySelectorAll('button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), a[href]')]
+        .filter(el => el.getClientRects().length > 0);
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (!modal.contains(document.activeElement) || (event.shiftKey && document.activeElement === first)) {
+        (event.shiftKey ? last : first).focus(); event.preventDefault();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        first.focus(); event.preventDefault();
+      }
+    }
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && dismissFounderOverlay()) event.preventDefault();
+        trapFounderModalTab(event);
+      });
     }
 
     function confirmAction(title, message, cb) {
@@ -537,10 +597,14 @@
       };
       try {
         await fetch(cfg.webhookUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
-      } catch {}
+        return { requestSent: true, deliveryConfirmed: false };
+      } catch (error) {
+        showSyncError(`Google Sheets webhook request failed for ${code}: ${error.message}. Check the destination sheet.`);
+        return { requestSent: false, deliveryConfirmed: false };
+      }
     }
 
-    async function writeAudit(schoolCode, action, target, details = {}) {
+    async function writeAudit(schoolCode, action, target, details = {}, required = false) {
       if (!state.user || !schoolCode) return;
       try {
         await push(ref(db, `schools_platform_v1/schools/${schoolCode}/auditLogs`), {
@@ -552,8 +616,12 @@
           details,
           recordedAt: serverTimestamp()
         });
-      } catch {}
-      scheduleAutoSheetSync(schoolCode);
+      } catch (error) {
+        if (required) throw error;
+        showSyncError(`A school change may have been saved, but its audit entry could not be recorded: ${error.message}`);
+      } finally {
+        scheduleAutoSheetSync(schoolCode);
+      }
     }
 
     // ===================== REAL-TIME SUBSCRIPTIONS =====================
@@ -1845,7 +1913,7 @@
             });
             if (!result.committed) throw Error('The account assignment changed. Refresh the role list before revoking.');
             delete state.issuedPasscodes[uid];
-            try { await writeAudit(before.schoolId, 'REVOKE_LOGIN', uid, { role:before.role }); }
+            try { await writeAudit(before.schoolId, 'REVOKE_LOGIN', uid, { role:before.role }, true); }
             catch (_) {
               showToast('Access revoked, but the audit record could not be saved. Inspect the school audit log.', 'error');
               return;
@@ -1881,8 +1949,8 @@
           </form>
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4 lg:col-span-2">
             <div>
-              <h3 class="text-base font-bold">Automatic Google Sheets Live Sync (Zero-Click)</h3>
-              <p class="text-xs text-slate-500 mt-0.5">When enabled, the app sends school data to the configured webhook after eligible updates. Check the destination sheet to confirm delivery.</p>
+              <h3 class="text-base font-bold">Automatic Google Sheets Webhook</h3>
+              <p class="text-xs text-slate-500 mt-0.5">After eligible changes, the app sends a request to your configured webhook. Browser security prevents confirming delivery, so always check the destination sheet before relying on exported records.</p>
             </div>
             <form id="formSheetAutoSync" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <select id="sheetCfgSchool" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold">
@@ -1972,8 +2040,9 @@
         try {
           const cfg = { enabled: true, webhookUrl, secret, updatedAt: serverTimestamp() };
           await set(ref(db, `schools_platform_v1/schools/${code}/sheetsSyncConfig`), cfg);
-          await pushSchoolToGoogleSheet(code, state.schools[code], cfg);
-          showToast(`Automatic Google Sheets sync enabled for ${code}!`);
+          const initialSync = await pushSchoolToGoogleSheet(code, state.schools[code], cfg);
+          if (initialSync.requestSent) showToast(`Auto-sync enabled for ${code}; delivery unconfirmed. Check the destination sheet.`, 'info');
+          else showToast(`Auto-sync enabled for ${code}, but the initial webhook request failed.`, 'error');
         } catch (err) { showSyncError(err.message); }
       });
       document.getElementById('formAppVersion')?.addEventListener('submit', async (e) => {
@@ -2023,10 +2092,15 @@
       document.querySelectorAll('[data-close]').forEach((btn) => {
         btn.addEventListener('click', () => closeModal(btn.dataset.close));
       });
-      document.getElementById('btnConfirmCancel').addEventListener('click', () => closeModal('modalConfirm'));
+      document.getElementById('btnConfirmCancel').addEventListener('click', () => {
+        closeModal('modalConfirm');
+        state.confirmCb = null;
+      });
       document.getElementById('btnConfirmOk').addEventListener('click', async () => {
         closeModal('modalConfirm');
-        if (typeof state.confirmCb === 'function') await state.confirmCb();
+        const callback = state.confirmCb;
+        state.confirmCb = null;
+        if (typeof callback === 'function') await callback();
       });
 
       document.getElementById('btnLogout').addEventListener('click', async () => {

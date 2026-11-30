@@ -154,11 +154,11 @@
   </div>
 
   <!-- ===================== MODAL: ADD / EDIT STUDENT ===================== -->
-  <div id="modalStudent" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalStudent" role="dialog" aria-modal="true" aria-labelledby="modalStudentTitle" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h3 id="modalStudentTitle" class="text-base font-bold">New Admission</h3>
-        <button type="button" data-close="modalStudent" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close="modalStudent" aria-label="Close student editor" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formStudent" class="space-y-3">
         <input type="hidden" id="stuEditKey" />
@@ -218,14 +218,14 @@
   </div>
 
   <!-- ===================== MODAL: RECORD PAYMENT ===================== -->
-  <div id="modalPay" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalPay" role="dialog" aria-modal="true" aria-label="Collect fee payment" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-base font-bold">Collect Fee Payment</h3>
           <p id="payStudentInfo" class="text-xs text-slate-500"></p>
         </div>
-        <button type="button" data-close="modalPay" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close="modalPay" aria-label="Close payment form" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formPay" class="space-y-3">
         <input type="hidden" id="payStuKey" />
@@ -275,7 +275,7 @@
   </div>
 
   <!-- ===================== MODAL: PRINTABLE DOCUMENT ===================== -->
-  <div id="modalDoc" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalDoc" role="dialog" aria-modal="true" aria-label="Printable document" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div id="printCard" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
       <div id="docBody"></div>
       <div class="no-print flex flex-wrap justify-end gap-2 pt-3 border-t border-[#D4AF37]/40">
@@ -289,11 +289,11 @@
 
   
   <!-- ===================== MODAL: BULK SET CLASS FEE ===================== -->
-  <div id="modalBulkFee" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalBulkFee" role="dialog" aria-modal="true" aria-label="Set class fees" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold">Bulk Set Class Monthly Fee</h3>
-        <button type="button" data-close="modalBulkFee" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close="modalBulkFee" aria-label="Close class fee form" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formBulkFee" class="space-y-3">
         <div>
@@ -313,11 +313,11 @@
   </div>
 
   <!-- ===================== MODAL: BILL NEW MONTH ===================== -->
-  <div id="modalBillMonth" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalBillMonth" role="dialog" aria-modal="true" aria-label="Generate monthly fee dues" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold">Generate Monthly Fee Dues</h3>
-        <button type="button" data-close="modalBillMonth" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close="modalBillMonth" aria-label="Close monthly billing form" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formBillMonth" class="space-y-3">
         <div>
@@ -336,11 +336,11 @@
   </div>
 
   <!-- ===================== MODAL: VOID RECEIPT ===================== -->
-  <div id="modalVoid" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalVoid" role="dialog" aria-modal="true" aria-label="Reverse receipt" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold text-rose-600">Reverse / Void Receipt</h3>
-        <button type="button" data-close="modalVoid" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close="modalVoid" aria-label="Close reversal form" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formVoid" class="space-y-3">
         <input type="hidden" id="voidStuKey" />
@@ -360,17 +360,17 @@
   </div>
 
   <!-- CERTIFICATE MODAL -->
-  <div id="modalCert" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalCert" role="dialog" aria-modal="true" aria-label="Issue official certificate" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold">Issue Official Certificate</h3>
-        <button type="button" data-close="modalCert" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" data-close="modalCert" aria-label="Close certificate form" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <form id="formCert" class="space-y-3">
         <input type="hidden" id="certStuKey" />
         <p id="certStuLabel" class="text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-2 rounded-xl"></p>
         <div>
-          <label class="text-xs font-semibold text-slate-500">Certificate Type</label>
+          <label for="certType" class="text-xs font-semibold text-slate-500">Certificate Type</label>
           <select id="certType" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold">
             <option value="BONAFIDE">Bonafide Student Certificate</option>
             <option value="NO_DUES">Fee Clearance / No-Dues Certificate</option>
@@ -379,7 +379,7 @@
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="text-xs font-semibold text-slate-500">Conduct / Character</label>
+            <label for="certConduct" class="text-xs font-semibold text-slate-500">Conduct / Character</label>
             <select id="certConduct" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
               <option value="Good">Good</option>
               <option value="Very Good">Very Good</option>
@@ -387,12 +387,12 @@
             </select>
           </div>
           <div>
-            <label class="text-xs font-semibold text-slate-500">Academic Session</label>
+            <label for="certSession" class="text-xs font-semibold text-slate-500">Academic Session</label>
             <input id="certSession" type="text" value="2026-27" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
         </div>
         <div>
-          <label class="text-xs font-semibold text-slate-500">Remarks / Reason (optional)</label>
+          <label for="certReason" class="text-xs font-semibold text-slate-500">Remarks / Reason (optional)</label>
           <input id="certReason" type="text" placeholder="e.g. Parent transfer / Scholarship application" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
         </div>
         <div class="flex justify-end gap-2 pt-1">
@@ -404,16 +404,16 @@
   </div>
 
   <!-- HOLIDAY CALENDAR MODAL -->
-  <div id="modalHolidays" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalHolidays" role="dialog" aria-modal="true" aria-label="School holiday calendar" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3 max-h-[85vh] flex flex-col">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold">School Holiday Calendar</h3>
-        <button type="button" data-close="modalHolidays" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" data-close="modalHolidays" aria-label="Close holiday calendar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <form id="formAddHoliday" class="space-y-2.5">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <input id="holDate" type="date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold" />
-          <input id="holTitle" type="text" required placeholder="Holiday name (e.g. Eid-ul-Fitr)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+          <input id="holDate" type="date" required aria-label="Holiday date" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold" />
+          <input id="holTitle" type="text" required aria-label="Holiday name" placeholder="Holiday name (e.g. Eid-ul-Fitr)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
         </div>
         <button type="submit" class="w-full py-2.5 rounded-xl oxford-btn text-xs font-bold">Add Holiday</button>
         <p id="holErrMsg" class="hidden text-[11px] font-semibold text-rose-600"></p>
@@ -423,11 +423,11 @@
   </div>
 
   <!-- ACADEMIC-YEAR PROMOTION & ARCHIVE WIZARD MODAL -->
-  <div id="modalPromote" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalPromote" role="dialog" aria-modal="true" aria-label="New academic session review" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold text-rose-700 dark:text-rose-400">New Academic Session Wizard</h3>
-        <button type="button" data-close="modalPromote" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" data-close="modalPromote" aria-label="Close academic session review" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-900 dark:text-amber-200 space-y-1">
         <p>Review each pupil with their marks before starting a new session. The Founder can review outcomes and close the year in Backups &amp; Version.</p>
@@ -437,14 +437,14 @@
   </div>
 
   <!-- CLASS TEACHER ASSIGNMENT MODAL -->
-  <div id="modalClassTeachers" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalClassTeachers" role="dialog" aria-modal="true" aria-label="Assign class teachers" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl oxford-card space-y-3 max-h-[88vh] flex flex-col">
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-base font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Assign Class Teachers</h3>
           <p class="text-[11px] text-slate-500">Only the assigned Class Teacher (or Principal) can mark Attendance for that class. Subject teachers can still post Classwork &amp; Homework for any class they teach.</p>
         </div>
-        <button type="button" data-close="modalClassTeachers" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" data-close="modalClassTeachers" aria-label="Close class teacher assignments" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <form id="formClassTeachers" class="flex-1 overflow-y-auto space-y-2 pr-1">
         <div id="classTeachersRows" class="space-y-2"></div>
@@ -691,8 +691,22 @@
       }
     }
 
-    function openModal(id) { const el = document.getElementById(id); if (el) { el.classList.remove('hidden'); el.classList.add('flex'); refreshIcons(); } }
-    function closeModal(id) { const el = document.getElementById(id); if (el) { el.classList.add('hidden'); el.classList.remove('flex'); } }
+    const modalReturnFocus = new Map();
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        if (el.classList.contains('hidden')) modalReturnFocus.set(id, document.activeElement);
+        el.classList.remove('hidden'); el.classList.add('flex'); refreshIcons();
+        el.querySelector('input:not([type="hidden"]), select, button')?.focus();
+      }
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+      const previous = modalReturnFocus.get(id);
+      modalReturnFocus.delete(id);
+      if (previous?.isConnected) previous.focus();
+    }
     function refreshIcons() { if (window.lucide?.createIcons) window.lucide.createIcons(); }
 
     function initTheme() {
@@ -703,15 +717,43 @@
       try { localStorage.setItem('edupulse_app_theme', dark ? 'dark' : 'light'); } catch {}
     }
 
-    // Android hardware back hook
-    window.handleAndroidBack = function () {
-      for (const id of ['modalDoc', 'modalPay', 'modalStudent', 'modalBulkFee', 'modalBillMonth', 'modalVoid']) {
+    function dismissSchoolOverlay() {
+      for (const id of ['modalDoc', 'modalCert', 'modalVoid', 'modalPay', 'modalStudent',
+        'modalBulkFee', 'modalBillMonth', 'modalHolidays', 'modalPromote', 'modalClassTeachers']) {
         const el = document.getElementById(id);
         if (el && !el.classList.contains('hidden')) { closeModal(id); return true; }
       }
+      return false;
+    }
+
+    // Android hardware Back and keyboard Escape share the same overlay behavior.
+    window.handleAndroidBack = function () {
+      if (dismissSchoolOverlay()) return true;
       if (state.activeTab !== 'home') { state.activeTab = 'home'; renderApp(); return true; }
       return false;
     };
+    function trapSchoolModalTab(event) {
+      if (event.key !== 'Tab') return;
+      const visible = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+        .filter(el => !el.classList.contains('hidden'));
+      const modal = visible[visible.length - 1];
+      if (!modal) return;
+      const focusables = [...modal.querySelectorAll('button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), a[href]')]
+        .filter(el => el.getClientRects().length > 0);
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (!modal.contains(document.activeElement) || (event.shiftKey && document.activeElement === first)) {
+        (event.shiftKey ? last : first).focus(); event.preventDefault();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        first.focus(); event.preventDefault();
+      }
+    }
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && dismissSchoolOverlay()) event.preventDefault();
+        trapSchoolModalTab(event);
+      });
+    }
 
     let appSheetTimer = null;
     function scheduleAutoSheetSync() {
