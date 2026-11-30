@@ -1298,6 +1298,11 @@
       if (founderAccess.val() !== true) {
         throw Error('Founder verification failed. No Authentication account was created.');
       }
+      // A paused or removed school must not receive newly issued Auth logins.
+      const schoolAccess = await get(ref(db, 'schools_platform_v1/schools/' + roleRecord.schoolId));
+      if (!schoolAccess.exists() || schoolAccess.val()?.status === 'Paused') {
+        throw Error('The selected school is missing or paused. No Authentication account was created.');
+      }
       const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:';
       const key = '?key=' + encodeURIComponent(firebaseConfig.apiKey);
       const request = (operation, body) => fetch(endpoint + operation + key, {

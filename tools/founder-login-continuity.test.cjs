@@ -27,7 +27,11 @@ function harness(overrides = {}) {
     ref: (_db, key) => key,
     get: async key => {
       actions.push('read:' + key);
-      return { val: () => isFounder };
+      if (key === 'founders/founder') return { val: () => isFounder };
+      if (key === 'schools_platform_v1/schools/ABMT-01') return {
+        exists: () => true, val: () => ({ status:'Active' })
+      };
+      throw Error('Unexpected read ' + key);
     },
     set: async (key, record) => {
       actions.push('write:' + key);
@@ -52,7 +56,7 @@ test('Founder-created staff login writes its role after Authentication succeeds'
     role:'teacher', schoolId:'ABMT-01', displayName:'Mehraj',
   });
   assert.equal(uid, 'staff-123');
-  assert.deepEqual(h.actions, ['read:founders/founder', 'signup', 'write:user_roles/staff-123']);
+  assert.deepEqual(h.actions, ['read:founders/founder', 'read:schools_platform_v1/schools/ABMT-01', 'signup', 'write:user_roles/staff-123']);
 });
 
 test('unverified Founder cannot create an Authentication account', async () => {
@@ -69,7 +73,7 @@ test('existing Authentication account is not silently assigned a new role', asyn
   await assert.rejects(h.api.issueSchoolLogin('teacher.abmt01.mehraj@edupulse.app', '654321', {
     role:'teacher', schoolId:'ABMT-01',
   }), error => error.code === 'auth/email-already-in-use');
-  assert.deepEqual(h.actions, ['read:founders/founder', 'signup']);
+  assert.deepEqual(h.actions, ['read:founders/founder', 'read:schools_platform_v1/schools/ABMT-01', 'signup']);
 });
 
 test('PIN vault failure does not turn a created login into a failed creation', async () => {

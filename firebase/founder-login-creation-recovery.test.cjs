@@ -11,7 +11,7 @@ const end = html.indexOf('\n    async function storeIssuedLoginPasscode', start)
 assert.ok(start > -1 && end > start);
 const source = html.slice(start, end);
 
-function harness({ errorCode = null, savedRole = null, roleReadFails = false } = {}) {
+function harness({ errorCode = null, savedRole = null, roleReadFails = false, schoolStatus = 'Active', schoolMissing = false } = {}) {
   const role = { role: 'teacher', schoolId: 'ABMT-01', loginEmail: 'teacher.abmt01.mehraj@edupulse.app', displayName: 'Mehraj', assignedAt: { '.sv': 'timestamp' } };
   const requests = [], writes = [];
   const context = {
@@ -20,6 +20,9 @@ function harness({ errorCode = null, savedRole = null, roleReadFails = false } =
     ref: (_, resource) => resource,
     get: async resource => {
       if (resource === 'founders/founder') return { val: () => true };
+      if (resource === 'schools_platform_v1/schools/ABMT-01') return {
+        exists: () => !schoolMissing, val: () => schoolMissing ? null : { status: schoolStatus }
+      };
       if (resource === 'user_roles/new-uid') {
         if (roleReadFails) throw Error('Read timed out');
         return { val: () => savedRole };
@@ -70,4 +73,18 @@ test('Uncertain role status never triggers destructive account compensation', as
   const h = harness({ errorCode: 'PERMISSION_DENIED', roleReadFails: true });
   await assert.rejects(h.issue(), /Role save status is unknown/);
   assert.deepEqual(h.requests.map(r => r.operation), ['signUp']);
+});
+
+test('No Authentication account is issued for a paused school', async () => {
+  const h = harness({ schoolStatus: 'Paused' });
+  await assert.rejects(h.issue(), /school is missing or paused/);
+  assert.equal(h.requests.length, 0);
+  assert.equal(h.writes.length, 0);
+});
+
+test('No Authentication account is issued for a removed school', async () => {
+  const h = harness({ schoolMissing: true });
+  await assert.rejects(h.issue(), /school is missing or paused/);
+  assert.equal(h.requests.length, 0);
+  assert.equal(h.writes.length, 0);
 });
