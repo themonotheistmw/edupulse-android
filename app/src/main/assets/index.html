@@ -1825,12 +1825,16 @@
       document.getElementById('formStaffLeave')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (state.role !== 'teacher') return;
+        const fromDate = document.getElementById('slFrom').value;
+        const toDate = document.getElementById('slTo').value;
+        const reason = document.getElementById('slReason').value.trim();
+        if (!fromDate || !toDate || toDate < fromDate) return showToast('Leave end date must be on or after the start date.', 'error');
+        if (!reason) return showToast('Enter a reason for your leave request.', 'error');
         const id = `sl_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/staffLeaves/${id}`), {
             id, teacherName: state.displayName || 'Teacher', uid: state.user.uid, type: document.getElementById('slType').value,
-            fromDate: document.getElementById('slFrom').value, toDate: document.getElementById('slTo').value,
-            reason: document.getElementById('slReason').value.trim(), status: 'Pending', createdAt: Date.now()
+            fromDate, toDate, reason, status: 'Pending', createdAt: Date.now()
           });
           showToast('Staff leave submitted!');
         } catch (err) { showToast(err.message, 'error'); }
@@ -3904,12 +3908,16 @@
         `;
         document.getElementById('formParentLeave')?.addEventListener('submit', async (e) => {
           e.preventDefault();
+          const fromDate = document.getElementById('pLvFrom').value;
+          const toDate = document.getElementById('pLvTo').value;
+          const reason = document.getElementById('pLvReason').value.trim();
+          if (!fromDate || !toDate || toDate < fromDate) return showToast('Leave end date must be on or after the start date.', 'error');
+          if (!reason) return showToast('Enter a reason for your leave request.', 'error');
           const id = `lv_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
           try {
             await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/studentLeaves/${state.studentId}/${id}`), {
               id, studentId: state.studentId, studentName: stu.name || '', className: stu.className || '',
-              fromDate: document.getElementById('pLvFrom').value, toDate: document.getElementById('pLvTo').value,
-              reason: document.getElementById('pLvReason').value.trim(), status: 'Pending', createdAt: Date.now()
+              fromDate, toDate, reason, status: 'Pending', createdAt: Date.now()
             });
             e.target.reset(); showToast('Leave application sent!');
           } catch (err) { showToast(err.message, 'error'); }
