@@ -1,0 +1,73 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'founder', 'web', 'index.html'), 'utf8');
+const start = html.indexOf('    async function issueSchoolLogin(email, password, roleRecord) {');
+const end = html.indexOf('\n    async function storeIssuedLoginPasscode', start);
+assert.ok(start > -1 && end > start);
+const source = html.slice(start, end);
+
+function harness({ errorCode = null, savedRole = null, roleReadFails = false } = {}) {
+  const role = { role: 'teacher', schoolId: 'ABMT-01', loginEmail: 'teacher.abmt01.mehraj@edupulse.app', displayName: 'Mehraj', assignedAt: { '.sv': 'timestamp' } };
+  const requests = [], writes = [];
+  const context = {
+    state: { user: { uid: 'founder' } }, auth: { currentUser: { uid: 'founder' } }, db: {},
+    firebaseConfig: { apiKey: 'test-api-key' },
+    ref: (_, resource) => resource,
+    get: async resource => {
+      if (resource === 'founders/founder') return { val: () => true };
+      if (resource === 'user_roles/new-uid') {
+        if (roleReadFails) throw Error('Read timed out');
+        return { val: () => savedRole };
+      }
+      throw Error(`Unexpected read ${resource}`);
+    },
+    set: async (resource, value) => {
+      writes.push({ resource, value });
+      if (errorCode) throw Object.assign(Error(errorCode), { code: errorCode });
+    },
+    fetch: async (url, options) => {
+      const operation = url.includes('signUp') ? 'signUp' : url.includes('delete') ? 'delete' : 'unknown';
+      requests.push({ operation, body: JSON.parse(options.body) });
+      return { ok: true, json: async () => operation === 'signUp' ? { localId: 'new-uid', idToken: 'fresh-token' } : {} };
+    },
+  };
+  return { issue: () => vm.runInNewContext(`${source}\n issueSchoolLogin(${JSON.stringify(role.loginEmail)}, '123456', role)`, { ...context, role }), role, requests, writes };
+}
+
+test('Ordinary account creation still links the new Auth UID to its school role', async () => {
+  const h = harness();
+  assert.equal(await h.issue(), 'new-uid');
+  assert.equal(h.writes.length, 1);
+  assert.deepEqual(h.requests.map(r => r.operation), ['signUp']);
+});
+
+test('Lost role-write acknowledgment is treated as success when the role was actually saved', async () => {
+  const known = harness().role;
+  const h = harness({ errorCode: 'network-error', savedRole: { ...known, assignedAt: 1796031000000 } });
+  assert.equal(await h.issue(), 'new-uid');
+  assert.deepEqual(h.requests.map(r => r.operation), ['signUp']);
+});
+
+test('Definitively denied role creation removes only the freshly created Auth account when no role exists', async () => {
+  const h = harness({ errorCode: 'PERMISSION_DENIED' });
+  await assert.rejects(h.issue(), /newly created login was removed/);
+  assert.deepEqual(h.requests.map(r => r.operation), ['signUp', 'delete']);
+  assert.equal(h.requests[1].body.idToken, 'fresh-token');
+});
+
+test('A different existing role is never silently overwritten or deleted', async () => {
+  const h = harness({ errorCode: 'PERMISSION_DENIED', savedRole: { role: 'admin', schoolId: 'ABMT-01' } });
+  await assert.rejects(h.issue(), /A different role exists/);
+  assert.deepEqual(h.requests.map(r => r.operation), ['signUp']);
+});
+
+test('Uncertain role status never triggers destructive account compensation', async () => {
+  const h = harness({ errorCode: 'PERMISSION_DENIED', roleReadFails: true });
+  await assert.rejects(h.issue(), /Role save status is unknown/);
+  assert.deepEqual(h.requests.map(r => r.operation), ['signUp']);
+});

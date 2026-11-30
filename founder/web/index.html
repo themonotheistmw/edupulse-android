@@ -1316,7 +1316,15 @@
       try {
         await set(ref(db, 'user_roles/' + account.localId), roleRecord);
       } catch (error) {
-        // Only compensate a definitive denial. A lost acknowledgment may mean the role was saved.
+        // A lost acknowledgment may mean the role was saved. Verify before any compensation.
+        let savedRole;
+        try { savedRole = (await get(ref(db, 'user_roles/' + account.localId))).val(); }
+        catch (_) { throw Error('Role save status is unknown for UID ' + account.localId + '. Check Authentication and user_roles before retrying.'); }
+        if (savedRole && Object.entries(roleRecord).every(([key, value]) => key === 'assignedAt' || savedRole[key] === value)) {
+          return account.localId;
+        }
+        if (savedRole) throw Error('A different role exists for UID ' + account.localId + '. Stop and inspect before retrying.');
+        // Delete only this newly issued Auth account when a denial is definitive and the role is confirmed absent.
         if (/permission.denied/i.test(error.code || error.message)) {
           const removed = await request('delete', { idToken:account.idToken }).catch(() => null);
           if (removed?.ok) throw Error('Role assignment was denied. The newly created login was removed.');
