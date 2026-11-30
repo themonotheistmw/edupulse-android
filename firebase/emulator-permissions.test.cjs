@@ -3,6 +3,7 @@
 // Tests run only against the local Realtime Database Emulator. The demo-
 // prefixed project ID cannot refer to a real Firebase project.
 const test = require('node:test');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {
