@@ -72,7 +72,7 @@ test('parent diary subscription switches with the student class and cancels old 
   assert.match(html,/stopOpenSlots\?\.\(\); stopDiary\?\.\(\);/);
   assert.match(html,/if \(className !== pupil\?\.className\) \{\s*stopOpenSlots\?\.\(\);\s*stopDiary\?\.\(\);/);
   assert.match(html,/state\.school\.diaries = \{\};\s*const selectedClass = className/);
-  assert.match(html,/stopDiary = onValue\(ref\(db, `\$\{base\}\/diaries`\)\.orderByChild\('className'\)\.equalTo\(selectedClass\)/);
+  assert.match(html,/stopDiary = listenDirect\(ref\(db, `\$\{base\}\/diaries`\)\.orderByChild\('className'\)\.equalTo\(selectedClass\), 'parent class diary'/);
   assert.match(html,/if \(className !== selectedClass\) return;\s*state\.school\.diaries = snap\.val\(\) \|\| \{\}/);
   assert.match(html,/const allForClass = toArr\(state\.school\.diaries\)\.filter\(\(d\) => d\.className === stu\.className\)/);
 });

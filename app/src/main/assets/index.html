@@ -929,6 +929,16 @@
           if (firstFailure) showToast(`Some school data could not load (${subPath}). Check access permissions or sign in again.`, 'error');
         }));
       };
+      const listenDirect = (source, label, receive) => onValue(source, (snap) => {
+        syncReadErrors.delete(label);
+        if (state.connected) setSyncPill('connected');
+        receive(snap);
+      }, () => {
+        const firstFailure = syncReadErrors.size === 0;
+        syncReadErrors.add(label);
+        if (state.connected) setSyncPill('connected');
+        if (firstFailure) showToast(`Some school data could not load (${label}). Check access permissions or sign in again.`, 'error');
+      });
 
       bind('name', 'name');
       bind('meta', 'meta');
@@ -937,7 +947,7 @@
       bind('examConfigs', 'examConfigs');
       bind('classTeachers', 'classTeachers');
       if (state.role === 'admin' || state.role === 'teacher') bind('markAssignments', 'markAssignments');
-      state.unsubs.push(onValue(ref(db, `${base}/holidays`), (snap) => {
+      state.unsubs.push(listenDirect(ref(db, `${base}/holidays`), 'holidays', (snap) => {
         state.school.holidays = snap.val() || {};
         if (state.connected) setSyncPill('connected');
         renderHolidayModalList();
@@ -949,39 +959,42 @@
         const slots = ref(db,base + '/ptmSlots');
         let className, stopOpenSlots, stopDiary, open = {}, booked = {};
         const displaySlots = () => { state.school.ptmSlots = { ...open,...booked }; scheduleLiveRender(); };
-        state.unsubs.push(onValue(slots.orderByChild('bookedByStudentId').equalTo(sid), snap => {
+        state.unsubs.push(listenDirect(slots.orderByChild('bookedByStudentId').equalTo(sid), 'parent PTM bookings', snap => {
           booked = snap.val() || {}; displaySlots();
         }));
         state.unsubs.push(() => { className = null; stopOpenSlots?.(); stopDiary?.(); });
         let routeId, stopRoute;
         state.unsubs.push(() => { routeId = null; stopRoute?.(); });
-        state.unsubs.push(onValue(ref(db, `${base}/students/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/students/${sid}`), 'parent student profile', (snap) => {
           const pupil = snap.val();
           state.school.students = pupil ? { [sid]: pupil } : {};
           if (className !== pupil?.className) {
             stopOpenSlots?.();
             stopDiary?.();
+            syncReadErrors.delete('parent class diary');
+            syncReadErrors.delete('parent class PTM slots');
             className = pupil?.className;
             open = {};
             state.school.ptmSlots = { ...booked };
             state.school.diaries = {};
             const selectedClass = className;
-            if (selectedClass) stopDiary = onValue(ref(db, `${base}/diaries`).orderByChild('className').equalTo(selectedClass), snap => {
+            if (selectedClass) stopDiary = listenDirect(ref(db, `${base}/diaries`).orderByChild('className').equalTo(selectedClass), 'parent class diary', snap => {
               if (className !== selectedClass) return;
               state.school.diaries = snap.val() || {};
               scheduleLiveRender();
             });
-            if (selectedClass) stopOpenSlots = onValue(slots.orderByChild('availableClass').equalTo(selectedClass), snap => {
+            if (selectedClass) stopOpenSlots = listenDirect(slots.orderByChild('availableClass').equalTo(selectedClass), 'parent class PTM slots', snap => {
               if (className !== selectedClass) return;
               open = snap.val() || {}; displaySlots();
             });
           }
           if (routeId !== pupil?.routeId) {
             stopRoute?.();
+            syncReadErrors.delete('parent bus route');
             state.school.transport = {};
             routeId = pupil?.routeId;
             const subscribedRoute = routeId;
-            if (subscribedRoute) stopRoute = onValue(ref(db, base + '/transport/' + subscribedRoute), route => {
+            if (subscribedRoute) stopRoute = listenDirect(ref(db, base + '/transport/' + subscribedRoute), 'parent bus route', route => {
               if (routeId !== subscribedRoute) return;
               state.school.transport = route.exists() ? { [subscribedRoute]: route.val() } : {};
               scheduleLiveRender();
@@ -990,31 +1003,31 @@
           if (state.connected) setSyncPill('connected');
           scheduleLiveRender();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/attendanceByStudent/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/attendanceByStudent/${sid}`), 'parent attendance', (snap) => {
           state.school.attendanceByStudent = { [sid]: snap.val() || {} };
           scheduleLiveRender();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/homeworkDone/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/homeworkDone/${sid}`), 'parent homework', (snap) => {
           state.school.homeworkDone = { [sid]: snap.val() || {} };
           scheduleLiveRender();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/marks/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/marks/${sid}`), 'parent marks', (snap) => {
           state.school.marks = { [sid]: snap.val() || {} };
           scheduleLiveRender();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/payments/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/payments/${sid}`), 'parent payments', (snap) => {
           state.school.payments = { [sid]: snap.val() || {} };
           scheduleLiveRender();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/studentNotices/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/studentNotices/${sid}`), 'parent notices', (snap) => {
           state.school.studentNotices = { [sid]: snap.val() || {} };
           scheduleLiveRender();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/parentMessages/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/parentMessages/${sid}`), 'parent messages', (snap) => {
           state.school.parentMessages = { [sid]: snap.val() || {} };
           scheduleLiveRender();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/studentLeaves/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/studentLeaves/${sid}`), 'parent leave requests', (snap) => {
           state.school.studentLeaves = { [sid]: snap.val() || {} };
           scheduleLiveRender();
         }));
