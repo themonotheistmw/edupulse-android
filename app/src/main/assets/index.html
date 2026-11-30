@@ -4416,10 +4416,15 @@
         const stu = state.school.students?.[stuKey]; if (!stu) return;
         const rupees = Number(document.getElementById('payRupees').value);
         if (!Number.isSafeInteger(rupees * 100) || !Number.isInteger(rupees) || rupees <= 0) { showToast('Enter a positive whole-rupee amount.', 'error'); return; }
+        const due = Number(stu.feeBalance ?? 0);
+        if (!Number.isFinite(due) || due < 0) return showToast('Review this student’s stored fee balance before recording a payment.', 'error');
+        const entryType = document.getElementById('payType').value || 'PAYMENT';
+        if (entryType === 'WAIVER' && rupees > due) return showToast('A waiver cannot exceed the current outstanding balance.', 'error');
+        if (entryType === 'PAYMENT' && rupees > due &&
+            !window.confirm(`Payment is ${formatINR(rupees - due)} more than the current dues. The extra will count as paid, but will not automatically credit future monthly bills. Continue?`)) return;
         const btn = document.getElementById('btnPaySubmit');
         btn.disabled = true; setSyncPill('syncing');
         try {
-          const entryType = document.getElementById('payType').value || 'PAYMENT';
           const payMode = document.getElementById('payMode').value || 'Cash';
           const payCat = document.getElementById('payCategory').value || 'Tuition';
           const notes = `[${payCat}${entryType === 'PAYMENT' ? ' • ' + payMode : ''}] ${document.getElementById('payNote').value.trim()}`.trim();
