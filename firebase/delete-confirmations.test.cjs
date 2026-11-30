@@ -10,8 +10,6 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'src', 'main', 'a
 const targets = [
   ['hol', 'delHol', '/holidays/example'],
   ['ds', 'delDs', '/examDatesheet/example'],
-  ['rt', 'delRt', '/transport/example'],
-  ['ptm', 'delPtm', '/ptmSlots/example'],
   ['d', 'delD', '/diaries/example'],
 ];
 

@@ -1999,8 +1999,14 @@
         try { await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${sid}`), { routeId: rid || null }); showToast('Student route updated!'); } catch (err) { showToast(err.message, 'error'); }
       });
       main.querySelectorAll('[data-del-rt]').forEach((b) => b.addEventListener('click', async () => {
-        if (!window.confirm('Delete this transport route? Students assigned to it may lose their route details.')) return;
-        try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/transport/${b.dataset.delRt}`)); } catch (err) { showToast(err.message, 'error'); }
+        const routeId = b.dataset.delRt;
+        if (toArr(state.school.students).some((s) => s.routeId === routeId)) return showToast('This route is assigned to students. Reassign them before deleting it.', 'error');
+        if (!window.confirm('Delete this unassigned transport route? This cannot be undone.')) return;
+        try {
+          const latestStudents = (await get(ref(db, `schools_platform_v1/schools/${state.schoolId}/students`))).val() || {};
+          if (Object.values(latestStudents).some((s) => s?.routeId === routeId)) return showToast('A student is now assigned to this route. Reassign them before deleting.', 'error');
+          await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/transport/${routeId}`));
+        } catch (err) { showToast(err.message, 'error'); }
       }));
     }
 
@@ -2157,8 +2163,15 @@
         } catch (error) { showToast(error.message,'error'); }
       });
       main.querySelectorAll('[data-del-ptm]').forEach((b) => b.addEventListener('click', async () => {
-        if (!window.confirm('Delete this PTM slot? Existing parent bookings for this slot will be lost.')) return;
-        try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/ptmSlots/${b.dataset.delPtm}`)); } catch (err) { showToast(err.message, 'error'); }
+        const slotId = b.dataset.delPtm;
+        const slot = state.school.ptmSlots?.[slotId];
+        if (!slot || slot.bookedByStudentId || slot.bookedByName) return showToast('This PTM slot is booked or unavailable. Resolve the booking before deleting.', 'error');
+        if (!window.confirm('Delete this unbooked PTM slot? This cannot be undone.')) return;
+        try {
+          const result = await runTransaction(ref(db, `schools_platform_v1/schools/${state.schoolId}/ptmSlots/${slotId}`), (current) =>
+            !current || current.bookedByStudentId || current.bookedByName ? undefined : null);
+          if (!result.committed) showToast('This PTM slot was booked or changed before deletion. No records removed.', 'error');
+        } catch (err) { showToast(err.message, 'error'); }
       }));
       document.getElementById('formGatePass')?.addEventListener('submit', async (e) => {
         e.preventDefault();
