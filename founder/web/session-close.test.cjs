@@ -53,3 +53,18 @@ test('Refuses to close with any active pupil in a class not offered by the schoo
 test('Refuses to close when an active pupil is above the selected terminal class', () => {
   assert.throws(() => close(baseline(), { last: '4th', choices: { junior: 'Promote', senior: 'Retain' } }), /outside the reviewed school class sequence/);
 });
+
+test('Consecutive year labels advance by exactly one academic year', () => {
+  const school = baseline();
+  assert.equal(close(school).academicSession, '2027-28');
+  for (const nextYear of ['2026-27', '2025-26', '2028-29', '2027-29', '2027', '2030-31']) {
+    assert.throws(() => prepareSessionClose(school, '2026-27', nextYear, '5th', choices, classes, 'founder', 1),
+      /consecutive academic sessions|two different valid session names/);
+  }
+});
+
+test('Custom non-year session names remain supported when both names use the same scheme', () => {
+  const school = baseline();
+  school.academicSession = 'Term Alpha';
+  assert.equal(prepareSessionClose(school, 'Term Alpha', 'Term Beta', '5th', choices, classes, 'founder', 1).academicSession, 'Term Beta');
+});
