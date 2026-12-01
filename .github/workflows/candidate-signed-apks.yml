@@ -5,6 +5,7 @@ on:
     branches: [release/candidate-ui-security-dec01]
     paths:
       - '.github/workflows/candidate-signed-apks.yml'
+      - 'app/src/main/assets/index.html'
   workflow_dispatch:
 
 permissions:
