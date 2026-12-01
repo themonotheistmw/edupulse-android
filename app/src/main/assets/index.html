@@ -2356,7 +2356,31 @@
           <h3 class="font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Teacher List</h3>
           <p id="teacherListStatus" class="text-xs text-slate-500">Loading teacher profiles and login accounts…</p>
           <div id="teacherListRows" class="space-y-2"></div>
+          <form id="principalAddTeacher" class="space-y-2 border-t border-slate-200 dark:border-slate-700 pt-3">
+            <h4 class="font-bold text-sm">Add Teacher Profile</h4>
+            <input id="principalTeacherName" required maxlength="120" placeholder="Full teacher name" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+            <input id="principalTeacherPhone" type="tel" maxlength="20" placeholder="Phone (optional)" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+            <button type="submit" class="oxford-btn rounded-xl px-4 py-3 font-bold">Save Teacher Profile</button>
+            <p class="text-[11px] text-slate-500">This adds the teacher to the shared school directory. A login account and passcode must also be issued before they can sign in.</p>
+          </form>
         </section>`;
+        document.getElementById('principalAddTeacher')?.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          const name = document.getElementById('principalTeacherName').value.trim();
+          const phone = document.getElementById('principalTeacherPhone').value.trim();
+          if (!name) return;
+          const already = toArr(state.school.staff).some(s => String(s.name || '').trim().toLowerCase() === name.toLowerCase() && /teacher/i.test(String(s.roleTitle || '')));
+          if (already) { showToast('This teacher is already in the staff directory.', 'error'); return; }
+          const button = event.target.querySelector('button[type=submit]');
+          button.disabled = true;
+          try {
+            const id = 'teacher_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+            await set(ref(db, 'schools_platform_v1/schools/' + state.schoolId + '/staff/' + id), {id, name, phone, roleTitle:'Teacher', status:'Active', createdAt: Date.now()});
+            event.target.reset();
+            showToast('Teacher profile saved. Create their login separately.');
+          } catch (error) { showToast(error.message, 'error'); }
+          finally { button.disabled = false; }
+        });
         const rows = document.getElementById('teacherListRows');
         const status = document.getElementById('teacherListStatus');
         const profiles = toArr(state.school.staff).filter(x => /teacher/i.test(String(x.roleTitle || '')));
