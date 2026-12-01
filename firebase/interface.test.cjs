@@ -37,7 +37,7 @@ async function test(file,school,workspace=false){
   return;
  }
  if(school){
-  assert(roles.length===4);
+  assert.deepEqual(roles.map(b => b.dataset.loginRole), ['admin', 'accountant']);
   for(const b of roles){
    const role=b.dataset.loginRole;
    b.events.click();
@@ -55,9 +55,6 @@ async function test(file,school,workspace=false){
   await ids.get('formLogin').events.submit({preventDefault(){}});
   assert.deepEqual(attempt,previousAttempt,'A selected admin role must not attempt a teacher login');
   assert.match(ids.get('loginError').textContent,/Select the matching role/);
-  roles.find(b => b.dataset.loginRole === 'teacher').events.click();
-  await ids.get('formLogin').events.submit({preventDefault(){}});
-  assert.deepEqual(attempt,['teacher.test01.original@edupulse.app','123456']);
   assert(ids.get('stuClass').innerHTML.includes('Nursery'));assert(ids.get('stuClass').innerHTML.includes('8th'));
   fixture.set('user_roles/test',{schoolId:'TEST-01',role:'parent'});await authChange({uid:'test'});
   assert.equal(signOuts,1);
