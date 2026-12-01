@@ -14,9 +14,9 @@ test('School and Founder support dynamic viewport and mobile-safe content', () =
   }
 });
 
-test('School staff login presents two large role options on mobile', () => {
-  assert.match(school, /grid grid-cols-2 gap-2 bg-slate-100/);
-  assert.equal([...school.matchAll(/data-login-role="/g)].length, 2);
+test('School login presents all four roles in a two-column mobile grid', () => {
+  assert.match(school, /grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-100/);
+  assert.equal([...school.matchAll(/data-login-role="/g)].length, 4);
   assert.match(school, /#loginScreen > div > div:first-child, #loginScreen form \{ padding: 1\.25rem; \}/);
 });
 
