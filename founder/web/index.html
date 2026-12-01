@@ -65,6 +65,28 @@
       #liveStatusText { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       #headerTitle { font-size: .875rem; }
     }
+    /* Stitch-informed mobile form controls: visual comfort without changing school workflows. */
+    .login-role-pill { min-height: 56px; font-size: 12px; line-height: 1.35; padding-inline: .375rem; overflow-wrap: anywhere; }
+    #formFounderLogin :is(input, button[type="submit"]) { min-height: 48px; }
+    [role="dialog"][id^="modal"] > div:first-child {
+      max-height: min(calc(100dvh - 1rem), calc(var(--ep-visual-height, 100dvh) - 1rem));
+      scrollbar-gutter: stable;
+    }
+    [role="dialog"][id^="modal"] :is(input, select, textarea):focus-visible {
+      outline: 2px solid #B58A37; outline-offset: 1px;
+    }
+    @media (max-width: 639px) {
+      [role="dialog"][id^="modal"] {
+        max-height: var(--ep-visual-height, 100dvh);
+        padding-inline: .75rem;
+      }
+      [role="dialog"][id^="modal"] > div:first-child {
+        max-width: 100%;
+        max-height: calc(var(--ep-visual-height, 100dvh) - 1rem);
+        padding: 1rem;
+      }
+      [role="dialog"][id^="modal"] :is(button, input, select, textarea) { font-size: max(16px, 1rem); }
+    }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
     }
@@ -76,6 +98,19 @@
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 9999px; }
   </style>
+  <script>
+    // Android keyboards reduce the visual viewport before all WebView layouts reflow.
+    (() => {
+      const updateVisibleHeight = () => {
+        if (!window.visualViewport) return;
+        document.documentElement.style.setProperty('--ep-visual-height', Math.round(window.visualViewport.height) + 'px');
+      };
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', updateVisibleHeight);
+        updateVisibleHeight();
+      }
+    })();
+  </script>
 </head>
 <body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
 

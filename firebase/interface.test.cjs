@@ -64,16 +64,19 @@ async function test(file,school,workspace=false){
   fixture.set('user_roles/test',{schoolId:'TEST-01',role:'teacher'});
   fixture.set('schools_platform_v1/schools/TEST-01/status','Paused');
   await authChange({uid:'test'});assert.equal(signOuts,2);assert.match(ids.get('loginError').textContent,/paused/);
-  const controls = ['dCls','dDt','dCw','dHw','dSub','formDiary','submitDiary'];
+  const controls = ['dCls','dDt','dTitle','dCw','dHw','dSub','formDiary','submitDiary'];
   for (const id of controls) ids.set(id,make());
   document.querySelector = () => ids.get('submitDiary');
   ctx.testPanel = { querySelectorAll(){return [];} };
   vm.runInContext("state.user={uid:'teacher'}; state.schoolId='TEST-01'; state.role='teacher'; renderDiary(testPanel)",ctx);
   ids.get('dCw').value = 'Subtract fractions'; ids.get('dCw').oninput();
+  ids.get('dTitle').value = 'Fractions practice'; ids.get('dTitle').oninput();
   vm.runInContext("renderDiary(testPanel)",ctx);
   assert.equal(ids.get('dCw').value,'Subtract fractions');
+  assert.equal(ids.get('dTitle').value,'Fractions practice');
   vm.runInContext("state.diaryClass='8th'; renderDiary(testPanel)",ctx);
   assert.equal(ids.get('dCw').value,'');
+  assert.equal(ids.get('dTitle').value,'');
   vm.runInContext('renderApp=()=>{};',ctx);
   fixture.set('schools_platform_v1/schools/TEST-01/status','Active');
   await authChange({uid:'test'});
@@ -92,3 +95,4 @@ async function test(file,school,workspace=false){
  console.log(file+': startup and sign-in handlers passed');
 }
 (async()=>{await test('app/src/main/assets/index.html',true); await test('founder/web/index.html',false); await test('app/src/main/assets/index.html',true,true);})().catch(e=>{console.error(e);process.exitCode=1});
+

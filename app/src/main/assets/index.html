@@ -54,9 +54,33 @@
       #headerLastSync { display: none; }
       .attendance-entry { flex-wrap: wrap; }
       .attendance-actions { width: 100%; justify-content: flex-end; }
+      .admin-workflow-grid { grid-template-columns: minmax(0, 1fr); }
+      .admin-workflow-grid .tile-card { min-height: 88px; }
     }
     @media (max-width: 359px) {
       .campus-tile-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    /* Stitch-informed mobile form controls: visual comfort without changing school workflows. */
+    .login-role-pill { min-height: 56px; font-size: 12px; line-height: 1.35; padding-inline: .375rem; overflow-wrap: anywhere; }
+    #formLogin :is(input, button[type="submit"]) { min-height: 48px; }
+    [role="dialog"][id^="modal"] > div:first-child {
+      max-height: min(calc(100dvh - 1rem), calc(var(--ep-visual-height, 100dvh) - 1rem));
+      scrollbar-gutter: stable;
+    }
+    [role="dialog"][id^="modal"] :is(input, select, textarea):focus-visible {
+      outline: 2px solid #B58A37; outline-offset: 1px;
+    }
+    @media (max-width: 639px) {
+      [role="dialog"][id^="modal"] {
+        max-height: var(--ep-visual-height, 100dvh);
+        padding-inline: .75rem;
+      }
+      [role="dialog"][id^="modal"] > div:first-child {
+        max-width: 100%;
+        max-height: calc(var(--ep-visual-height, 100dvh) - 1rem);
+        padding: 1rem;
+      }
+      [role="dialog"][id^="modal"] :is(button, input, select, textarea) { font-size: max(16px, 1rem); }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
@@ -80,6 +104,9 @@
     .attendance-controls button { min-height: 44px; }
     .hidden { display: none; }
     @media print {
+      @page { margin: 12mm; }
+      #modalDoc, #modalDoc * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      #printCard { width: 100% !important; overflow: visible !important; }
       .no-print, #loginScreen, #appShell, #appHeader, #bottomNav, #toastContainer { display: none !important; }
       body { background: #ffffff !important; color: #0f172a !important; }
       #modalDoc { position: static !important; background: transparent !important; display: block !important; padding: 0 !important; }
@@ -87,6 +114,19 @@
       #modalDoc > #printCard { max-height: none !important; overflow: visible !important; }
     }
   </style>
+  <script>
+    // Android keyboards reduce the visual viewport before all WebView layouts reflow.
+    (() => {
+      const updateVisibleHeight = () => {
+        if (!window.visualViewport) return;
+        document.documentElement.style.setProperty('--ep-visual-height', Math.round(window.visualViewport.height) + 'px');
+      };
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', updateVisibleHeight);
+        updateVisibleHeight();
+      }
+    })();
+  </script>
 </head>
 <body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
   <a id="schoolRelease" hidden class="no-print" style="position:sticky;top:0;z-index:80;background:#ffdc75;color:#10233e;text-align:center;padding:10px;font-weight:700" aria-live="polite"></a>
@@ -123,10 +163,10 @@
         <div id="loginError" class="hidden rounded-xl p-3 text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800"></div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-xl" role="group" aria-label="School staff login role">
-          <button type="button" data-login-role="admin" class="login-role-pill min-h-11 py-3 rounded-lg text-[11px] font-bold bg-[#0B1F3A] text-[#F9E6A7] shadow-sm transition">Admin</button>
-          <button type="button" data-login-role="accountant" class="login-role-pill min-h-11 py-3 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition">Accounts</button>
-          <button type="button" data-login-role="teacher" class="login-role-pill min-h-11 py-3 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition">Teacher</button>
-          <button type="button" data-login-role="parent" class="login-role-pill min-h-11 py-3 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition">Parent / Student</button>
+          <button type="button" data-login-role="admin" class="login-role-pill min-h-11 py-3 rounded-lg text-[12px] font-bold bg-[#0B1F3A] text-[#F9E6A7] shadow-sm transition">Admin</button>
+          <button type="button" data-login-role="accountant" class="login-role-pill min-h-11 py-3 rounded-lg text-[12px] font-bold text-slate-600 dark:text-slate-300 transition">Accounts</button>
+          <button type="button" data-login-role="teacher" class="login-role-pill min-h-11 py-3 rounded-lg text-[12px] font-bold text-slate-600 dark:text-slate-300 transition">Teacher</button>
+          <button type="button" data-login-role="parent" class="login-role-pill min-h-11 py-3 rounded-lg text-[12px] font-bold text-slate-600 dark:text-slate-300 transition">Parent / Student</button>
         </div>
 
         <div>
@@ -2676,7 +2716,12 @@
 
             ${state.school.holidays?.[todayIST()] ? `<div class="rounded-2xl p-3 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-xs font-bold text-amber-800 dark:text-amber-200">Holiday Today: ${esc(state.school.holidays[todayIST()].title)}</div>` : ''}
 
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-3 oxford-card">
+              <label for="adminToolSearch" class="block text-xs font-bold text-[#0B1F3A] dark:text-[#F5D77F] mb-1.5">Find a school tool</label>
+              <input id="adminToolSearch" type="search" autocomplete="off" placeholder="Search fees, attendance, homework, staff…" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <p id="adminToolEmpty" class="hidden text-xs mt-2 text-slate-500" role="status">No matching tools. Try another word.</p>
+            </div>
+            <div class="admin-workflow-grid grid grid-cols-2 gap-2.5">
               ${tiles.map((t) => `
                 <button type="button" data-admin-tile="${t.go}" class="text-left p-3.5 rounded-2xl bg-white dark:bg-slate-900 tile-card space-y-1.5">
                   <div class="flex items-center justify-between gap-1">
@@ -2690,6 +2735,16 @@
             </div>
           </div>
         `;
+        main.querySelector('#adminToolSearch')?.addEventListener('input', (event) => {
+          const query = event.target.value.trim().toLocaleLowerCase();
+          let visible = 0;
+          main.querySelectorAll('[data-admin-tile]').forEach((tile) => {
+            const match = tile.textContent.toLocaleLowerCase().includes(query);
+            tile.classList.toggle('hidden', !match);
+            if (match) visible++;
+          });
+          main.querySelector('#adminToolEmpty').classList.toggle('hidden', visible !== 0);
+        });
         main.querySelectorAll('[data-admin-tile]').forEach((b) => b.addEventListener('click', () => {
           const [kind, target] = b.dataset.adminTile.split(':');
           if (kind === 'tab') { state.activeTab = target; renderApp(); }
@@ -3498,10 +3553,10 @@
     function renderDiary(main) {
       if (!state._diaryClassInit && state.role === 'teacher') { state.diaryClass = getTeacherDefaultClass(state.diaryClass); state._diaryClassInit = true; }
       const draftKey = JSON.stringify([state.user.uid,state.schoolId,state.diaryClass,state.diaryDate]);
-      const draft = diaryDrafts.get(draftKey) || { cw:'', hw:'', subject:SUBJECTS[0], pending:false };
+      const draft = diaryDrafts.get(draftKey) || { title:'', cw:'', hw:'', subject:SUBJECTS[0], pending:false };
       diaryDrafts.set(draftKey,draft);
       const focused = document.activeElement;
-      const cursor = ['dCw','dHw'].includes(focused?.id) ? [focused.id,focused.selectionStart,focused.selectionEnd] : null;
+      const cursor = ['dTitle','dCw','dHw'].includes(focused?.id) ? [focused.id,focused.selectionStart,focused.selectionEnd] : null;
       const entries = toArr(state.school.diaries).filter((d) => d.className === state.diaryClass && d.date === state.diaryDate);
       const myName = String(state.displayName || '').trim().toLowerCase();
       main.innerHTML = `
@@ -3512,6 +3567,8 @@
               <input id="dDt" aria-label="Diary date" type="date" value="${esc(state.diaryDate)}" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
               <select id="dSub" aria-label="Select subject" class="col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold">${SUBJECTS.map((s) => `<option value="${s}">${s}</option>`).join('')}</select>
             </div>
+            <label for="dTitle" class="block text-xs font-bold text-slate-600 dark:text-slate-300">Homework / Classwork title (optional)</label>
+            <input id="dTitle" type="text" maxlength="120" placeholder="e.g., Chapter 4 — Photosynthesis" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
             <label for="dCw" class="block text-xs font-bold text-slate-600 dark:text-slate-300">Classwork taught today</label>
             <textarea id="dCw" rows="3" placeholder="Write what students learned in class..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
             <label for="dHw" class="block text-xs font-bold text-slate-600 dark:text-slate-300">Homework to complete at home</label>
@@ -3522,7 +3579,7 @@
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Class ${esc(state.diaryClass)} • ${esc(state.diaryDate)}</h3>
-              <button id="btnShareWaPng" type="button" class="px-3.5 py-1.5 rounded-xl oxford-btn text-xs font-bold">Share 9:16 WhatsApp PNG</button>
+              <div class="flex flex-wrap gap-2"><button id="btnPrintDiary" type="button" class="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-bold">Print Classwork</button><button id="btnShareWaPng" type="button" class="px-3.5 py-1.5 rounded-xl oxford-btn text-xs font-bold">Share 9:16 WhatsApp PNG</button></div>
             </div>
             ${entries.length === 0 ? `<p class="text-xs text-slate-500 dark:text-slate-400 text-center py-6">No classwork or homework posted for this class and date. Choose a subject above and save the first entry.</p>` : `
               <div class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -3532,6 +3589,7 @@
                     <div class="py-2.5 flex justify-between gap-2 text-xs">
                       <div>
                         <div class="flex items-center gap-2"><span class="font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">${esc(d.subject)}</span>${d.postedBy ? `<span class="text-[10px] text-slate-400">by ${esc(d.postedBy)}</span>` : ''}</div>
+                        ${d.title ? `<p class="font-bold mt-1">${esc(d.title)}</p>` : ''}
                         <p class="mt-0.5"><strong>CW:</strong> ${esc(d.classwork)}</p>
                         <p><strong>HW:</strong> ${esc(d.homework)}</p>
                       </div>
@@ -3544,16 +3602,19 @@
           </div>
         </div>
       `;
+      const titleInput = document.getElementById('dTitle');
       const cwInput = document.getElementById('dCw');
       const hwInput = document.getElementById('dHw');
       const subjectInput = document.getElementById('dSub');
+      titleInput.value = draft.title || '';
       cwInput.value = draft.cw;
       hwInput.value = draft.hw;
       subjectInput.value = draft.subject;
+      titleInput.oninput = () => { draft.title = titleInput.value; };
       cwInput.oninput = () => { draft.cw = cwInput.value; };
       hwInput.oninput = () => { draft.hw = hwInput.value; };
       subjectInput.onchange = () => { draft.subject = subjectInput.value; };
-      for (const input of [cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = draft.pending;
+      for (const input of [titleInput,cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = draft.pending;
       if (cursor && !draft.pending) {
         const input = document.getElementById(cursor[0]);
         input.focus({ preventScroll:true });
@@ -3568,12 +3629,12 @@
         if (!cw && !hw) { showToast('Enter classwork or homework.', 'error'); return; }
         if (draft.pending) return;
         draft.pending = true;
-        for (const input of [cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = true;
+        for (const input of [titleInput,cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = true;
         const id = `d_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         setSyncPill('syncing');
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${id}`), {
-            id, date: state.diaryDate, className: state.diaryClass, subject: document.getElementById('dSub').value, classwork: cw || '—', homework: hw || '—', postedBy: state.displayName || state.role, postedByUid: state.user.uid
+            id, date: state.diaryDate, className: state.diaryClass, subject: document.getElementById('dSub').value, title: titleInput.value.trim(), classwork: cw || '—', homework: hw || '—', postedBy: state.displayName || state.role, postedByUid: state.user.uid
           });
           diaryDrafts.delete(draftKey);
           showToast('Classwork & Homework saved live!');
@@ -3588,10 +3649,34 @@
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${b.dataset.delD}`)); showToast('Entry deleted.', 'info'); } catch (err) { showToast(err.message, 'error'); }
       }));
       document.getElementById('btnShareWaPng')?.addEventListener('click', () => shareDiaryPng(entries));
+      document.getElementById('btnPrintDiary')?.addEventListener('click', () => printDiaryEntries(entries));
+    }
+
+    function printDiaryEntries(entries) {
+      if (!entries.length) { showToast('No classwork or homework to print for this date.', 'error'); return; }
+      state.lastDocTitle = `Classwork_${state.diaryClass}_${state.diaryDate}`;
+      state.lastDocText = `${state.school.name} — Class ${state.diaryClass} — ${state.diaryDate}\n` +
+        entries.map(d => `${d.subject}: ${d.title || ''}\nClasswork: ${d.classwork || '—'}\nHomework: ${d.homework || '—'}`).join('\n\n');
+      document.getElementById('docBody').innerHTML = `
+        <section class="text-slate-900 bg-white space-y-4" aria-label="Classwork and homework print sheet">
+          <header class="text-center border-b-2 border-[#D4AF37] pb-3">
+            <h2 class="font-extrabold text-xl text-[#0B1F3A]">${esc(state.school.name || 'EduPulse School')}</h2>
+            <p class="text-xs font-bold tracking-wide">CLASSWORK &amp; HOMEWORK</p>
+            <p class="text-sm">Class ${esc(state.diaryClass)} • ${esc(state.diaryDate)}</p>
+          </header>
+          ${entries.map(d => `<article class="border-b border-slate-200 pb-3" style="break-inside:avoid;page-break-inside:avoid">
+            <h3 class="text-sm font-bold text-[#0B1F3A]">${esc(d.subject || 'Subject')}</h3>
+            ${d.title ? `<p class="text-base font-bold mt-1">${esc(d.title)}</p>` : ''}
+            <p class="text-sm mt-2" style="white-space:pre-wrap"><strong>Classwork:</strong> ${esc(d.classwork || '—')}</p>
+            <p class="text-sm mt-2" style="white-space:pre-wrap"><strong>Homework:</strong> ${esc(d.homework || '—')}</p>
+          </article>`).join('')}
+        </section>`;
+      openModal('modalDoc');
     }
 
     function shareDiaryPng(entries) {
       if (!entries.length) { showToast('Add at least one diary entry first.', 'error'); return; }
+      if (entries.length > 6) showToast('WhatsApp image shows the first 6 entries. Use Print Classwork for the complete list.', 'info');
       const canvas = document.getElementById('diaryCanvas');
       const ctx = canvas.getContext('2d');
       // 9:16 Vertical WhatsApp Status / Story Canvas (1080 x 1920)
@@ -3663,19 +3748,27 @@
         ctx.fillStyle = '#F9E6A7'; ctx.font = 'bold 21px sans-serif';
         ctx.fillText(String(d.subject || 'SUBJECT').toUpperCase().slice(0, 22), 120, y + 44);
 
+        // Keep the optional homework title visible on the shared image.
+        if (d.title) {
+          ctx.fillStyle = '#0B1F3A'; ctx.font = 'bold 20px sans-serif';
+          ctx.fillText(String(d.title), 106, y + 80, 870);
+        }
+        const contentY = d.title ? y + 116 : y + 92;
+        const contentLines = d.title ? 1 : 2;
+
         // Classwork
         ctx.font = 'bold 22px sans-serif'; ctx.fillStyle = '#0B1F3A';
-        ctx.fillText('Classwork:', 106, y + 92);
+        ctx.fillText('Classwork:', 106, contentY);
         ctx.font = '22px sans-serif'; ctx.fillStyle = '#1E293B';
-        const cwLines = wrapLines(d.classwork, 720, 2);
-        cwLines.forEach((ln, idx) => ctx.fillText(ln, 232, y + 92 + idx * 30));
+        const cwLines = wrapLines(d.classwork, 720, contentLines);
+        cwLines.forEach((ln, idx) => ctx.fillText(ln, 232, contentY + idx * 30));
 
         // Homework
-        const hwY = y + 92 + cwLines.length * 30 + 16;
+        const hwY = contentY + cwLines.length * 30 + 16;
         ctx.font = 'bold 22px sans-serif'; ctx.fillStyle = '#B45309';
         ctx.fillText('Homework:', 106, hwY);
         ctx.font = '22px sans-serif'; ctx.fillStyle = '#0F172A';
-        const hwLines = wrapLines(d.homework, 720, 2);
+        const hwLines = wrapLines(d.homework, 720, contentLines);
         hwLines.forEach((ln, idx) => ctx.fillText(ln, 232, hwY + idx * 30));
 
         y += cardH + gap;
@@ -4294,6 +4387,7 @@
                   <p class="text-xs font-extrabold uppercase text-[#0B1F3A] dark:text-[#F5D77F]">${esc(d.subject)}</p>
                   <button type="button" data-hw-ack="${esc(d._key)}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${isDone ? 'oxford-btn' : 'bg-slate-100 dark:bg-slate-800 text-slate-600'}">${isDone ? 'Homework Done ✓' : 'Mark Done'}</button>
                 </div>
+                ${d.title ? `<p class="text-sm font-bold">${esc(d.title)}</p>` : ''}
                 <p class="text-xs"><strong>Classwork:</strong> ${esc(d.classwork)}</p>
                 <p class="text-xs"><strong>Homework:</strong> ${esc(d.homework)}</p>
               </div>
@@ -4427,7 +4521,8 @@
         selectedLoginRole = role;
         document.querySelectorAll('.login-role-pill').forEach((btn) => {
           const active = btn.dataset.loginRole === role;
-          btn.className = `login-role-pill py-2 rounded-lg text-[11px] font-bold transition ${active ? 'bg-[#0B1F3A] text-[#F9E6A7] shadow-sm' : 'text-slate-600 dark:text-slate-300'}`;
+          btn.setAttribute('aria-pressed', String(active));
+          btn.className = `login-role-pill py-2 rounded-lg text-[12px] font-bold transition ${active ? 'bg-[#0B1F3A] text-[#F9E6A7] shadow-sm' : 'text-slate-600 dark:text-slate-300'}`;
         });
         const isStaffName = (role === 'admin' || role === 'teacher' || role === 'accountant');
         document.getElementById('loginStaffNameLabel').textContent = role === 'admin' ? 'Administrator Name' : role === 'accountant' ? 'Accountant Name' : 'Teacher Name';
@@ -4855,3 +4950,4 @@
   </script>
 </body>
 </html>
+
