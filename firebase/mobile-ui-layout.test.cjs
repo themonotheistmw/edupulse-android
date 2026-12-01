@@ -70,3 +70,8 @@ test('Both apps provide visible keyboard focus and reduced-motion mode', () => {
 test('Switching primary app tabs returns to the top', () => {
   for (const app of [school, founder]) assert.match(app, /window\.scrollTo\(0, 0\)/);
 });
+
+test('Admin name field initializes on first open and receipt printing hides the app shell', () => {
+  assert.match(school, /updateLoginRole\('admin'\); \/\/ Initialize the visible name field/);
+  assert.match(school, /\.no-print, #loginScreen, #appShell, #appHeader, #bottomNav, #toastContainer \{ display: none !important; \}/);
+});

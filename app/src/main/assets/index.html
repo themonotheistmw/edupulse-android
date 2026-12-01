@@ -27,13 +27,21 @@
     :is(button, a, input, select, textarea):focus-visible { outline: 2px solid #D4AF37; outline-offset: 2px; }
     #appHeader button, #btnLoginTheme, [role="dialog"] [data-close] { min-width: 44px; min-height: 44px; }
     #mainContent button { min-height: 40px; }
+    .login-role-pill { min-height: 44px; }
     #mainContent :is(input:not([type="checkbox"]), select, textarea) { min-height: 44px; max-width: 100%; }
     #mainContent :is(button, a) { overflow-wrap: anywhere; }
     #mainContent [data-att] { width: 44px; height: 44px; }
     #bottomNavItems [data-nav] { min-height: 52px; }
     [role="dialog"][id^="modal"] { overflow-y: auto; overscroll-behavior: contain; }
     [role="dialog"][id^="modal"] > div:first-child { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
+    [role="dialog"][id^="modal"] { box-sizing: border-box; max-width: 100vw; max-height: 100dvh; overflow-x: hidden; }
+    [role="dialog"][id^="modal"] > div:first-child { box-sizing: border-box; min-width: 0; max-width: min(100%, 36rem); overflow-x: hidden; overflow-wrap: anywhere; }
+    [role="dialog"][id^="modal"] :is(input, select, textarea) { min-width: 0; max-width: 100%; }
     @media (max-width: 639px) {
+      [role="dialog"][id^="modal"] { align-items: flex-start; padding: max(.5rem, env(safe-area-inset-top)) .5rem max(.5rem, env(safe-area-inset-bottom)); }
+      [role="dialog"][id^="modal"] > div:first-child { width: 100%; max-height: calc(100dvh - 1rem); margin: auto; padding: .875rem; border-radius: 1rem; }
+      [role="dialog"][id^="modal"] :is(button, input, select, textarea) { min-height: 44px; }
+      #modalStudent form > div:last-child, #modalPay form > div:last-child { position: sticky; bottom: 0; z-index: 1; background: #fff; padding-block: .75rem .25rem; }
       #loginScreen > div > div:first-child, #loginScreen form { padding: 1.25rem; }
       #mainContent { padding-left: .875rem; padding-right: .875rem; }
       #bottomNavItems [data-nav] { flex: 1 1 0; min-width: 0; padding-inline: .25rem; }
@@ -41,6 +49,7 @@
       #modalStudent .grid-cols-2, #modalPay .grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
       [role="dialog"][id^="modal"] > div:first-child { padding: 1.125rem; }
     }
+    html.dark #modalStudent form > div:last-child, html.dark #modalPay form > div:last-child { background: #0f172a; }
     @media (max-width: 410px) {
       #headerLastSync { display: none; }
       .attendance-entry { flex-wrap: wrap; }
@@ -71,7 +80,7 @@
     .attendance-controls button { min-height: 44px; }
     .hidden { display: none; }
     @media print {
-      .no-print, #loginScreen, #appHeader, #bottomNav, #toastContainer { display: none !important; }
+      .no-print, #loginScreen, #appShell, #appHeader, #bottomNav, #toastContainer { display: none !important; }
       body { background: #ffffff !important; color: #0f172a !important; }
       #modalDoc { position: static !important; background: transparent !important; display: block !important; padding: 0 !important; }
       #printCard { box-shadow: none !important; border: none !important; max-width: 100% !important; padding: 0 !important; }
@@ -4425,6 +4434,7 @@
         document.getElementById('loginAdmNo').required = (role === 'parent');
       }
       document.querySelectorAll('.login-role-pill').forEach((b) => b.addEventListener('click', () => updateLoginRole(b.dataset.loginRole)));
+      updateLoginRole('admin'); // Initialize the visible name field on first opening.
 
       document.getElementById('formLogin').addEventListener('submit', async (e) => {
         e.preventDefault();
