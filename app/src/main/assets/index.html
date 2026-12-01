@@ -3115,9 +3115,9 @@
 
       main.innerHTML = `
         <div class="space-y-3">
-          <div class="flex gap-2">
-            <input id="inpStuSearch" type="text" value="${esc(state.stuSearch)}" placeholder="Search student or adm no..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
-            <select id="selStuClass" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold">
+          <div class="flex flex-wrap gap-2">
+            <input id="inpStuSearch" type="search" aria-label="Search student by name or admission number" value="${esc(state.stuSearch)}" placeholder="Search name or admission no." class="min-w-0 flex-[1_1_12rem] px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
+            <select id="selStuClass" aria-label="Filter students by class" class="min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold">
               <option value="ALL">All</option>
               ${CLASSES.map((c) => `<option value="${c}" ${state.stuClass === c ? 'selected' : ''}>${c}</option>`).join('')}
             </select>
@@ -3125,12 +3125,12 @@
           </div>
           <div class="space-y-2">
             ${list.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No students found.</p>` : list.map((s) => `
-              <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
                 <div class="min-w-0">
                   <div class="flex items-center gap-2"><span class="font-mono text-[11px] font-bold text-emerald-600">${esc(s.admNo || '—')}</span><span class="font-bold text-sm truncate">${esc(s.name)}</span>${s.status === 'Left' ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Left</span>' : ''}</div>
                   <p class="text-xs text-slate-500 mt-0.5">Class ${esc(s.className)} • ${esc(s.guardian || '—')}</p>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
+                <div class="flex flex-wrap items-center gap-1.5">
                   <button type="button" data-idcard-stu="${esc(s._key)}" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold oxford-btn">ID</button>
                   <button type="button" data-cert-stu="${esc(s._key)}" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Cert</button>
                   <button type="button" data-edit-stu="${esc(s._key)}" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Edit</button>
@@ -3285,9 +3285,10 @@
       const ctx = canvas.getContext('2d');
       canvas.width = 900; canvas.height = 540;
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 900, 540);
-      ctx.fillStyle = '#047857'; ctx.fillRect(0, 0, 900, 125);
-      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px Inter, sans-serif'; ctx.fillText(state.school.name || 'School Fee Receipt', 40, 54);
-      ctx.fillStyle = '#d1fae5'; ctx.font = '16px Inter, sans-serif'; ctx.fillText('OFFICIAL FEE RECEIPT  •  ' + (pay.receiptNo || ''), 40, 90);
+      ctx.fillStyle = '#0B1F3A'; ctx.fillRect(0, 0, 900, 125);
+      ctx.fillStyle = '#D4AF37'; ctx.fillRect(0, 121, 900, 4);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px Inter, sans-serif'; ctx.fillText(state.school.name || 'School Fee Receipt', 40, 54, 820);
+      ctx.fillStyle = '#F5D77F'; ctx.font = '16px Inter, sans-serif'; ctx.fillText('OFFICIAL FEE RECEIPT  •  ' + (pay.receiptNo || ''), 40, 90);
       const amt = (Number(pay.amountPaise) || 0) / 100;
       const rows = [
         ['Receipt No', pay.receiptNo || '—'],
@@ -3301,12 +3302,12 @@
       let y = 170;
       rows.forEach(([k, v]) => {
         ctx.fillStyle = '#64748b'; ctx.font = '15px Inter, sans-serif'; ctx.fillText(k, 44, y);
-        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 16px Inter, sans-serif'; ctx.fillText(String(v), 300, y);
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 16px Inter, sans-serif'; ctx.fillText(String(v), 300, y, 550);
         y += 38;
       });
-      ctx.fillStyle = '#ecfdf5'; ctx.fillRect(36, 440, 828, 66);
-      ctx.strokeStyle = '#10b981'; ctx.strokeRect(36, 440, 828, 66);
-      ctx.fillStyle = '#065f46'; ctx.font = 'bold 22px Inter, sans-serif';
+      ctx.fillStyle = '#FFF9E8'; ctx.fillRect(36, 440, 828, 66);
+      ctx.strokeStyle = '#D4AF37'; ctx.strokeRect(36, 440, 828, 66);
+      ctx.fillStyle = '#0B1F3A'; ctx.font = 'bold 22px Inter, sans-serif';
       ctx.fillText('AMOUNT PAID: ' + formatINR(amt), 56, 482);
 
       const b64 = canvas.toDataURL('image/png').split(',')[1];
@@ -3340,13 +3341,41 @@
               <div><p class="font-mono font-bold">${esc(p.receiptNo)}${voided ? ' · VOIDED' : ''}</p><p class="text-slate-500 text-xs">${esc(p.paidDate)} ${p.notes ? '• ' + esc(p.notes) : ''}</p></div>
               <div class="flex items-center gap-2 shrink-0">
                 <span class="font-extrabold ${p.type === 'REVERSAL' ? 'text-rose-600' : p.type === 'WAIVER' ? 'text-amber-600' : 'text-emerald-600'}">${p.type === 'REVERSAL' ? '-' : ''}${formatINR(Math.abs(p.amountPaise || 0) / 100)}</span>
-                ${p.type === 'PAYMENT' && !voided ? `<button type="button" data-wa-rcp="${idx}" class="px-2 py-1 rounded-lg oxford-btn text-[11px] font-bold">WA PNG</button>` : `<span class="text-[10px] font-bold uppercase text-slate-400">${voided ? 'Voided' : esc(p.type)}</span>`}
+                ${p.type === 'PAYMENT' && !voided ? `<button type="button" data-print-rcp="${idx}" class="px-2 py-1 rounded-lg bg-[#D4AF37] text-[#0B1F3A] text-[11px] font-bold">Print</button><button type="button" data-wa-rcp="${idx}" class="px-2 py-1 rounded-lg oxford-btn text-[11px] font-bold">WA PNG</button>` : `<span class="text-[10px] font-bold uppercase text-slate-400">${voided ? 'Voided' : esc(p.type)}</span>`}
                 ${(state.role === 'admin' || state.role === 'accountant') && p.type === 'PAYMENT' && !voided ? `<button type="button" data-void-rcp="${idx}" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600 text-[11px] font-bold">Void</button>` : ''}
               </div>
             </div>
           `; }).join('')}
         </div>
       `;
+      document.getElementById('docBody').querySelectorAll('[data-print-rcp]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const pay = list[Number(b.dataset.printRcp)];
+          if (!pay || isVoided(pay) || pay.type !== 'PAYMENT') return showToast('Only valid payment receipts can be printed.', 'error');
+          state.lastDocTitle = 'Receipt_' + String(pay.receiptNo || 'Fee').replace(/[^a-z0-9_-]/gi, '_');
+          const amount = formatINR(Math.abs(Number(pay.amountPaise) || 0) / 100);
+          document.getElementById('docBody').innerHTML = `
+            <section class="bg-white text-slate-900 border-2 border-[#0B1F3A] rounded-xl p-5 space-y-4" style="border:2px solid #0B1F3A;border-radius:12px;padding:22px">
+              <header class="text-center border-b-2 border-[#D4AF37] pb-3">
+                <h2 class="font-extrabold text-lg text-[#0B1F3A]">${esc(state.school.name || 'EduPulse School')}</h2>
+                <p class="text-xs tracking-widest font-bold text-[#8B6914]">OFFICIAL FEE RECEIPT</p>
+              </header>
+              <div class="grid grid-cols-2 gap-3 text-xs">
+                <p><span class="block text-slate-500">Receipt Number</span><strong>${esc(pay.receiptNo || '—')}</strong></p>
+                <p><span class="block text-slate-500">Payment Date</span><strong>${esc(pay.paidDate || '—')}</strong></p>
+                <p><span class="block text-slate-500">Student</span><strong>${esc(s.name || '—')}</strong></p>
+                <p><span class="block text-slate-500">Class / Admission</span><strong>${esc(s.className || '—')} / ${esc(s.admNo || '—')}</strong></p>
+                <p class="col-span-2"><span class="block text-slate-500">Guardian</span><strong>${esc(s.guardian || '—')}</strong></p>
+                <p class="col-span-2"><span class="block text-slate-500">Payment Details</span>${esc(pay.notes || 'School fee payment')}</p>
+              </div>
+              <div class="rounded-xl bg-[#0B1F3A] text-[#F5D77F] p-4 flex justify-between items-center gap-3" style="background:#0B1F3A;color:#F5D77F;padding:16px;display:flex;justify-content:space-between;align-items:center;border-radius:10px;margin-top:18px">
+                <span class="text-sm font-bold">Amount Paid</span><strong class="text-lg">${esc(amount)}</strong>
+              </div>
+              <p class="text-[11px] text-slate-500 text-center">Issued by EduPulse • Keep this receipt for your records.</p>
+            </section>
+          `;
+        });
+      });
       document.getElementById('docBody').querySelectorAll('[data-wa-rcp]').forEach((b) => {
         b.addEventListener('click', () => {
           const pay = list[Number(b.dataset.waRcp)];
@@ -3465,14 +3494,16 @@
       main.innerHTML = `
         <div class="space-y-4">
           <form id="formDiary" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3">
-            <div class="grid grid-cols-3 gap-2">
-              <select id="dCls" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.diaryClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
-              <input id="dDt" type="date" value="${esc(state.diaryDate)}" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-              <select id="dSub" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold">${SUBJECTS.map((s) => `<option value="${s}">${s}</option>`).join('')}</select>
+            <div class="grid grid-cols-2 gap-3">
+              <select id="dCls" aria-label="Select class" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.diaryClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+              <input id="dDt" aria-label="Diary date" type="date" value="${esc(state.diaryDate)}" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+              <select id="dSub" aria-label="Select subject" class="col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold">${SUBJECTS.map((s) => `<option value="${s}">${s}</option>`).join('')}</select>
             </div>
-            <textarea id="dCw" rows="2" placeholder="Classwork taught today..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
-            <textarea id="dHw" rows="2" placeholder="Homework assigned..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
-            <button type="submit" class="w-full py-2.5 rounded-xl text-sm font-bold oxford-btn">+ Save Classwork &amp; Homework</button>
+            <label for="dCw" class="block text-xs font-bold text-slate-600 dark:text-slate-300">Classwork taught today</label>
+            <textarea id="dCw" rows="3" placeholder="Write what students learned in class..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
+            <label for="dHw" class="block text-xs font-bold text-slate-600 dark:text-slate-300">Homework to complete at home</label>
+            <textarea id="dHw" rows="3" placeholder="Write the homework instructions..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
+            <button type="submit" class="w-full min-h-12 py-2.5 rounded-xl text-sm font-bold oxford-btn">+ Save Classwork &amp; Homework</button>
           </form>
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3">
@@ -3480,7 +3511,7 @@
               <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Class ${esc(state.diaryClass)} • ${esc(state.diaryDate)}</h3>
               <button id="btnShareWaPng" type="button" class="px-3.5 py-1.5 rounded-xl oxford-btn text-xs font-bold">Share 9:16 WhatsApp PNG</button>
             </div>
-            ${entries.length === 0 ? `<p class="text-xs text-slate-400 text-center py-6">No subjects logged yet.</p>` : `
+            ${entries.length === 0 ? `<p class="text-xs text-slate-500 dark:text-slate-400 text-center py-6">No classwork or homework posted for this class and date. Choose a subject above and save the first entry.</p>` : `
               <div class="divide-y divide-slate-100 dark:divide-slate-800">
                 ${entries.map((d) => {
                   const canDel = state.role === 'admin' || (state.role === 'teacher' && d.postedByUid === state.user.uid);
@@ -3569,9 +3600,9 @@
       // School Header Crest
       ctx.textAlign = 'center';
       ctx.fillStyle = '#F5D77F'; ctx.font = 'bold 22px sans-serif';
-      ctx.fillText('OFFICIAL DAILY ACADEMIC DIARY', 540, 108);
+      ctx.fillText('CLASSWORK & HOMEWORK', 540, 108);
       ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 44px serif';
-      ctx.fillText((state.school.name || 'EDUPULSE SCHOOL').toUpperCase().slice(0, 34), 540, 168);
+      ctx.fillText((state.school.name || 'EDUPULSE SCHOOL').toUpperCase(), 540, 168, 940);
       ctx.fillStyle = '#CBD5E1'; ctx.font = '22px sans-serif';
       ctx.fillText((state.school.meta || '').slice(0, 56), 540, 206);
 
@@ -4350,7 +4381,7 @@
       document.getElementById('btnPrintDoc').addEventListener('click', () => {
         if (window.AndroidBridge?.printPage) { window.AndroidBridge.printPage(state.lastDocTitle); return; }
         const content = document.getElementById('docBody')?.innerHTML || '';
-        const printable = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(state.lastDocTitle)}</title><style>body{font-family:Georgia,serif;padding:28px;color:#0f172a;background:#fff} table{width:100%;border-collapse:collapse} th,td{border:1px solid #cbd5e1;padding:6px;font-size:12px} .border-2{border:3px solid #0B1F3A;outline:2px solid #D4AF37;outline-offset:-8px;padding:28px;border-radius:12px}</style></head><body>${content}<script>window.onload=function(){window.print();};<\/script></body></html>`;
+        const printable = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(state.lastDocTitle)}</title><style>@page{size:A4;margin:14mm}body{font-family:Arial,sans-serif;padding:12px;color:#0f172a;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}section{max-width:180mm;margin:0 auto;break-inside:avoid}header{text-align:center;padding-bottom:12px;border-bottom:2px solid #D4AF37}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.col-span-2{grid-column:span 2}p{overflow-wrap:anywhere;line-height:1.4}strong{font-weight:700} table{width:100%;border-collapse:collapse} th,td{border:1px solid #cbd5e1;padding:6px;font-size:12px} .border-2{border:3px solid #0B1F3A;outline:2px solid #D4AF37;outline-offset:-8px;padding:28px;border-radius:12px}</style></head><body>${content}<script>window.onload=function(){window.print();};<\/script></body></html>`;
         const w = window.open('', '_blank', 'width=900,height=700');
         if (w) {
           w.document.open(); w.document.write(printable); w.document.close();
