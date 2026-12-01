@@ -2249,12 +2249,14 @@
           existing.login = role;
           byName.set(key || 'uid:'+role.uid, existing);
         });
+        const periods = Object.values(state.school.timetable || {}).flatMap(days =>
+          Object.values(days || {}).flatMap(slots => Object.values(slots || {})));
         const teachers = [...byName.values()].sort((x,y)=>String(x.name).localeCompare(String(y.name)));
         if (!status.classList.contains('text-rose-600')) status.textContent = teachers.length + ' teacher(s) — ' + teacherRoles.length + ' login account(s)';
         rows.innerHTML = teachers.length ? teachers.map(teacher => {
           const login = teacher.login;
           const classes = CLASSES.filter(cls => state.school.classTeachers?.[cls] === login?.uid);
-          const subjects = toArr(state.school.timetable).filter(t => keyOf(t.teacher) === keyOf(teacher.name));
+          const subjects = periods.filter(t => keyOf(t.teacher) === keyOf(teacher.name));
           return `<div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1 text-xs">
             <p class="font-extrabold">${esc(teacher.name)}</p>
             <p class="text-slate-500">${esc(teacher.designation || 'Teacher')} • ${login ? 'Teacher login assigned' : 'No Teacher login linked'}</p>
