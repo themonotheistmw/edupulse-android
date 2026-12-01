@@ -35,11 +35,20 @@
     .nav-btn { min-height: 44px; }
     #mainContent button { min-height: 40px; }
     #mainContent :is(input:not([type="checkbox"]), select, textarea) { min-height: 44px; }
+    #mainContent :is(input:not([type="checkbox"]), select, textarea) { max-width: 100%; }
+    #mainContent .overflow-x-auto { scrollbar-width: thin; }
+    #sidebarNav .nav-btn { text-align: left; }
+    #sidebarNav .nav-btn:focus-visible { outline-offset: -2px; }
+    #sidebarBackdrop { touch-action: none; }
     [role="dialog"][id^="modal"] { overflow-y: auto; overscroll-behavior: contain; }
     [role="dialog"][id^="modal"] > div:first-child { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
     #recordEditor { max-width: min(26rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; }
     #recordEditor::backdrop { background: rgba(11, 31, 58, .62); }
     @media (max-width: 639px) {
+      #mainContent .grid { min-width: 0; }
+      #mainContent :is(h1, h2, h3) { overflow-wrap: anywhere; }
+      #mainContent :is(button, a) { overflow-wrap: anywhere; }
+      #sidebar { width: min(18rem, calc(100vw - 2rem)); }
       #loginScreen > div > div:first-child, #loginScreen form { padding: 1.25rem; }
       #mainContent { padding: .875rem; }
       [role="dialog"][id^="modal"] > div:first-child { padding: 1.125rem; }
@@ -90,7 +99,7 @@
 
         <div>
           <label for="founderEmail" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Founder Email</label>
-          <input id="founderEmail" type="email" required autocomplete="username" placeholder="Enter founder email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
+          <input id="founderEmail" type="email" inputmode="email" spellcheck="false" required autocomplete="username" placeholder="Enter founder email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
         <div>
@@ -98,7 +107,7 @@
           <input id="founderPassword" type="password" required autocomplete="current-password" placeholder="Enter password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
-        <button id="btnLoginSubmit" type="submit" class="w-full py-3 rounded-xl oxford-btn font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition">
+        <button id="btnLoginSubmit" type="submit" class="w-full min-h-12 py-3 rounded-xl oxford-btn font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition">
           <i data-lucide="shield-check" class="w-4 h-4"></i>
           <span>Sign In Securely</span>
         </button>
