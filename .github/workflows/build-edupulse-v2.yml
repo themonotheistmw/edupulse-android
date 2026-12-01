@@ -85,7 +85,7 @@ jobs:
           sdk=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           "$sdk/aapt2" dump badging "$apk" > manifest.txt
-          grep -F "package: name='$PACKAGE_ID' versionCode='19' versionName='3.2.7'" manifest.txt
+          grep -F "package: name='$PACKAGE_ID' versionCode='20' versionName='3.2.8'" manifest.txt
           unzip -p "$apk" assets/index.html | cmp - "$ASSETS/index.html"
           unzip -p "$apk" assets/fee-posting.js | cmp - "$ASSETS/fee-posting.js"
           if [[ "$EDITION" == School ]]; then
@@ -97,27 +97,27 @@ jobs:
           printf '%s' "$SIGNING_STORE" | base64 -d > "$key"
           cert=$(keytool -exportcert -keystore "$key" -alias edupulse -storepass:env SIGNING_PASSWORD | sha256sum | cut -d' ' -f1)
           test "$cert" = "$EXPECTED_CERT"
-          out="EduPulse-$EDITION-3.2.7.apk"
+          out="EduPulse-$EDITION-3.2.8.apk"
           "$sdk/apksigner" sign --ks "$key" --ks-key-alias edupulse --ks-pass env:SIGNING_PASSWORD --out "$out" "$apk"
           "$sdk/apksigner" verify --print-certs "$out" > certificate.txt
           grep -F "certificate SHA-256 digest: $EXPECTED_CERT" certificate.txt
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:
-          name: EduPulse-${{ matrix.edition }}-3.2.7
-          path: EduPulse-${{ matrix.edition }}-3.2.7.apk
+          name: EduPulse-${{ matrix.edition }}-3.2.8
+          path: EduPulse-${{ matrix.edition }}-3.2.8.apk
           if-no-files-found: error
 
   release:
     needs: [build, firebase-tests]
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.7]')
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.8]')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: EduPulse-*-3.2.7
+          pattern: EduPulse-*-3.2.8
           merge-multiple: true
           path: dist
       - name: Publish verified APKs
@@ -126,7 +126,7 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          sha256sum EduPulse-School-3.2.7.apk EduPulse-Founder-3.2.7.apk > SHA256SUMS.txt
-          gh release create v3.2.7 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title 'EduPulse 3.2.7' --notes 'Install EduPulse School for school staff and families. EduPulse Founder is the separate owner app. Both APKs are signed with the EduPulse release certificate.' \
-            EduPulse-School-3.2.7.apk EduPulse-Founder-3.2.7.apk SHA256SUMS.txt
+          sha256sum EduPulse-School-3.2.8.apk EduPulse-Founder-3.2.8.apk > SHA256SUMS.txt
+          gh release create v3.2.8 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title 'EduPulse 3.2.8' --notes 'Install EduPulse School for school staff and families. EduPulse Founder is the separate owner app. Both APKs are signed with the EduPulse release certificate.' \
+            EduPulse-School-3.2.8.apk EduPulse-Founder-3.2.8.apk SHA256SUMS.txt
