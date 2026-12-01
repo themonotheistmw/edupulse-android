@@ -54,6 +54,8 @@
       #headerLastSync { display: none; }
       .attendance-entry { flex-wrap: wrap; }
       .attendance-actions { width: 100%; justify-content: flex-end; }
+      .admin-workflow-grid { grid-template-columns: minmax(0, 1fr); }
+      .admin-workflow-grid .tile-card { min-height: 88px; }
     }
     @media (max-width: 359px) {
       .campus-tile-grid { grid-template-columns: minmax(0, 1fr); }
@@ -2714,7 +2716,12 @@
 
             ${state.school.holidays?.[todayIST()] ? `<div class="rounded-2xl p-3 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-xs font-bold text-amber-800 dark:text-amber-200">Holiday Today: ${esc(state.school.holidays[todayIST()].title)}</div>` : ''}
 
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-3 oxford-card">
+              <label for="adminToolSearch" class="block text-xs font-bold text-[#0B1F3A] dark:text-[#F5D77F] mb-1.5">Find a school tool</label>
+              <input id="adminToolSearch" type="search" autocomplete="off" placeholder="Search fees, attendance, homework, staff…" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <p id="adminToolEmpty" class="hidden text-xs mt-2 text-slate-500" role="status">No matching tools. Try another word.</p>
+            </div>
+            <div class="admin-workflow-grid grid grid-cols-2 gap-2.5">
               ${tiles.map((t) => `
                 <button type="button" data-admin-tile="${t.go}" class="text-left p-3.5 rounded-2xl bg-white dark:bg-slate-900 tile-card space-y-1.5">
                   <div class="flex items-center justify-between gap-1">
@@ -2728,6 +2735,16 @@
             </div>
           </div>
         `;
+        main.querySelector('#adminToolSearch')?.addEventListener('input', (event) => {
+          const query = event.target.value.trim().toLocaleLowerCase();
+          let visible = 0;
+          main.querySelectorAll('[data-admin-tile]').forEach((tile) => {
+            const match = tile.textContent.toLocaleLowerCase().includes(query);
+            tile.classList.toggle('hidden', !match);
+            if (match) visible++;
+          });
+          main.querySelector('#adminToolEmpty').classList.toggle('hidden', visible !== 0);
+        });
         main.querySelectorAll('[data-admin-tile]').forEach((b) => b.addEventListener('click', () => {
           const [kind, target] = b.dataset.adminTile.split(':');
           if (kind === 'tab') { state.activeTab = target; renderApp(); }
