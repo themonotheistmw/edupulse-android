@@ -30,6 +30,7 @@ async function main() {
     if (account?.uid===owner.uid) throw Error('Refusing to modify Founder authentication.');
     const oldRole=account ? (await db.ref('user_roles/'+account.uid).get()).val() : null;
     if (oldRole?.schoolId && oldRole.schoolId!==SCHOOL) throw Error('Existing login belongs to another school.');
+    if (oldRole?.role && oldRole.role!=='admin') throw Error('Existing account has a different role; use verified role migration, not admin login restoration.');
     console.log(JSON.stringify({school:SCHOOL,founderVerified:true,schoolLogin:LOGIN,
       existingAuthAccount:!!account,existingRole:oldRole?.role||null,
       action:account?'reset school-admin passcode and restore role':'create school-admin login and role',

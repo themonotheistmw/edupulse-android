@@ -7,18 +7,84 @@
   <link rel="icon" href="school-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
-      theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] } } }
+      theme: { extend: { fontFamily: { sans: ['Outfit', 'system-ui', 'sans-serif'] } } }
     };
   </script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
-    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { font-family: 'Outfit', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; min-width: 0; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    #loginScreen, #appShell { min-height: 100vh; min-height: 100dvh; }
+    #mainContent { min-width: 0; overflow-wrap: break-word; }
+    #mainContent .grid > * { min-width: 0; }
+    button, a, input, select, textarea { touch-action: manipulation; }
+    :is(button, a, input, select, textarea):focus-visible { outline: 2px solid #D4AF37; outline-offset: 2px; }
+    #appHeader button, #btnLoginTheme, [role="dialog"] [data-close] { min-width: 44px; min-height: 44px; }
+    #mainContent button { min-height: 40px; }
+    .login-role-pill { min-height: 44px; }
+    #mainContent :is(input:not([type="checkbox"]), select, textarea) { min-height: 44px; max-width: 100%; }
+    #mainContent :is(button, a) { overflow-wrap: anywhere; }
+    #mainContent [data-att] { width: 44px; height: 44px; }
+    #bottomNavItems [data-nav] { min-height: 52px; }
+    [role="dialog"][id^="modal"] { overflow-y: auto; overscroll-behavior: contain; }
+    [role="dialog"][id^="modal"] > div:first-child { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
+    [role="dialog"][id^="modal"] { box-sizing: border-box; max-width: 100vw; max-height: 100dvh; overflow-x: hidden; }
+    [role="dialog"][id^="modal"] > div:first-child { box-sizing: border-box; min-width: 0; max-width: min(100%, 36rem); overflow-x: hidden; overflow-wrap: anywhere; }
+    [role="dialog"][id^="modal"] :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+    @media (max-width: 639px) {
+      [role="dialog"][id^="modal"] { align-items: flex-start; padding: max(.5rem, env(safe-area-inset-top)) .5rem max(.5rem, env(safe-area-inset-bottom)); }
+      [role="dialog"][id^="modal"] > div:first-child { width: 100%; max-height: calc(100dvh - 1rem); margin: auto; padding: .875rem; border-radius: 1rem; }
+      [role="dialog"][id^="modal"] :is(button, input, select, textarea) { min-height: 44px; }
+      #modalStudent form > div:last-child, #modalPay form > div:last-child { position: sticky; bottom: 0; z-index: 1; background: #fff; padding-block: .75rem .25rem; }
+      #loginScreen > div > div:first-child, #loginScreen form { padding: 1.25rem; }
+      #mainContent { padding-left: .875rem; padding-right: .875rem; }
+      #bottomNavItems [data-nav] { flex: 1 1 0; min-width: 0; padding-inline: .25rem; }
+      #bottomNavItems [data-nav] span { font-size: .6875rem; white-space: nowrap; }
+      #modalStudent .grid-cols-2, #modalPay .grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
+      [role="dialog"][id^="modal"] > div:first-child { padding: 1.125rem; }
+    }
+    html.dark #modalStudent form > div:last-child, html.dark #modalPay form > div:last-child { background: #0f172a; }
+    @media (max-width: 410px) {
+      #headerLastSync { display: none; }
+      .attendance-entry { flex-wrap: wrap; }
+      .attendance-actions { width: 100%; justify-content: flex-end; }
+      .admin-workflow-grid { grid-template-columns: minmax(0, 1fr); }
+      .admin-workflow-grid .tile-card { min-height: 88px; }
+    }
+    @media (max-width: 359px) {
+      .campus-tile-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    /* Stitch-informed mobile form controls: visual comfort without changing school workflows. */
+    .login-role-pill { min-height: 56px; font-size: 12px; line-height: 1.35; padding-inline: .375rem; overflow-wrap: anywhere; }
+    #formLogin :is(input, button[type="submit"]) { min-height: 48px; }
+    [role="dialog"][id^="modal"] > div:first-child {
+      max-height: min(calc(100dvh - 1rem), calc(var(--ep-visual-height, 100dvh) - 1rem));
+      scrollbar-gutter: stable;
+    }
+    [role="dialog"][id^="modal"] :is(input, select, textarea):focus-visible {
+      outline: 2px solid #B58A37; outline-offset: 1px;
+    }
+    @media (max-width: 639px) {
+      [role="dialog"][id^="modal"] {
+        max-height: var(--ep-visual-height, 100dvh);
+        padding-inline: .75rem;
+      }
+      [role="dialog"][id^="modal"] > div:first-child {
+        max-width: 100%;
+        max-height: calc(var(--ep-visual-height, 100dvh) - 1rem);
+        padding: 1rem;
+      }
+      [role="dialog"][id^="modal"] :is(button, input, select, textarea) { font-size: max(16px, 1rem); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+    }
     .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
     .oxford-bg { background: linear-gradient(135deg, #07152B 0%, #0E2749 55%, #091B36 100%); }
     .oxford-card { border: 1.5px solid rgba(212, 175, 55, 0.45); box-shadow: 0 4px 18px -6px rgba(11, 31, 58, 0.12); }
@@ -26,16 +92,41 @@
     .gold-text { color: #D4AF37; }
     .oxford-btn { background: #0B1F3A; color: #F9E6A7; border: 1px solid #D4AF37; }
     .oxford-btn:hover { background: #132F57; }
+    .oxford-btn:active { transform: translateY(1px); }
     .tile-card { border: 1.5px solid rgba(212, 175, 55, 0.45); box-shadow: 0 6px 18px -8px rgba(11, 31, 58, 0.16); transition: transform 0.12s ease, border-color 0.15s ease; }
     .tile-card:active { transform: scale(0.97); border-color: #D4AF37; }
+    .tile-card { min-height: 112px; display: flex; flex-direction: column; align-items: stretch; }
+    @media (hover: hover) { .tile-card:hover { border-color: #D4AF37; box-shadow: 0 9px 25px -10px rgba(11,31,58,.25); transform: translateY(-2px); } }
+    .tile-card:focus-visible { outline: 3px solid #D4AF37; outline-offset: 2px; }
+    .tile-card p { overflow-wrap: anywhere; }
+    .attendance-entry:focus-within { border-color: #D4AF37; box-shadow: 0 0 0 1px rgba(212,175,55,.2); }
+    .attendance-filters :is(select, input) { min-height: 44px; max-width: 100%; }
+    .attendance-controls button { min-height: 44px; }
     .hidden { display: none; }
     @media print {
-      .no-print, #loginScreen, #appHeader, #bottomNav, #toastContainer { display: none !important; }
+      @page { margin: 12mm; }
+      #modalDoc, #modalDoc * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      #printCard { width: 100% !important; overflow: visible !important; }
+      .no-print, #loginScreen, #appShell, #appHeader, #bottomNav, #toastContainer { display: none !important; }
       body { background: #ffffff !important; color: #0f172a !important; }
       #modalDoc { position: static !important; background: transparent !important; display: block !important; padding: 0 !important; }
       #printCard { box-shadow: none !important; border: none !important; max-width: 100% !important; padding: 0 !important; }
+      #modalDoc > #printCard { max-height: none !important; overflow: visible !important; }
     }
   </style>
+  <script>
+    // Android keyboards reduce the visual viewport before all WebView layouts reflow.
+    (() => {
+      const updateVisibleHeight = () => {
+        if (!window.visualViewport) return;
+        document.documentElement.style.setProperty('--ep-visual-height', Math.round(window.visualViewport.height) + 'px');
+      };
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', updateVisibleHeight);
+        updateVisibleHeight();
+      }
+    })();
+  </script>
 </head>
 <body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
   <a id="schoolRelease" hidden class="no-print" style="position:sticky;top:0;z-index:80;background:#ffdc75;color:#10233e;text-align:center;padding:10px;font-weight:700" aria-live="polite"></a>
@@ -64,23 +155,23 @@
           </button>
         </div>
         <p class="text-xs text-emerald-50/90 mt-4 leading-relaxed">
-          Select your role and sign in with your School Code and Passcode.
+          Choose your role, then enter your school code and passcode.
         </p>
       </div>
 
       <form id="formLogin" class="p-7 space-y-4">
         <div id="loginError" class="hidden rounded-xl p-3 text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800"></div>
 
-        <div class="grid grid-cols-4 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-          <button type="button" data-login-role="admin" class="login-role-pill py-2 rounded-lg text-[11px] font-bold bg-[#0B1F3A] text-[#F9E6A7] shadow-sm transition">Admin</button>
-          <button type="button" data-login-role="accountant" class="login-role-pill py-2 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition">Accounts</button>
-          <button type="button" data-login-role="teacher" class="login-role-pill py-2 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition">Teacher</button>
-          <button type="button" data-login-role="parent" class="login-role-pill py-2 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition">Parent / Student</button>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-xl" role="group" aria-label="School staff login role">
+          <button type="button" data-login-role="admin" class="login-role-pill min-h-11 py-3 rounded-lg text-[12px] font-bold bg-[#0B1F3A] text-[#F9E6A7] shadow-sm transition">Admin</button>
+          <button type="button" data-login-role="accountant" class="login-role-pill min-h-11 py-3 rounded-lg text-[12px] font-bold text-slate-600 dark:text-slate-300 transition">Accounts</button>
+          <button type="button" data-login-role="teacher" class="login-role-pill min-h-11 py-3 rounded-lg text-[12px] font-bold text-slate-600 dark:text-slate-300 transition">Teacher</button>
+          <button type="button" data-login-role="parent" class="login-role-pill min-h-11 py-3 rounded-lg text-[12px] font-bold text-slate-600 dark:text-slate-300 transition">Parent / Student</button>
         </div>
 
         <div>
           <label for="loginSchoolCode" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">School Code</label>
-          <input id="loginSchoolCode" type="text" required placeholder="Enter school code" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm uppercase font-mono focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
+          <input id="loginSchoolCode" type="text" autocomplete="organization" autocapitalize="characters" required placeholder="Enter school code" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm uppercase font-mono focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
         <div id="loginTeacherGroup" class="hidden">
@@ -95,7 +186,7 @@
 
         <div>
           <label for="loginPasscode" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Passcode</label>
-          <input id="loginPasscode" type="password" inputmode="numeric" minlength="6" required placeholder="Enter 6+ digit passcode" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
+          <input id="loginPasscode" type="password" autocomplete="current-password" inputmode="numeric" minlength="6" required placeholder="Enter 6+ digit passcode" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
         <button id="btnSignIn" type="submit" class="w-full py-3.5 rounded-xl oxford-btn active:scale-[0.99] font-bold text-sm shadow-md flex items-center justify-center gap-2 transition">
@@ -103,7 +194,11 @@
           <span>Sign In</span>
         </button>
 
-        <p class="text-center text-[11px] text-slate-400 pt-1">EduPulse v3.2.7 • School ERP</p>
+        <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11px] font-semibold">
+          <a href="https://themonotheistmw.github.io/edupulsedownload/privacy.html" target="_blank" rel="noopener noreferrer" class="text-[#0B1F3A] dark:text-[#F5D77F] underline underline-offset-2">Privacy Policy</a>
+          <a href="https://themonotheistmw.github.io/edupulsedownload/delete-account.html" target="_blank" rel="noopener noreferrer" class="text-[#0B1F3A] dark:text-[#F5D77F] underline underline-offset-2">Request account deletion</a>
+        </div>
+        <p class="text-center text-[11px] text-slate-400 pt-1">EduPulse v3.2.9 • School ERP</p>
       </form>
     </div>
   </section>
@@ -126,6 +221,9 @@
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0">
+          <a href="https://themonotheistmw.github.io/edupulsedownload/privacy.html" target="_blank" rel="noopener noreferrer" aria-label="Privacy policy" title="Privacy policy" class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-[#F5D77F] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4AF37]">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+          </a>
           <span id="syncPill" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
             <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
             <span id="syncLabel" class="hidden sm:inline">Connecting</span>
@@ -147,6 +245,10 @@
     <!-- Main Dynamic View -->
     <main id="mainContent" class="flex-1 max-w-5xl w-full mx-auto px-4 pt-4 pb-24"></main>
 
+    <footer class="no-print px-4 pb-24 text-center text-xs">
+      <a href="https://themonotheistmw.github.io/edupulsedownload/delete-account.html" target="_blank" rel="noopener noreferrer" class="inline-block py-2 text-[#0B1F3A] dark:text-[#F5D77F] underline underline-offset-2">Account and data deletion requests</a>
+    </footer>
+
     <!-- Fixed Thumb-Friendly Bottom Navigation -->
     <nav id="bottomNav" class="no-print fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 safe-bottom">
       <div id="bottomNavItems" class="max-w-5xl mx-auto flex items-center justify-around px-1 pt-1.5 pb-1"></div>
@@ -154,17 +256,17 @@
   </div>
 
   <!-- ===================== MODAL: ADD / EDIT STUDENT ===================== -->
-  <div id="modalStudent" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalStudent" role="dialog" aria-modal="true" aria-labelledby="modalStudentTitle" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h3 id="modalStudentTitle" class="text-base font-bold">New Admission</h3>
-        <button type="button" data-close="modalStudent" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close="modalStudent" aria-label="Close student editor" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formStudent" class="space-y-3">
         <input type="hidden" id="stuEditKey" />
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label for="stuAdmNo" class="block text-xs font-semibold text-slate-500 mb-1">Admission No *</label>
+            <label for="stuAdmNo" class="block text-xs font-semibold text-slate-500 mb-1">Admission No (optional until assigned)</label>
             <input id="stuAdmNo" type="text" placeholder="Admission number (if assigned)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
@@ -189,17 +291,17 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="stuMonthlyFee" class="block text-xs font-semibold text-slate-500 mb-1">Tuition Fee (₹)</label>
-            <input id="stuMonthlyFee" type="number" min="0" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuMonthlyFee" type="number" min="0" step="0.01" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuTransportFee" class="block text-xs font-semibold text-slate-500 mb-1">Transport Fee (₹)</label>
-            <input id="stuTransportFee" type="number" min="0" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuTransportFee" type="number" min="0" step="0.01" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="stuArrears" class="block text-xs font-semibold text-slate-500 mb-1">Balance / Arrears (₹)</label>
-            <input id="stuArrears" type="number" min="0" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuArrears" type="number" min="0" step="0.01" value="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuStatus" class="block text-xs font-semibold text-slate-500 mb-1">Student Status</label>
@@ -218,14 +320,14 @@
   </div>
 
   <!-- ===================== MODAL: RECORD PAYMENT ===================== -->
-  <div id="modalPay" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalPay" role="dialog" aria-modal="true" aria-label="Collect fee payment" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-base font-bold">Collect Fee Payment</h3>
           <p id="payStudentInfo" class="text-xs text-slate-500"></p>
         </div>
-        <button type="button" data-close="modalPay" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close="modalPay" aria-label="Close payment form" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formPay" class="space-y-3">
         <input type="hidden" id="payStuKey" />
@@ -275,7 +377,7 @@
   </div>
 
   <!-- ===================== MODAL: PRINTABLE DOCUMENT ===================== -->
-  <div id="modalDoc" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalDoc" role="dialog" aria-modal="true" aria-label="Printable document" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div id="printCard" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
       <div id="docBody"></div>
       <div class="no-print flex flex-wrap justify-end gap-2 pt-3 border-t border-[#D4AF37]/40">
@@ -289,11 +391,11 @@
 
   
   <!-- ===================== MODAL: BULK SET CLASS FEE ===================== -->
-  <div id="modalBulkFee" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalBulkFee" role="dialog" aria-modal="true" aria-label="Set class fees" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold">Bulk Set Class Monthly Fee</h3>
-        <button type="button" data-close="modalBulkFee" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close="modalBulkFee" aria-label="Close class fee form" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formBulkFee" class="space-y-3">
         <div>
@@ -313,11 +415,11 @@
   </div>
 
   <!-- ===================== MODAL: BILL NEW MONTH ===================== -->
-  <div id="modalBillMonth" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalBillMonth" role="dialog" aria-modal="true" aria-label="Generate monthly fee dues" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold">Generate Monthly Fee Dues</h3>
-        <button type="button" data-close="modalBillMonth" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close="modalBillMonth" aria-label="Close monthly billing form" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formBillMonth" class="space-y-3">
         <div>
@@ -336,11 +438,11 @@
   </div>
 
   <!-- ===================== MODAL: VOID RECEIPT ===================== -->
-  <div id="modalVoid" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalVoid" role="dialog" aria-modal="true" aria-label="Reverse receipt" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold text-rose-600">Reverse / Void Receipt</h3>
-        <button type="button" data-close="modalVoid" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close="modalVoid" aria-label="Close reversal form" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formVoid" class="space-y-3">
         <input type="hidden" id="voidStuKey" />
@@ -360,17 +462,17 @@
   </div>
 
   <!-- CERTIFICATE MODAL -->
-  <div id="modalCert" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalCert" role="dialog" aria-modal="true" aria-label="Issue official certificate" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold">Issue Official Certificate</h3>
-        <button type="button" data-close="modalCert" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" data-close="modalCert" aria-label="Close certificate form" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <form id="formCert" class="space-y-3">
         <input type="hidden" id="certStuKey" />
         <p id="certStuLabel" class="text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-2 rounded-xl"></p>
         <div>
-          <label class="text-xs font-semibold text-slate-500">Certificate Type</label>
+          <label for="certType" class="text-xs font-semibold text-slate-500">Certificate Type</label>
           <select id="certType" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold">
             <option value="BONAFIDE">Bonafide Student Certificate</option>
             <option value="NO_DUES">Fee Clearance / No-Dues Certificate</option>
@@ -379,7 +481,7 @@
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="text-xs font-semibold text-slate-500">Conduct / Character</label>
+            <label for="certConduct" class="text-xs font-semibold text-slate-500">Conduct / Character</label>
             <select id="certConduct" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
               <option value="Good">Good</option>
               <option value="Very Good">Very Good</option>
@@ -387,12 +489,12 @@
             </select>
           </div>
           <div>
-            <label class="text-xs font-semibold text-slate-500">Academic Session</label>
+            <label for="certSession" class="text-xs font-semibold text-slate-500">Academic Session</label>
             <input id="certSession" type="text" value="2026-27" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
         </div>
         <div>
-          <label class="text-xs font-semibold text-slate-500">Remarks / Reason (optional)</label>
+          <label for="certReason" class="text-xs font-semibold text-slate-500">Remarks / Reason (optional)</label>
           <input id="certReason" type="text" placeholder="e.g. Parent transfer / Scholarship application" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
         </div>
         <div class="flex justify-end gap-2 pt-1">
@@ -404,16 +506,16 @@
   </div>
 
   <!-- HOLIDAY CALENDAR MODAL -->
-  <div id="modalHolidays" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalHolidays" role="dialog" aria-modal="true" aria-label="School holiday calendar" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3 max-h-[85vh] flex flex-col">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold">School Holiday Calendar</h3>
-        <button type="button" data-close="modalHolidays" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" data-close="modalHolidays" aria-label="Close holiday calendar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <form id="formAddHoliday" class="space-y-2.5">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <input id="holDate" type="date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold" />
-          <input id="holTitle" type="text" required placeholder="Holiday name (e.g. Eid-ul-Fitr)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+          <input id="holDate" type="date" required aria-label="Holiday date" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold" />
+          <input id="holTitle" type="text" required aria-label="Holiday name" placeholder="Holiday name (e.g. Eid-ul-Fitr)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
         </div>
         <button type="submit" class="w-full py-2.5 rounded-xl oxford-btn text-xs font-bold">Add Holiday</button>
         <p id="holErrMsg" class="hidden text-[11px] font-semibold text-rose-600"></p>
@@ -423,11 +525,11 @@
   </div>
 
   <!-- ACADEMIC-YEAR PROMOTION & ARCHIVE WIZARD MODAL -->
-  <div id="modalPromote" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalPromote" role="dialog" aria-modal="true" aria-label="New academic session review" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold text-rose-700 dark:text-rose-400">New Academic Session Wizard</h3>
-        <button type="button" data-close="modalPromote" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" data-close="modalPromote" aria-label="Close academic session review" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-900 dark:text-amber-200 space-y-1">
         <p>Review each pupil with their marks before starting a new session. The Founder can review outcomes and close the year in Backups &amp; Version.</p>
@@ -437,14 +539,14 @@
   </div>
 
   <!-- CLASS TEACHER ASSIGNMENT MODAL -->
-  <div id="modalClassTeachers" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalClassTeachers" role="dialog" aria-modal="true" aria-label="Assign class teachers" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl oxford-card space-y-3 max-h-[88vh] flex flex-col">
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-base font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Assign Class Teachers</h3>
           <p class="text-[11px] text-slate-500">Only the assigned Class Teacher (or Principal) can mark Attendance for that class. Subject teachers can still post Classwork &amp; Homework for any class they teach.</p>
         </div>
-        <button type="button" data-close="modalClassTeachers" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" data-close="modalClassTeachers" aria-label="Close class teacher assignments" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <form id="formClassTeachers" class="flex-1 overflow-y-auto space-y-2 pr-1">
         <div id="classTeachersRows" class="space-y-2"></div>
@@ -484,7 +586,7 @@
     const serverTimestamp = () => firebase.database.ServerValue.TIMESTAMP;
 
     const founderWorkspace = location.pathname?.endsWith('/workspace/index.html') === true;
-    const APP_VERSION = window.AndroidBridge?.installedVersion?.() || '3.2.7';
+    const APP_VERSION = window.AndroidBridge?.installedVersion?.() || '3.2.9';
     if (!founderWorkspace && typeof watchSchoolReleases === 'function') watchSchoolReleases(APP_VERSION);
     const CLASSES = ['Nursery', 'LKG', 'UKG', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
     const SUBJECTS = ['English', 'Math', 'Science', 'Social Science', 'Urdu', 'Kashmiri', 'Computer Science', 'Islamic Studies', 'Arabic', 'Alquran'];
@@ -524,7 +626,7 @@
       studentId: '',
       displayName: '',
       activeTab: 'home',
-      school: { name: '', meta: '', status: 'Active', students: {}, timetable: {}, attendance: {}, attendanceByStudent: {}, diaries: {}, marks: {}, payments: {}, staffCheckins: {}, homeworkDone: {}, notices: {}, studentNotices: {}, sheetsSyncConfig: null, billedMonths: {}, examConfigs: {}, holidays: {}, archives: {}, classTeachers: {}, parentMessages: {}, examDatesheet: {}, admissions: {}, studentLeaves: {}, staffLeaves: {}, staff: {}, payroll: {}, transport: {}, libraryBooks: {}, libraryIssues: {}, ptmSlots: {}, gatePasses: {}, expenses: {}, ledgerEntries: {} },
+      school: { name: '', meta: '', status: 'Active', students: {}, timetable: {}, attendance: {}, attendanceByStudent: {}, diaries: {}, marks: {}, markAssignments: {}, payments: {}, staffCheckins: {}, homeworkDone: {}, notices: {}, studentNotices: {}, sheetsSyncConfig: null, billedMonths: {}, examConfigs: {}, holidays: {}, archives: {}, classTeachers: {}, parentMessages: {}, examDatesheet: {}, admissions: {}, studentLeaves: {}, staffLeaves: {}, staff: {}, payroll: {}, transport: {}, libraryBooks: {}, libraryIssues: {}, ptmSlots: {}, gatePasses: {}, expenses: {}, ledgerEntries: {} },
       connected: false,
       unsubs: [],
       // UI filters
@@ -549,12 +651,14 @@
       campusSubTab: 'hub',
       adminSubView: 'hub',
       teacherSubView: 'hub',
+      gpsPunchPending: false,
       parentSubView: 'hub',
       accountantSubView: 'hub',
       ledgerFilter: 'ALL',
       ttClass: '6th',
       ttDay: 'Mon'
     };
+    const syncReadErrors = new Set();
 
     function esc(s) {
       return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -568,6 +672,52 @@
 
     function timeIST() {
       return new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' IST';
+    }
+
+    function checkinDisplayDate(record) {
+      const stamp = Number(record?.recordedAt);
+      return Number.isFinite(stamp) && stamp > 0 ? new Date(stamp).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : (record?.date || '');
+    }
+
+    function checkinDisplayTime(record) {
+      const stamp = Number(record?.recordedAt);
+      return Number.isFinite(stamp) && stamp > 0 ? new Date(stamp).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' IST' : (record?.time || '');
+    }
+
+    function admissionIndexKey(number) {
+      // Match the parent-login email identifier so punctuation variants cannot share a login.
+      return String(number || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+    }
+
+    async function reserveAdmissionNumber(schoolId, number, studentId) {
+      const key = admissionIndexKey(number);
+      if (String(number || '').trim() && !key) throw Error('Admission number must contain letters or digits for a parent login.');
+      if (!key) return '';
+      const result = await ref(db, `schools_platform_v1/schools/${schoolId}/admissionNumberIndex/${key}`).transaction(
+        current => current && current !== studentId ? undefined : studentId, undefined, false);
+      if (!result.committed) throw Error('Admission number is reserved for another student. No student changes saved.');
+      return key;
+    }
+
+    async function releaseOldAdmissionNumber(schoolId, previous, studentId, newKey) {
+      const key = admissionIndexKey(previous);
+      if (key && key !== newKey) {
+        await ref(db, `schools_platform_v1/schools/${schoolId}/admissionNumberIndex/${key}`).transaction(
+          current => current === studentId ? null : undefined, undefined, false);
+      }
+    }
+
+    function linkedParentRole(roles, schoolId, studentId, previousAdmission) {
+      const key = admissionIndexKey(previousAdmission);
+      return Object.values(roles || {}).some((role) => role?.role === 'parent' && role.schoolId === schoolId &&
+        (role.studentId === studentId || (!role.studentId && key && admissionIndexKey(role.admNo) === key)));
+    }
+
+    async function assertNoLinkedParentLogin(schoolId, studentId, previousAdmission) {
+      const snapshot = await get(ref(db, 'user_roles').orderByChild('schoolId').equalTo(schoolId));
+      if (linkedParentRole(snapshot.val(), schoolId, studentId, previousAdmission)) {
+        throw Error('This student has a parent login. Its Firebase Authentication identity must be reviewed before changing the admission number or removing the student. No changes saved.');
+      }
     }
 
     function formatINR(n) {
@@ -617,7 +767,17 @@
       const dot = document.getElementById('syncDot');
       const lbl = document.getElementById('syncLabel');
       const last = document.getElementById('headerLastSync');
-      if (mode === 'connected') {
+      if (mode === 'connected' && syncReadErrors.size) {
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        lbl.textContent = 'Partial sync';
+        last.textContent = 'Some school data could not load';
+      } else if (mode === 'connected' && liveRenderDeferred) {
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800';
+        dot.className = 'w-2 h-2 rounded-full bg-blue-500';
+        lbl.textContent = 'Live · editing';
+        last.textContent = 'Updates waiting until you finish this entry';
+      } else if (mode === 'connected') {
         pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
         lbl.textContent = 'Live';
@@ -633,8 +793,22 @@
       }
     }
 
-    function openModal(id) { const el = document.getElementById(id); if (el) { el.classList.remove('hidden'); el.classList.add('flex'); refreshIcons(); } }
-    function closeModal(id) { const el = document.getElementById(id); if (el) { el.classList.add('hidden'); el.classList.remove('flex'); } }
+    const modalReturnFocus = new Map();
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        if (el.classList.contains('hidden')) modalReturnFocus.set(id, document.activeElement);
+        el.classList.remove('hidden'); el.classList.add('flex'); refreshIcons();
+        el.querySelector('input:not([type="hidden"]), select, button')?.focus();
+      }
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+      const previous = modalReturnFocus.get(id);
+      modalReturnFocus.delete(id);
+      if (previous?.isConnected) previous.focus();
+    }
     function refreshIcons() { if (window.lucide?.createIcons) window.lucide.createIcons(); }
 
     function initTheme() {
@@ -645,15 +819,43 @@
       try { localStorage.setItem('edupulse_app_theme', dark ? 'dark' : 'light'); } catch {}
     }
 
-    // Android hardware back hook
-    window.handleAndroidBack = function () {
-      for (const id of ['modalDoc', 'modalPay', 'modalStudent', 'modalBulkFee', 'modalBillMonth', 'modalVoid']) {
+    function dismissSchoolOverlay() {
+      for (const id of ['modalDoc', 'modalCert', 'modalVoid', 'modalPay', 'modalStudent',
+        'modalBulkFee', 'modalBillMonth', 'modalHolidays', 'modalPromote', 'modalClassTeachers']) {
         const el = document.getElementById(id);
         if (el && !el.classList.contains('hidden')) { closeModal(id); return true; }
       }
+      return false;
+    }
+
+    // Android hardware Back and keyboard Escape share the same overlay behavior.
+    window.handleAndroidBack = function () {
+      if (dismissSchoolOverlay()) return true;
       if (state.activeTab !== 'home') { state.activeTab = 'home'; renderApp(); return true; }
       return false;
     };
+    function trapSchoolModalTab(event) {
+      if (event.key !== 'Tab') return;
+      const visible = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+        .filter(el => !el.classList.contains('hidden'));
+      const modal = visible[visible.length - 1];
+      if (!modal) return;
+      const focusables = [...modal.querySelectorAll('button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), a[href]')]
+        .filter(el => el.getClientRects().length > 0);
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (!modal.contains(document.activeElement) || (event.shiftKey && document.activeElement === first)) {
+        (event.shiftKey ? last : first).focus(); event.preventDefault();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        first.focus(); event.preventDefault();
+      }
+    }
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && dismissSchoolOverlay()) event.preventDefault();
+        trapSchoolModalTab(event);
+      });
+    }
 
     let appSheetTimer = null;
     function scheduleAutoSheetSync() {
@@ -679,7 +881,7 @@
         Object.entries(state.school.attendance || {}).sort(([a], [b]) => b.localeCompare(a)).forEach(([dt, dayMap]) => {
           Object.entries(dayMap || {}).forEach(([sk, st]) => attendance.push(['Student Attendance', dt, stuMap[sk]?.name || sk, stuMap[sk]?.className || '', st]));
         });
-        checkins.forEach((c) => attendance.push(['Teacher Check-In', c.date || '', c.teacher || '', c.location || '', c.time || '']));
+        checkins.forEach((c) => attendance.push(['Teacher Check-In', checkinDisplayDate(c), c.teacher || '', c.location || '', checkinDisplayTime(c)]));
         const payload = {
           secret: cfg.secret,
           schoolName: state.school.name || state.schoolId,
@@ -715,9 +917,85 @@
     }
 
     // ===================== LIVE FIREBASE SUBSCRIPTIONS =====================
+    let liveRenderFramePending = false;
+    let liveRenderDeferred = false;
+    const teacherMarksSubscriptions = new Map();
+    const mainView = document.getElementById('mainContent');
+    function mainViewHasActiveEdits() {
+      const active = document.activeElement;
+      return Boolean(mainView?.querySelector('form[data-live-dirty="true"]') ||
+        (active && mainView?.contains(active) && active.matches('input, textarea, select, [contenteditable="true"]')));
+    }
+    function scheduleLiveRender() {
+      if (liveRenderFramePending) return;
+      liveRenderFramePending = true;
+      window.requestAnimationFrame(() => {
+        liveRenderFramePending = false;
+        if (mainViewHasActiveEdits()) {
+          liveRenderDeferred = true;
+          if (state.connected) setSyncPill('connected');
+          return;
+        }
+        liveRenderDeferred = false;
+        if (state.user) renderApp();
+        if (state.connected) setSyncPill('connected');
+      });
+    }
+    function markMainFormDirty(event) {
+      const form = event.target.closest?.('form');
+      if (form && mainView.contains(form)) form.dataset.liveDirty = 'true';
+    }
+    mainView.addEventListener('input', markMainFormDirty);
+    mainView.addEventListener('change', markMainFormDirty);
+    mainView.addEventListener('reset', (event) => {
+      event.target.removeAttribute('data-live-dirty');
+      if (liveRenderDeferred) window.setTimeout(scheduleLiveRender, 0);
+    });
+    mainView.addEventListener('focusout', () => {
+      if (liveRenderDeferred) window.setTimeout(() => {
+        if (!mainViewHasActiveEdits()) scheduleLiveRender();
+      }, 200);
+    });
+
     function clearUnsubs() {
       state.unsubs.forEach((fn) => { try { fn(); } catch {} });
       state.unsubs = [];
+      state.gpsPunchPending = false;
+      for (const stop of teacherMarksSubscriptions.values()) stop();
+      teacherMarksSubscriptions.clear();
+      syncReadErrors.clear();
+      liveRenderDeferred = false;
+    }
+
+    function syncTeacherMarks(studentIds) {
+      if (state.role !== 'teacher') return;
+      const wanted = new Set(studentIds.filter((id) => {
+        const pupil = state.school.students?.[id];
+        return pupil && teacherMayViewMarksClass(pupil.className);
+      }));
+      for (const [studentId, stop] of teacherMarksSubscriptions) {
+        if (wanted.has(studentId)) continue;
+        stop();
+        teacherMarksSubscriptions.delete(studentId);
+        delete state.school.marks[studentId];
+      }
+      const schoolId = state.schoolId;
+      for (const studentId of wanted) {
+        if (teacherMarksSubscriptions.has(studentId)) continue;
+        teacherMarksSubscriptions.set(studentId, () => {});
+        const stop = onValue(ref(db, `schools_platform_v1/schools/${schoolId}/marks/${studentId}`), (snap) => {
+          if (state.schoolId !== schoolId || !teacherMarksSubscriptions.has(studentId)) return;
+          state.school.marks[studentId] = snap.val() || {};
+          syncReadErrors.delete('marks');
+          scheduleLiveRender();
+        }, () => {
+          const firstFailure = !syncReadErrors.has('marks');
+          syncReadErrors.add('marks');
+          if (state.connected) setSyncPill('connected');
+          if (firstFailure) showToast('Marks could not load for this student. Check your class assignment or sign in again.', 'error');
+        });
+        teacherMarksSubscriptions.set(studentId, stop);
+      }
     }
 
     function subscribeSchool() {
@@ -760,7 +1038,7 @@
             location.reload();
           } else if (state.displayName !== (next.displayName || '')) {
             state.displayName = next.displayName || '';
-            renderApp();
+            scheduleLiveRender();
           }
         }, accessChanged));
       }
@@ -787,90 +1065,117 @@
         if (subPath === 'staffLeaves' && state.role === 'teacher') source = source.orderByChild('uid').equalTo(state.user.uid);
         state.unsubs.push(onValue(source, (snap) => {
           state.school[targetKey] = snap.val() || (typeof state.school[targetKey] === 'string' ? '' : {});
+          syncReadErrors.delete(subPath);
           if (state.connected) setSyncPill('connected');
-          renderApp();
+          scheduleLiveRender();
+        }, () => {
+          const firstFailure = syncReadErrors.size === 0;
+          syncReadErrors.add(subPath);
+          if (state.connected) setSyncPill('connected');
+          if (firstFailure) showToast(`Some school data could not load (${subPath}). Check access permissions or sign in again.`, 'error');
         }));
       };
+      const listenDirect = (source, label, receive) => onValue(source, (snap) => {
+        syncReadErrors.delete(label);
+        if (state.connected) setSyncPill('connected');
+        receive(snap);
+      }, () => {
+        const firstFailure = syncReadErrors.size === 0;
+        syncReadErrors.add(label);
+        if (state.connected) setSyncPill('connected');
+        if (firstFailure) showToast(`Some school data could not load (${label}). Check access permissions or sign in again.`, 'error');
+      });
 
       bind('name', 'name');
       bind('meta', 'meta');
-      bind('diaries', 'diaries');
+      if (state.role !== 'parent') bind('diaries', 'diaries');
       bind('notices', 'notices');
       bind('examConfigs', 'examConfigs');
       bind('classTeachers', 'classTeachers');
-      state.unsubs.push(onValue(ref(db, `${base}/holidays`), (snap) => {
+      if (state.role === 'admin' || state.role === 'teacher') bind('markAssignments', 'markAssignments');
+      state.unsubs.push(listenDirect(ref(db, `${base}/holidays`), 'holidays', (snap) => {
         state.school.holidays = snap.val() || {};
         if (state.connected) setSyncPill('connected');
         renderHolidayModalList();
-        renderApp();
+        scheduleLiveRender();
       }));
 
       if (state.role === 'parent') {
         const sid = state.studentId;
         const slots = ref(db,base + '/ptmSlots');
-        let className, stopOpenSlots, open = {}, booked = {};
-        const displaySlots = () => { state.school.ptmSlots = { ...open,...booked }; renderApp(); };
-        state.unsubs.push(onValue(slots.orderByChild('bookedByStudentId').equalTo(sid), snap => {
+        let className, stopOpenSlots, stopDiary, open = {}, booked = {};
+        const displaySlots = () => { state.school.ptmSlots = { ...open,...booked }; scheduleLiveRender(); };
+        state.unsubs.push(listenDirect(slots.orderByChild('bookedByStudentId').equalTo(sid), 'parent PTM bookings', snap => {
           booked = snap.val() || {}; displaySlots();
         }));
-        state.unsubs.push(() => { className = null; stopOpenSlots?.(); });
+        state.unsubs.push(() => { className = null; stopOpenSlots?.(); stopDiary?.(); });
         let routeId, stopRoute;
         state.unsubs.push(() => { routeId = null; stopRoute?.(); });
-        state.unsubs.push(onValue(ref(db, `${base}/students/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/students/${sid}`), 'parent student profile', (snap) => {
           const pupil = snap.val();
           state.school.students = pupil ? { [sid]: pupil } : {};
           if (className !== pupil?.className) {
             stopOpenSlots?.();
+            stopDiary?.();
+            syncReadErrors.delete('parent class diary');
+            syncReadErrors.delete('parent class PTM slots');
             className = pupil?.className;
             open = {};
             state.school.ptmSlots = { ...booked };
+            state.school.diaries = {};
             const selectedClass = className;
-            if (selectedClass) stopOpenSlots = onValue(slots.orderByChild('availableClass').equalTo(selectedClass), snap => {
+            if (selectedClass) stopDiary = listenDirect(ref(db, `${base}/diaries`).orderByChild('className').equalTo(selectedClass), 'parent class diary', snap => {
+              if (className !== selectedClass) return;
+              state.school.diaries = snap.val() || {};
+              scheduleLiveRender();
+            });
+            if (selectedClass) stopOpenSlots = listenDirect(slots.orderByChild('availableClass').equalTo(selectedClass), 'parent class PTM slots', snap => {
               if (className !== selectedClass) return;
               open = snap.val() || {}; displaySlots();
             });
           }
           if (routeId !== pupil?.routeId) {
             stopRoute?.();
+            syncReadErrors.delete('parent bus route');
             state.school.transport = {};
             routeId = pupil?.routeId;
             const subscribedRoute = routeId;
-            if (subscribedRoute) stopRoute = onValue(ref(db, base + '/transport/' + subscribedRoute), route => {
+            if (subscribedRoute) stopRoute = listenDirect(ref(db, base + '/transport/' + subscribedRoute), 'parent bus route', route => {
               if (routeId !== subscribedRoute) return;
               state.school.transport = route.exists() ? { [subscribedRoute]: route.val() } : {};
-              renderApp();
+              scheduleLiveRender();
             });
           }
           if (state.connected) setSyncPill('connected');
-          renderApp();
+          scheduleLiveRender();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/attendanceByStudent/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/attendanceByStudent/${sid}`), 'parent attendance', (snap) => {
           state.school.attendanceByStudent = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleLiveRender();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/homeworkDone/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/homeworkDone/${sid}`), 'parent homework', (snap) => {
           state.school.homeworkDone = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleLiveRender();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/marks/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/marks/${sid}`), 'parent marks', (snap) => {
           state.school.marks = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleLiveRender();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/payments/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/payments/${sid}`), 'parent payments', (snap) => {
           state.school.payments = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleLiveRender();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/studentNotices/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/studentNotices/${sid}`), 'parent notices', (snap) => {
           state.school.studentNotices = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleLiveRender();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/parentMessages/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/parentMessages/${sid}`), 'parent messages', (snap) => {
           state.school.parentMessages = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleLiveRender();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/studentLeaves/${sid}`), (snap) => {
+        state.unsubs.push(listenDirect(ref(db, `${base}/studentLeaves/${sid}`), 'parent leave requests', (snap) => {
           state.school.studentLeaves = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleLiveRender();
         }));
         bind('timetable', 'timetable');
         bind('examDatesheet', 'examDatesheet');
@@ -878,23 +1183,27 @@
       } else {
         bind('students', 'students');
         bind('timetable', 'timetable');
-        bind('attendance', 'attendance');
-        bind('marks', 'marks');
-        bind('staffCheckins', 'staffCheckins');
+        if (state.role === 'admin' || state.role === 'teacher') {
+          bind('attendance', 'attendance');
+          bind('staffCheckins', 'staffCheckins');
+          bind('staffLeaves', 'staffLeaves');
+          bind('libraryBooks', 'libraryBooks');
+          bind('libraryIssues', 'libraryIssues');
+          bind('ptmSlots', 'ptmSlots');
+        }
+        if (state.role === 'admin') bind('marks', 'marks');
         bind('examDatesheet', 'examDatesheet');
-        bind('studentLeaves', 'studentLeaves');
-        bind('staffLeaves', 'staffLeaves');
-        bind('staff', 'staff');
-        bind('payroll', 'payroll');
-        bind('libraryBooks', 'libraryBooks');
-        bind('libraryIssues', 'libraryIssues');
-        bind('ptmSlots', 'ptmSlots');
+        if (state.role === 'admin') {
+          bind('studentLeaves', 'studentLeaves');
+          bind('staff', 'staff');
+        }
+        if (state.role === 'admin' || state.role === 'accountant') bind('payroll', 'payroll');
         if (state.role === 'admin' || state.role === 'accountant') {
-          bind('payments', 'payments'); bind('studentNotices', 'studentNotices');
-          bind('billedMonths', 'billedMonths'); bind('expenses', 'expenses');
+          bind('payments', 'payments'); bind('expenses', 'expenses');
           bind('ledgerEntries', 'ledgerEntries');
         }
         if (state.role === 'admin') {
+          bind('studentNotices', 'studentNotices'); bind('billedMonths', 'billedMonths');
           bind('sheetsSyncConfig', 'sheetsSyncConfig');
           bind('archives', 'archives'); bind('parentMessages', 'parentMessages');
           bind('admissions', 'admissions'); bind('transport', 'transport');
@@ -959,6 +1268,7 @@
         if (b.dataset.nav === 'campus') state.campusSubTab = 'hub';
         if (b.dataset.nav === 'home') { state.adminSubView = 'hub'; state.teacherSubView = 'hub'; state.parentSubView = 'hub'; state.accountantSubView = 'hub'; }
         renderApp();
+        window.scrollTo(0, 0);
       }));
     }
 
@@ -1026,6 +1336,13 @@
       const assigned = String(state.school.classTeachers?.[cls] || '').trim();
       if (state.role === 'admin') return { allowed: true, assignedTo: assigned };
       return { allowed: Boolean(assigned) && state.user?.uid === assigned, assignedTo: assigned || 'Unassigned' };
+    }
+
+    function teacherMayViewMarksClass(cls) {
+      if (state.role !== 'teacher') return true;
+      const uid = state.user?.uid;
+      return Boolean(uid && (state.school.classTeachers?.[cls] === uid ||
+        Object.values(state.school.markAssignments?.[cls] || {}).includes(uid)));
     }
 
     function getTeacherDefaultClass(fallback) {
@@ -1198,6 +1515,7 @@
         </div>
       `).join('');
       box.querySelectorAll('[data-del-hol]').forEach((b) => b.addEventListener('click', async () => {
+        if (!window.confirm('Remove this holiday? This cannot be undone.')) return;
         try {
           await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/holidays/${b.dataset.delHol}`));
           await writeAudit('REMOVE_HOLIDAY', b.dataset.delHol);
@@ -1392,10 +1710,10 @@
           ...(isAdmin ? [{ id: 'marks', title: 'Marks & Broadsheet', desc: 'Term scores, Merit #1-3 & PNG', icon: 'award', badge: '' }] : []),
           { id: 'timetable', title: 'Timetable & Datesheet', desc: 'Weekly periods & exam dates', icon: 'calendar-days', badge: '' },
           ...(isAdmin ? [{ id: 'admissions', title: 'Admissions CRM', desc: 'Enquiries & 1-tap admit', icon: 'user-plus', badge: openLeads ? `${openLeads} Open` : '' }] : []),
-          { id: 'leaves', title: 'Leave Approvals', desc: 'Student & staff leave desk', icon: 'calendar-check', badge: (pendingStuLeaves + pendingStaffLeaves) ? `${pendingStuLeaves + pendingStaffLeaves} Pending` : '' },
+          { id: 'leaves', title: isAdmin ? 'Leave Approvals' : 'My Leave Requests', desc: isAdmin ? 'Student & staff leave desk' : 'Apply and check your leave status', icon: 'calendar-check', badge: (isAdmin ? pendingStuLeaves + pendingStaffLeaves : pendingStaffLeaves) ? `${isAdmin ? pendingStuLeaves + pendingStaffLeaves : pendingStaffLeaves} Pending` : '' },
           ...(isAdmin ? [{ id: 'hr', title: 'HR & Payroll', desc: 'Staff directory & salary slips', icon: 'wallet', badge: '' }] : []),
           ...(isAdmin ? [{ id: 'transport', title: 'Transport & Routes', desc: 'Buses, drivers & student stops', icon: 'bus', badge: '' }] : []),
-          { id: 'library', title: 'Library', desc: 'Book catalog, issue & returns', icon: 'library', badge: issuedBooks ? `${issuedBooks} Out` : '' },
+          { id: 'library', title: 'Library', desc: isAdmin ? 'Book catalog, issue & returns' : 'View catalog and borrowed books', icon: 'library', badge: issuedBooks ? `${issuedBooks} Out` : '' },
           { id: 'ptm', title: 'PTM & Gate Pass', desc: 'Parent slots & early pickups', icon: 'shield-check', badge: '' },
           ...(isAdmin ? [{ id: 'expenses', title: 'Expenses & P&L', desc: 'School expenses & net balance', icon: 'trending-up', badge: '' }] : [])
         ];
@@ -1403,11 +1721,11 @@
         main.innerHTML = `
           <div class="space-y-4">
             <div class="rounded-3xl oxford-bg border-2 border-[#D4AF37] p-5 text-white">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-[#F5D77F]">EduPulse v3.0 Complete ERP</span>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#F5D77F]">EduPulse School Operations</span>
               <h2 class="text-lg font-extrabold mt-0.5">Campus Operations Suite</h2>
               <p class="text-xs text-slate-300 mt-0.5">All academic, HR, transport, library &amp; front-office modules in one place.</p>
             </div>
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="campus-tile-grid grid grid-cols-2 gap-2.5">
               ${tiles.map((t) => `
                 <button type="button" data-campus-go="${t.id}" class="text-left p-3.5 rounded-2xl bg-white dark:bg-slate-900 oxford-card hover:scale-[0.99] transition space-y-1.5">
                   <div class="flex items-center justify-between">
@@ -1415,7 +1733,7 @@
                     ${t.badge ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">${esc(t.badge)}</span>` : ''}
                   </div>
                   <p class="text-xs font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">${esc(t.title)}</p>
-                  <p class="text-[11px] text-slate-500 leading-snug">${esc(t.desc)}</p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">${esc(t.desc)}</p>
                 </button>
               `).join('')}
             </div>
@@ -1532,6 +1850,7 @@
         } catch (err) { showToast(err.message, 'error'); }
       });
       main.querySelectorAll('[data-del-ds]').forEach((b) => b.addEventListener('click', async () => {
+        if (!window.confirm('Delete this exam date? This cannot be undone.')) return;
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/examDatesheet/${b.dataset.delDs}`)); } catch (err) { showToast(err.message, 'error'); }
       }));
     }
@@ -1588,16 +1907,17 @@
       });
       main.querySelectorAll('[data-admit-lead]').forEach((b) => b.addEventListener('click', async () => {
         const lead = state.school.admissions?.[b.dataset.admitLead]; if (!lead) return;
-        const admNo = String(Math.floor(100 + Math.random() * 8999));
         const stuId = `stu_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        b.disabled = true;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${stuId}`), {
-            id: stuId, admNo, name: lead.studentName, className: lead.targetClass, guardian: lead.parentName, phone: lead.phone,
+            id: stuId, admNo: '', admNoKey: '', name: lead.studentName, className: lead.targetClass, guardian: lead.parentName, phone: lead.phone,
             monthlyFee: 0, transportFee: 0, feeBalance: 0, totalPaid: 0, feeStatus: 'Cleared', status: 'Active'
           });
           await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/admissions/${b.dataset.admitLead}`), { status: 'Admitted' });
-          showToast(`Admitted ${lead.studentName} (Temp Adm No: ${admNo} — edit anytime in Students)!`);
+          showToast(`Admitted ${lead.studentName}. Assign a unique admission number in Students before issuing a parent login.`);
         } catch (err) { showToast(err.message, 'error'); }
+        finally { b.disabled = false; }
       }));
       main.querySelectorAll('[data-close-lead]').forEach((b) => b.addEventListener('click', async () => {
         try { await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/admissions/${b.dataset.closeLead}`), { status: 'Closed' }); } catch (err) { showToast(err.message, 'error'); }
@@ -1605,7 +1925,7 @@
     }
 
     function renderLeavesModule(main, backBar, isAdmin) {
-      const stuLeaves = Object.entries(state.school.studentLeaves || {}).flatMap(([sid, bag]) => toArr(bag).map((l) => ({ ...l, studentId: sid }))).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+      const stuLeaves = isAdmin ? Object.entries(state.school.studentLeaves || {}).flatMap(([sid, bag]) => toArr(bag).map((l) => ({ ...l, studentId: sid }))).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)) : [];
       const staffLeaves = toArr(state.school.staffLeaves).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
       main.innerHTML = `
         <div class="space-y-4">
@@ -1623,7 +1943,7 @@
             </form>
           ` : ''}
 
-          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
+          ${isAdmin ? `<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Student Leave Applications (${stuLeaves.length})</h3>
             ${stuLeaves.length === 0 ? `<p class="text-slate-400 text-center py-4">No student leave requests.</p>` : stuLeaves.map((l) => `
               <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
@@ -1633,10 +1953,10 @@
                 ${l.status === 'Pending' ? `<div class="flex gap-2 pt-1"><button type="button" data-stu-lv="${esc(l.studentId)}|${esc(l._key)}|Approved" class="px-3 py-1 rounded-lg oxford-btn font-bold">Approve</button><button type="button" data-stu-lv="${esc(l.studentId)}|${esc(l._key)}|Rejected" class="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold">Reject</button></div>` : ''}
               </div>
             `).join('')}
-          </div>
+          </div>` : ''}
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
-            <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Staff Leave Requests (${staffLeaves.length})</h3>
+            <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">${isAdmin ? 'Staff Leave Requests' : 'My Leave Requests'} (${staffLeaves.length})</h3>
             ${staffLeaves.length === 0 ? `<p class="text-slate-400 text-center py-4">No staff leave requests.</p>` : staffLeaves.map((l) => `
               <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
                 <div class="flex justify-between"><span class="font-bold">${esc(l.teacherName)} (${esc(l.type)})</span><span class="font-bold ${l.status === 'Approved' ? 'text-emerald-600' : l.status === 'Rejected' ? 'text-rose-600' : 'text-amber-600'}">${esc(l.status)}</span></div>
@@ -1651,21 +1971,33 @@
       bindBackCampus(main);
       document.getElementById('formStaffLeave')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (state.role !== 'teacher') return;
+        if (e.target.dataset.submitting === '1') return;
+        const fromDate = document.getElementById('slFrom').value;
+        const toDate = document.getElementById('slTo').value;
+        const reason = document.getElementById('slReason').value.trim();
+        if (!fromDate || !toDate || toDate < fromDate) return showToast('Leave end date must be on or after the start date.', 'error');
+        if (!reason) return showToast('Enter a reason for your leave request.', 'error');
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         const id = `sl_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/staffLeaves/${id}`), {
             id, teacherName: state.displayName || 'Teacher', uid: state.user.uid, type: document.getElementById('slType').value,
-            fromDate: document.getElementById('slFrom').value, toDate: document.getElementById('slTo').value,
-            reason: document.getElementById('slReason').value.trim(), status: 'Pending', createdAt: Date.now()
+            fromDate, toDate, reason, status: 'Pending', createdAt: Date.now()
           });
           showToast('Staff leave submitted!');
         } catch (err) { showToast(err.message, 'error'); }
+        finally { e.target.dataset.submitting = ''; if (submitButton) submitButton.disabled = false; }
       });
       main.querySelectorAll('[data-stu-lv]').forEach((b) => b.addEventListener('click', async () => {
+        if (!isAdmin || state.role !== 'admin') return;
         const [sid, lid, st] = b.dataset.stuLv.split('|');
         try { await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/studentLeaves/${sid}/${lid}`), { status: st, reviewedBy: state.displayName || state.role }); showToast(`Leave ${st}!`); } catch (err) { showToast(err.message, 'error'); }
       }));
       main.querySelectorAll('[data-stf-lv]').forEach((b) => b.addEventListener('click', async () => {
+        if (!isAdmin || state.role !== 'admin') return;
         const [lid, st] = b.dataset.stfLv.split('|');
         try { await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/staffLeaves/${lid}`), { status: st }); showToast(`Staff leave ${st}!`); } catch (err) { showToast(err.message, 'error'); }
       }));
@@ -1727,20 +2059,33 @@
       });
       document.getElementById('formPaySalary')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (e.target.dataset.submitting === '1') return;
         const sid = document.getElementById('payStfId').value;
         const s = state.school.staff?.[sid]; if (!s) return;
+        const month = document.getElementById('paySalMonth').value;
+        const alreadyPaid = toArr(state.school.payroll).some((p) => p.month === month && (p.staffId === sid || (!p.staffId && p.staffName === s.name))) ||
+          (state.lastSalaryPosted?.staffId === sid && state.lastSalaryPosted?.month === month);
+        if (alreadyPaid && !window.confirm(`A salary payment for ${s.name} (${month}) is already recorded. Record an additional payment anyway?`)) return;
         const base = Number(s.baseSalary) || 0;
         const bonus = Number(document.getElementById('paySalBonus').value) || 0;
         const ded = Number(document.getElementById('paySalDed').value) || 0;
         const netPaid = Math.max(0, base + bonus - ded);
         const id = `sal_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/payroll/${id}`), {
-            id, staffId: sid, staffName: s.name, month: document.getElementById('paySalMonth').value,
+            id, staffId: sid, staffName: s.name, month,
             baseSalary: base, bonus, deductions: ded, netPaid, mode: document.getElementById('paySalMode').value, paidDate: todayIST(), createdAt: Date.now()
           });
+          state.lastSalaryPosted = { staffId: sid, month };
           showToast(`Paid ${formatINR(netPaid)} to ${s.name}!`);
         } catch (err) { showToast(err.message, 'error'); }
+        finally {
+          e.target.dataset.submitting = '';
+          if (submitButton) submitButton.disabled = false;
+        }
       });
       main.querySelectorAll('[data-slip-id]').forEach((b) => b.addEventListener('click', () => {
         const p = state.school.payroll?.[b.dataset.slipId]; if (p) shareSalarySlipPng(p);
@@ -1804,7 +2149,14 @@
         try { await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${sid}`), { routeId: rid || null }); showToast('Student route updated!'); } catch (err) { showToast(err.message, 'error'); }
       });
       main.querySelectorAll('[data-del-rt]').forEach((b) => b.addEventListener('click', async () => {
-        try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/transport/${b.dataset.delRt}`)); } catch (err) { showToast(err.message, 'error'); }
+        const routeId = b.dataset.delRt;
+        if (toArr(state.school.students).some((s) => s.routeId === routeId)) return showToast('This route is assigned to students. Reassign them before deleting it.', 'error');
+        if (!window.confirm('Delete this unassigned transport route? This cannot be undone.')) return;
+        try {
+          const latestStudents = (await get(ref(db, `schools_platform_v1/schools/${state.schoolId}/students`))).val() || {};
+          if (Object.values(latestStudents).some((s) => s?.routeId === routeId)) return showToast('A student is now assigned to this route. Reassign them before deleting.', 'error');
+          await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/transport/${routeId}`));
+        } catch (err) { showToast(err.message, 'error'); }
       }));
     }
 
@@ -1815,16 +2167,16 @@
       main.innerHTML = `
         <div class="space-y-4">
           ${backBar}
-          <form id="formAddBook" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
+          ${isAdmin ? `<form id="formAddBook" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Add Library Book</h3>
             <div class="grid grid-cols-2 gap-2">
               <input id="bkTitle" type="text" required placeholder="Book Title" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
               <input id="bkAuth" type="text" placeholder="Author" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             </div>
             <button type="submit" class="w-full py-2 rounded-xl oxford-btn font-bold">+ Add Book to Catalog</button>
-          </form>
+          </form>` : ''}
 
-          <form id="formIssueBook" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
+          ${isAdmin ? `<form id="formIssueBook" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Issue Book to Student</h3>
             <div class="grid grid-cols-2 gap-2">
               <select id="issBook" required class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold">${books.length ? books.map((b) => `<option value="${esc(b._key)}">${esc(b.title)}</option>`).join('') : '<option value="">Add a book first</option>'}</select>
@@ -1832,7 +2184,12 @@
             </div>
             <div class="flex items-center gap-2"><span class="text-slate-500 font-semibold shrink-0">Due Date:</span><input id="issDue" type="date" required value="${todayIST()}" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" /></div>
             <button type="submit" class="w-full py-2 rounded-xl oxford-btn font-bold">Issue Book</button>
-          </form>
+          </form>` : ''}
+
+          ${!isAdmin ? `<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2 text-xs">
+            <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Library Catalog (${books.length})</h3>
+            ${books.length ? books.map((b) => `<p class="py-1.5 border-b border-slate-100 dark:border-slate-800"><span class="font-bold">${esc(b.title)}</span>${b.author ? ` · ${esc(b.author)}` : ''}</p>`).join('') : '<p class="text-slate-400">No books in the catalog yet.</p>'}
+          </div>` : ''}
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Issued &amp; Returned Books (${issues.length})</h3>
@@ -1841,7 +2198,7 @@
               return `
                 <div class="py-2 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800">
                   <div><p class="font-bold">${esc(i.bookTitle)} → ${esc(i.studentName)}</p><p class="text-[11px] ${overdue ? 'text-rose-600 font-bold' : 'text-slate-500'}">Due: ${esc(i.dueDate)} • ${esc(i.status)}${overdue ? ' (OVERDUE)' : ''}</p></div>
-                  ${i.status !== 'Returned' ? `<button type="button" data-ret-bk="${esc(i._key)}" class="px-2.5 py-1 rounded-lg oxford-btn font-bold text-[11px]">Return</button>` : ''}
+                  ${isAdmin && i.status !== 'Returned' ? `<button type="button" data-ret-bk="${esc(i._key)}" class="px-2.5 py-1 rounded-lg oxford-btn font-bold text-[11px]">Return</button>` : ''}
                 </div>
               `;
             }).join('')}
@@ -1851,24 +2208,43 @@
       bindBackCampus(main);
       document.getElementById('formAddBook')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!isAdmin || state.role !== 'admin') return;
         const id = `bk_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         try { await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/libraryBooks/${id}`), { id, title: document.getElementById('bkTitle').value.trim(), author: document.getElementById('bkAuth').value.trim() }); e.target.reset(); showToast('Book added!'); } catch (err) { showToast(err.message, 'error'); }
       });
       document.getElementById('formIssueBook')?.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const b = state.school.libraryBooks?.[document.getElementById('issBook').value];
-        const s = state.school.students?.[document.getElementById('issStu').value];
+        if (!isAdmin || state.role !== 'admin') return;
+        if (e.target.dataset.submitting === '1') return;
+        const bookId = document.getElementById('issBook').value;
+        const studentId = document.getElementById('issStu').value;
+        const b = state.school.libraryBooks?.[bookId];
+        const s = state.school.students?.[studentId];
         if (!b || !s) return;
+        const sameTitleCount = toArr(state.school.libraryBooks).filter((item) => item.title === b.title).length;
+        const alreadyIssued = toArr(state.school.libraryIssues).find((issue) => issue.status !== 'Returned' &&
+          (issue.bookId === bookId || (!issue.bookId && sameTitleCount === 1 && issue.bookTitle === b.title)));
+        if (alreadyIssued) return showToast(`"${b.title}" is already issued to ${alreadyIssued.studentName || 'a student'}. Mark it returned before issuing again.`, 'error');
         const id = `iss_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        const issueRecord = {
+          id, bookId, bookTitle: b.title, studentId, studentName: s.name, admNo: s.admNo || '',
+          issueDate: todayIST(), dueDate: document.getElementById('issDue').value, status: 'Issued', createdAt: Date.now()
+        };
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/libraryIssues/${id}`), {
-            id, bookId: b._key, bookTitle: b.title, studentId: s._key, studentName: s.name, admNo: s.admNo || '',
-            issueDate: todayIST(), dueDate: document.getElementById('issDue').value, status: 'Issued', createdAt: Date.now()
-          });
+          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/libraryIssues/${id}`), issueRecord);
+          state.school.libraryIssues[id] = issueRecord;
           showToast(`Issued "${b.title}" to ${s.name}!`);
         } catch (err) { showToast(err.message, 'error'); }
+        finally {
+          e.target.dataset.submitting = '';
+          if (submitButton) submitButton.disabled = false;
+        }
       });
       main.querySelectorAll('[data-ret-bk]').forEach((b) => b.addEventListener('click', async () => {
+        if (!isAdmin || state.role !== 'admin') return;
         try { await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/libraryIssues/${b.dataset.retBk}`), { status: 'Returned', returnDate: todayIST() }); showToast('Book marked returned!'); } catch (err) { showToast(err.message, 'error'); }
       }));
     }
@@ -1937,7 +2313,15 @@
         } catch (error) { showToast(error.message,'error'); }
       });
       main.querySelectorAll('[data-del-ptm]').forEach((b) => b.addEventListener('click', async () => {
-        try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/ptmSlots/${b.dataset.delPtm}`)); } catch (err) { showToast(err.message, 'error'); }
+        const slotId = b.dataset.delPtm;
+        const slot = state.school.ptmSlots?.[slotId];
+        if (!slot || slot.bookedByStudentId || slot.bookedByName) return showToast('This PTM slot is booked or unavailable. Resolve the booking before deleting.', 'error');
+        if (!window.confirm('Delete this unbooked PTM slot? This cannot be undone.')) return;
+        try {
+          const result = await runTransaction(ref(db, `schools_platform_v1/schools/${state.schoolId}/ptmSlots/${slotId}`), (current) =>
+            !current || current.bookedByStudentId || current.bookedByName ? undefined : null);
+          if (!result.committed) showToast('This PTM slot was booked or changed before deletion. No records removed.', 'error');
+        } catch (err) { showToast(err.message, 'error'); }
       }));
       document.getElementById('formGatePass')?.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -1993,14 +2377,19 @@
       bindBackCampus(main);
       document.getElementById('formAddExp')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (e.target.dataset.submitting === '1') return;
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         const id = `exp_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/expenses/${id}`), {
             id, category: document.getElementById('expCat').value, amount: Number(document.getElementById('expAmt').value) || 0,
-            title: document.getElementById('expTitle').value.trim(), date: todayIST(), createdAt: Date.now()
+            title: document.getElementById('expTitle').value.trim(), date: todayIST(), createdAt: Date.now(), recordedByUid: state.user.uid
           });
           e.target.reset(); showToast('Expense recorded!');
         } catch (err) { showToast(err.message, 'error'); }
+        finally { e.target.dataset.submitting = ''; if (submitButton) submitButton.disabled = false; }
       });
     }
 
@@ -2137,19 +2526,24 @@
       main.querySelectorAll('[data-lg-fil]').forEach((b) => b.addEventListener('click', () => { state.ledgerFilter = b.dataset.lgFil; renderLedgerModule(main, backBar); }));
       document.getElementById('formAddLedger')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (e.target.dataset.submitting === '1') return;
         const id = `lg_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         const amt = Number(document.getElementById('lgAmt').value) || 0;
         if (amt <= 0) return;
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/ledgerEntries/${id}`), {
             id, kind: document.getElementById('lgKind').value, mode: document.getElementById('lgMode').value,
             amount: amt, category: document.getElementById('lgCat').value.trim(), date: document.getElementById('lgDate').value,
-            title: document.getElementById('lgTitle').value.trim(), recordedBy: state.displayName || state.user.uid, createdAt: Date.now()
+            title: document.getElementById('lgTitle').value.trim(), recordedBy: state.displayName || state.user.uid, createdAt: Date.now(), recordedByUid: state.user.uid
           });
           await writeAudit('LEDGER_ENTRY', id, { amt });
           e.target.reset();
           showToast('Ledger entry posted!');
         } catch (err) { showToast(err.message, 'error'); }
+        finally { e.target.dataset.submitting = ''; if (submitButton) submitButton.disabled = false; }
       });
     }
 
@@ -2188,10 +2582,10 @@
                   <p class="text-xs text-slate-300 mt-0.5">${esc(state.school.name || '')} • ${todayIST()}</p>
                 </div>
               </div>
-              <div class="grid grid-cols-3 gap-2 mt-4">
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-4">
                 <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2.5"><p class="text-[10px] text-[#F5D77F]">Credit (+)</p><p class="text-sm sm:text-base font-extrabold text-emerald-300 truncate">${formatINR(ledger.totalCredit)}</p></div>
                 <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2.5"><p class="text-[10px] text-[#F5D77F]">Debit (-)</p><p class="text-sm sm:text-base font-extrabold text-rose-300 truncate">${formatINR(ledger.totalDebit)}</p></div>
-                <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2.5"><p class="text-[10px] text-[#F5D77F]">Net Balance</p><p class="text-sm sm:text-base font-extrabold truncate">${formatINR(ledger.netBalance)}</p></div>
+                <div class="col-span-2 sm:col-span-1 rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2.5"><p class="text-[10px] text-[#F5D77F]">Net Balance</p><p class="text-sm sm:text-base font-extrabold truncate">${formatINR(ledger.netBalance)}</p></div>
               </div>
             </div>
 
@@ -2203,7 +2597,7 @@
                     ${t.badge ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">${esc(t.badge)}</span>` : ''}
                   </div>
                   <p class="text-xs font-extrabold text-[#0B1F3A] dark:text-[#F5D77F] leading-tight">${esc(t.title)}</p>
-                  <p class="text-[11px] text-slate-500 leading-snug truncate">${esc(t.desc)}</p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">${esc(t.desc)}</p>
                 </button>
               `).join('')}
             </div>
@@ -2258,8 +2652,8 @@
       let present = 0, absent = 0;
       students.forEach((s) => { if (todayMap[s._key] === 'P') present++; else if (todayMap[s._key] === 'A') absent++; });
       const pct = students.length ? Math.round((present / students.length) * 100) : 0;
-      const checkins = toArr(state.school.staffCheckins).filter((c) => c.date === todayIST());
-      const msgs = Object.entries(state.school.parentMessages || {}).flatMap(([sid, bag]) => toArr(bag).map((m) => ({ ...m, studentId: m.studentId || sid }))).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+      const checkins = toArr(state.school.staffCheckins).filter((c) => checkinDisplayDate(c) === todayIST());
+      const msgs = Object.entries(state.school.parentMessages || {}).flatMap(([sid, bag]) => Object.entries(bag || {}).filter(([, m]) => m && typeof m === 'object').map(([mid, m]) => ({ ...m, _key: mid, studentId: sid }))).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
       const openMsgs = msgs.filter((m) => m.status !== 'Replied').length;
       const pendingStuLeaves = Object.values(state.school.studentLeaves || {}).flatMap((bag) => Object.values(bag || {})).filter((l) => l.status === 'Pending').length;
       const pendingStaffLeaves = toArr(state.school.staffLeaves).filter((l) => l.status === 'Pending').length;
@@ -2313,16 +2707,21 @@
                 </div>
                 <span class="text-[11px] font-mono text-[#F5D77F] bg-white/10 px-2.5 py-1 rounded-xl border border-[#D4AF37]/40 shrink-0">${todayIST()}</span>
               </div>
-              <div class="grid grid-cols-3 gap-2 mt-4">
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-4">
                 <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2.5"><p class="text-[10px] uppercase text-[#F5D77F]">Students</p><p class="text-base font-extrabold">${students.length}</p></div>
                 <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2.5"><p class="text-[10px] uppercase text-[#F5D77F]">Attendance</p><p class="text-base font-extrabold">${pct}%</p></div>
-                <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2.5"><p class="text-[10px] uppercase text-[#F5D77F]">Collected</p><p class="text-sm sm:text-base font-extrabold truncate">${formatINR(totalCollectedRupees())}</p></div>
+                <div class="col-span-2 sm:col-span-1 rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2.5"><p class="text-[10px] uppercase text-[#F5D77F]">Collected</p><p class="text-sm sm:text-base font-extrabold truncate">${formatINR(totalCollectedRupees())}</p></div>
               </div>
             </div>
 
             ${state.school.holidays?.[todayIST()] ? `<div class="rounded-2xl p-3 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-xs font-bold text-amber-800 dark:text-amber-200">Holiday Today: ${esc(state.school.holidays[todayIST()].title)}</div>` : ''}
 
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-3 oxford-card">
+              <label for="adminToolSearch" class="block text-xs font-bold text-[#0B1F3A] dark:text-[#F5D77F] mb-1.5">Find a school tool</label>
+              <input id="adminToolSearch" type="search" autocomplete="off" placeholder="Search fees, attendance, homework, staff…" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <p id="adminToolEmpty" class="hidden text-xs mt-2 text-slate-500" role="status">No matching tools. Try another word.</p>
+            </div>
+            <div class="admin-workflow-grid grid grid-cols-2 gap-2.5">
               ${tiles.map((t) => `
                 <button type="button" data-admin-tile="${t.go}" class="text-left p-3.5 rounded-2xl bg-white dark:bg-slate-900 tile-card space-y-1.5">
                   <div class="flex items-center justify-between gap-1">
@@ -2330,12 +2729,22 @@
                     ${t.badge ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold truncate">${esc(t.badge)}</span>` : ''}
                   </div>
                   <p class="text-xs font-extrabold text-[#0B1F3A] dark:text-[#F5D77F] leading-tight">${esc(t.title)}</p>
-                  <p class="text-[11px] text-slate-500 leading-snug truncate">${esc(t.desc)}</p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">${esc(t.desc)}</p>
                 </button>
               `).join('')}
             </div>
           </div>
         `;
+        main.querySelector('#adminToolSearch')?.addEventListener('input', (event) => {
+          const query = event.target.value.trim().toLocaleLowerCase();
+          let visible = 0;
+          main.querySelectorAll('[data-admin-tile]').forEach((tile) => {
+            const match = tile.textContent.toLocaleLowerCase().includes(query);
+            tile.classList.toggle('hidden', !match);
+            if (match) visible++;
+          });
+          main.querySelector('#adminToolEmpty').classList.toggle('hidden', visible !== 0);
+        });
         main.querySelectorAll('[data-admin-tile]').forEach((b) => b.addEventListener('click', () => {
           const [kind, target] = b.dataset.adminTile.split(':');
           if (kind === 'tab') { state.activeTab = target; renderApp(); }
@@ -2402,7 +2811,7 @@
                   ${checkins.map((c) => `
                     <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
                       <div><p class="font-bold text-sm">${esc(c.teacher)}</p><p class="text-slate-500 font-mono">${esc(c.location)}</p></div>
-                      <span class="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-semibold">${esc(c.time)}</span>
+                      <span class="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-semibold">${esc(checkinDisplayTime(c))}</span>
                     </div>
                   `).join('')}
                 </div>
@@ -2445,7 +2854,7 @@
         main.querySelectorAll('[data-reply-btn]').forEach((btn) => btn.addEventListener('click', async () => {
           const msgId = btn.dataset.replyBtn;
           const stuId = btn.dataset.replyStu;
-          const inp = main.querySelector(`[data-reply-inp="${CSS.escape(msgId)}"]`);
+          const inp = btn.parentElement?.querySelector('[data-reply-inp]');
           const replyText = inp?.value.trim();
           if (!replyText) { showToast('Enter a reply first.', 'error'); return; }
           setSyncPill('syncing');
@@ -2483,10 +2892,14 @@
         `;
         document.getElementById('formSendNotice')?.addEventListener('submit', async (e) => {
           e.preventDefault();
+          if (e.target.dataset.submitting === '1') return;
           const target = document.getElementById('noticeTarget').value;
           const title = document.getElementById('noticeTitle').value.trim();
           const message = document.getElementById('noticeBody').value.trim();
           if (!title || !message) return;
+          e.target.dataset.submitting = '1';
+          const submitButton = e.target.querySelector('button[type="submit"]');
+          if (submitButton) submitButton.disabled = true;
           const id = `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
           const payload = { id, title, message, date: todayIST(), time: timeIST(), scope: target === 'GENERAL' ? 'general' : 'private', sentBy: state.user.uid };
           const path = target === 'GENERAL'
@@ -2499,6 +2912,7 @@
             e.target.reset();
             showToast('Notice published live!');
           } catch (err) { showToast(err.message, 'error'); }
+          finally { e.target.dataset.submitting = ''; if (submitButton) submitButton.disabled = false; }
         });
       }
 
@@ -2584,7 +2998,7 @@
           attRows.push(['Student Attendance', dt, stuMap[sk]?.name || sk, stuMap[sk]?.className || '', st]);
         });
       });
-      checkins.forEach((c) => attRows.push(['Teacher Check-In', c.date || '', c.teacher || '', c.location || '', c.time || '']));
+      checkins.forEach((c) => attRows.push(['Teacher Check-In', checkinDisplayDate(c), c.teacher || '', c.location || '', checkinDisplayTime(c)]));
       const wsAtt = XLSX.utils.aoa_to_sheet(attRows);
       wsAtt['!cols'] = [{ wch: 20 }, { wch: 14 }, { wch: 24 }, { wch: 28 }, { wch: 14 }];
       XLSX.utils.book_append_sheet(wb, wsAtt, 'Attendance & Check-Ins');
@@ -2611,9 +3025,9 @@
 
     function renderTeacherHome(main) {
       const today = todayIST();
-      const myCheckin = toArr(state.school.staffCheckins).find((c) => c.date === today && c.uid === state.user.uid);
-      const dayName = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date().getDay()];
       const myName = String(state.displayName || '').trim().toLowerCase();
+      const myCheckin = toArr(state.school.staffCheckins).find((c) => checkinDisplayDate(c) === today && c.uid === state.user.uid);
+      const dayName = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date().getDay()];
       const myPeriods = [];
       CLASSES.forEach((cls) => {
         const grid = state.school.timetable?.[cls]?.[dayName] || {};
@@ -2623,7 +3037,6 @@
           }
         });
       });
-      const mySlips = toArr(state.school.payroll).filter((p) => myName && String(p.staffName || '').trim().toLowerCase().includes(myName));
       const sub = state.teacherSubView || 'hub';
       const backBtn = sub !== 'hub' ? `
         <button id="btnTchBack" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl oxford-btn text-xs font-bold mb-1">
@@ -2634,15 +3047,15 @@
 
       if (sub === 'hub') {
         const tiles = [
-          { go: 'sub:gps', title: 'GPS Check-In', desc: myCheckin ? `Checked in ${myCheckin.time}` : 'Tap to punch in live GPS', icon: 'locate-fixed', badge: myCheckin ? 'Done ✓' : 'Pending' },
+          { go: 'sub:gps', title: 'GPS Check-In', desc: myCheckin ? `Checked in ${checkinDisplayTime(myCheckin)}` : 'Tap to punch in live GPS', icon: 'locate-fixed', badge: myCheckin ? 'Done ✓' : 'Pending' },
           { go: 'tab:attendance', title: 'Class Attendance', desc: 'Mark daily register', icon: 'check-circle-2', badge: '' },
           { go: 'tab:diary', title: 'Classwork & Diary', desc: 'Post & share 9:16 PNG', icon: 'book-open', badge: '' },
           { go: 'tab:marks', title: 'Marks & Broadsheet', desc: 'Enter scores & merit list', icon: 'award', badge: '' },
           { go: 'sub:timetable', title: 'My Timetable', desc: `${myPeriods.length} periods today (${dayName})`, icon: 'calendar-days', badge: '' },
-          { go: 'campus:leaves', title: 'Leave Desk', desc: 'Apply & approve student leaves', icon: 'calendar-check', badge: '' },
-          { go: 'campus:library', title: 'Library', desc: 'Issue & return books', icon: 'library', badge: '' },
+          { go: 'campus:leaves', title: 'Leave Desk', desc: 'Apply & track your leave requests', icon: 'calendar-check', badge: '' },
+          { go: 'campus:library', title: 'Library', desc: 'View books & borrowing status', icon: 'library', badge: '' },
           { go: 'campus:ptm', title: 'PTM Slots', desc: 'View parent meetings', icon: 'users', badge: '' },
-          { go: 'sub:salary', title: 'My Salary Slips', desc: `${mySlips.length} slips available`, icon: 'wallet', badge: '' }
+          { go: 'sub:salary', title: 'Salary Slips', desc: 'Request a copy from your Principal', icon: 'wallet', badge: '' }
         ];
         main.innerHTML = `
           <div class="space-y-4">
@@ -2651,7 +3064,7 @@
               <h2 class="text-xl font-extrabold mt-1">${esc(state.displayName || 'Teacher')}</h2>
               <p class="text-xs text-slate-300 mt-0.5">${esc(state.school.name || '')} • ${today}</p>
               <div class="grid grid-cols-2 gap-2 mt-3.5 text-xs">
-                <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2.5"><p class="text-[10px] text-[#F5D77F]">GPS Status</p><p class="font-extrabold">${myCheckin ? esc(myCheckin.time) : 'Not Punched'}</p></div>
+                <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2.5"><p class="text-[10px] text-[#F5D77F]">GPS Status</p><p class="font-extrabold">${myCheckin ? esc(checkinDisplayTime(myCheckin)) : 'Not Punched'}</p></div>
                 <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2.5"><p class="text-[10px] text-[#F5D77F]">Today (${dayName})</p><p class="font-extrabold">${myPeriods.length} Periods</p></div>
               </div>
             </div>
@@ -2664,7 +3077,7 @@
                     ${t.badge ? `<span class="px-2 py-0.5 rounded-full ${t.badge.includes('Done') ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'} text-[10px] font-extrabold">${esc(t.badge)}</span>` : ''}
                   </div>
                   <p class="text-xs font-extrabold text-[#0B1F3A] dark:text-[#F5D77F] leading-tight">${esc(t.title)}</p>
-                  <p class="text-[11px] text-slate-500 leading-snug truncate">${esc(t.desc)}</p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">${esc(t.desc)}</p>
                 </button>
               `).join('')}
             </div>
@@ -2687,31 +3100,50 @@
               <div class="w-14 h-14 mx-auto rounded-2xl bg-[#0B1F3A] border border-[#D4AF37] text-[#F5D77F] flex items-center justify-center"><i data-lucide="locate-fixed" class="w-7 h-7"></i></div>
               <div>
                 <h2 class="text-lg font-extrabold">Teacher GPS Attendance</h2>
-                <p class="text-xs text-slate-500 mt-1">${myCheckin ? `Checked in at ${esc(myCheckin.time)} • ${esc(myCheckin.location)}` : 'Verified GPS coordinates required to punch in.'}</p>
+                <p class="text-xs text-slate-500 mt-1">${myCheckin ? `Checked in at ${esc(checkinDisplayTime(myCheckin))} • ${esc(myCheckin.location)}` : 'You have not checked in today.'}</p>
               </div>
-              <button id="btnGpsPunch" type="button" class="w-full py-3.5 rounded-2xl oxford-btn font-bold text-sm">
-                ${myCheckin ? 'Update GPS Check-In' : 'Punch In with Live GPS'}
+              <p class="text-xs text-left leading-relaxed bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl p-3 text-slate-700 dark:text-slate-200"><strong>Location notice:</strong> If you tap Punch In, EduPulse asks for your device's precise GPS position and saves the coordinates, accuracy, time, and staff identity to your school's attendance records, visible to authorized school personnel. Location is not collected in the background. You can decline location permission; GPS check-in will not be saved.</p>
+              <button id="btnGpsPunch" type="button" class="w-full py-3.5 rounded-2xl oxford-btn font-bold text-sm" ${state.gpsPunchPending ? 'disabled aria-busy="true"' : ''}>
+                ${state.gpsPunchPending ? 'Checking GPS / Saving...' : myCheckin ? 'Update GPS Check-In' : 'Punch In with Live GPS'}
               </button>
             </div>
           </div>
         `;
         document.getElementById('btnGpsPunch')?.addEventListener('click', () => {
+          if (state.gpsPunchPending) return;
           if (!navigator.geolocation) { showToast('GPS is not supported on this device.', 'error'); return; }
+          state.gpsPunchPending = true;
+          const btn = document.getElementById('btnGpsPunch');
+          btn.disabled = true;
+          btn.setAttribute('aria-busy', 'true');
+          btn.textContent = 'Checking GPS / Saving...';
           setSyncPill('syncing');
-          navigator.geolocation.getCurrentPosition(async (pos) => {
-            const acc = Math.round(pos.coords.accuracy || 0);
-            const loc = `GPS ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)} (±${acc}m)`;
-            const id = `sc_${today}_${state.user.uid}`;
+          const finishPunch = () => {
+            state.gpsPunchPending = false;
+            const activeButton = document.getElementById('btnGpsPunch');
+            if (activeButton) {
+              activeButton.disabled = false;
+              activeButton.removeAttribute('aria-busy');
+              activeButton.textContent = myCheckin ? 'Update GPS Check-In' : 'Punch In with Live GPS';
+            }
+            setSyncPill(state.connected ? 'connected' : 'offline');
+          };
+          try { navigator.geolocation.getCurrentPosition(async (pos) => {
             try {
+              const acc = Math.round(pos.coords.accuracy || 0);
+              const loc = `GPS ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)} (±${acc}m)`;
+              const id = `sc_${today}_${state.user.uid}`;
               await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/staffCheckins/${id}`), {
-                id, uid: state.user.uid, teacher: state.displayName || state.user.email, date: today, time: timeIST(), location: loc, accuracyMeters: acc
+                id, uid: state.user.uid, teacher: state.displayName || state.user.email, date: today, time: timeIST(), location: loc, accuracyMeters: acc, recordedAt: serverTimestamp()
               });
               showToast('GPS check-in saved!');
             } catch (err) { showToast(err.message, 'error'); }
+            finally { finishPunch(); }
           }, () => {
-            setSyncPill(state.connected ? 'connected' : 'offline');
+            finishPunch();
             showToast('Enable high-accuracy GPS location to punch in.', 'error');
-          }, { enableHighAccuracy: true, timeout: 10000 });
+          }, { enableHighAccuracy: true, timeout: 10000 }); }
+          catch (_) { finishPunch(); showToast('GPS request could not start. Check location permissions.', 'error'); }
         });
       } else if (sub === 'timetable') {
         main.innerHTML = `
@@ -2728,19 +3160,11 @@
           <div class="space-y-4">
             ${backBtn}
             <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2 text-xs">
-              <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">My Salary Slips</h3>
-              ${mySlips.length === 0 ? `<p class="text-slate-400 py-4 text-center">No salary slips issued yet.</p>` : mySlips.map((p) => `
-                <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
-                  <div><p class="font-bold">${esc(p.month)} • ${formatINR(p.netPaid)}</p><p class="text-[11px] text-slate-500">${esc(p.mode)} • ${esc(p.paidDate)}</p></div>
-                  <button type="button" data-tch-slip="${esc(p._key)}" class="px-2.5 py-1 rounded-lg oxford-btn font-bold">Slip PNG</button>
-                </div>
-              `).join('')}
+              <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Salary Slips</h3>
+              <p class="text-slate-600 dark:text-slate-300 py-3">Salary records are private and cannot be viewed from a Teacher account. Please request your salary slip directly from your Principal.</p>
             </div>
           </div>
         `;
-        main.querySelectorAll('[data-tch-slip]').forEach((b) => b.addEventListener('click', () => {
-          const p = state.school.payroll?.[b.dataset.tchSlip]; if (p) shareSalarySlipPng(p);
-        }));
       }
 
       document.getElementById('btnTchBack')?.addEventListener('click', () => {
@@ -2757,9 +3181,9 @@
 
       main.innerHTML = `
         <div class="space-y-3">
-          <div class="flex gap-2">
-            <input id="inpStuSearch" type="text" value="${esc(state.stuSearch)}" placeholder="Search student or adm no..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
-            <select id="selStuClass" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold">
+          <div class="flex flex-wrap gap-2">
+            <input id="inpStuSearch" type="search" aria-label="Search student by name or admission number" value="${esc(state.stuSearch)}" placeholder="Search name or admission no." class="min-w-0 flex-[1_1_12rem] px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
+            <select id="selStuClass" aria-label="Filter students by class" class="min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold">
               <option value="ALL">All</option>
               ${CLASSES.map((c) => `<option value="${c}" ${state.stuClass === c ? 'selected' : ''}>${c}</option>`).join('')}
             </select>
@@ -2767,12 +3191,12 @@
           </div>
           <div class="space-y-2">
             ${list.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No students found.</p>` : list.map((s) => `
-              <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
                 <div class="min-w-0">
                   <div class="flex items-center gap-2"><span class="font-mono text-[11px] font-bold text-emerald-600">${esc(s.admNo || '—')}</span><span class="font-bold text-sm truncate">${esc(s.name)}</span>${s.status === 'Left' ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Left</span>' : ''}</div>
                   <p class="text-xs text-slate-500 mt-0.5">Class ${esc(s.className)} • ${esc(s.guardian || '—')}</p>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
+                <div class="flex flex-wrap items-center gap-1.5">
                   <button type="button" data-idcard-stu="${esc(s._key)}" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold oxford-btn">ID</button>
                   <button type="button" data-cert-stu="${esc(s._key)}" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Cert</button>
                   <button type="button" data-edit-stu="${esc(s._key)}" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Edit</button>
@@ -2832,6 +3256,7 @@
         return clsOk && filOk;
       });
       const totalDue = students.reduce((a, s) => a + (Number(s.feeBalance) || 0), 0);
+      const canManageBilling = state.role === 'admin';
 
       main.innerHTML = `
         <div class="space-y-3">
@@ -2849,10 +3274,10 @@
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <span class="text-xs font-semibold text-slate-500">${students.length} students • Due: <strong class="text-rose-600">${formatINR(totalDue)}</strong></span>
-              <div class="flex gap-1.5">
+              ${canManageBilling ? `<div class="flex gap-1.5">
                 <button id="btnOpenBulkFee" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800">Class Fee</button>
                 <button id="btnOpenBillMonth" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold oxford-btn">+ Bill Month</button>
-              </div>
+              </div>` : '<span class="text-[11px] text-slate-500">Class fee changes and monthly billing require the Principal.</span>'}
             </div>
           </div>
 
@@ -2886,17 +3311,28 @@
         const s = state.school.students?.[b.dataset.remind]; if (!s) return;
         const bal = Number(s.feeBalance) || 0;
         const msg = `Dear ${s.guardian || 'Parent'}, friendly reminder: pending school fee balance for ${s.name} (Class ${s.className}) is ${formatINR(bal)}. Please clear at the school office. — ${state.school.name}`;
-        // Also post private in-app notice to parent
-        const nid = `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/studentNotices/${b.dataset.remind}/${nid}`), {
-            id: nid, title: `Fee Reminder (${formatINR(bal)})`, message: msg, date: todayIST(), time: timeIST(), scope: 'private', sentBy: state.user.uid
-          });
-        } catch {}
+        let noticeTask = null;
+        if (state.role === 'admin') {
+          const nid = `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          try {
+            noticeTask = set(ref(db, `schools_platform_v1/schools/${state.schoolId}/studentNotices/${b.dataset.remind}/${nid}`), {
+              id: nid, title: `Fee Reminder (${formatINR(bal)})`, message: msg, date: todayIST(), time: timeIST(), scope: 'private', sentBy: state.user.uid
+            });
+          } catch (_) { noticeTask = Promise.reject(_); }
+        }
         const digits = String(s.phone || '').replace(/\D/g, '');
         const phone = digits.length === 10 ? '91' + digits : digits;
-        if (phone) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
-        else copyText(msg, 'In-app notice sent & WhatsApp reminder copied!');
+        if (phone) {
+          try {
+            if (!window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank')) {
+              copyText(msg, 'WhatsApp may not have opened. Reminder text copied for sharing.');
+            }
+          } catch (_) { copyText(msg, 'WhatsApp could not open. Reminder text copied for sharing.'); }
+        } else copyText(msg, 'No phone number saved. Reminder text copied for WhatsApp.');
+        if (noticeTask) {
+          try { await noticeTask; showToast('In-app fee notice sent.'); }
+          catch (_) { showToast('In-app fee notice could not be sent. You can still share the WhatsApp reminder.', 'error'); }
+        } else showToast('No in-app notice was sent. Share the reminder through WhatsApp.', 'info');
       }));
       main.querySelectorAll('[data-pay]').forEach((b) => b.addEventListener('click', () => {
         const s = state.school.students?.[b.dataset.pay]; if (!s) return;
@@ -2909,14 +3345,16 @@
       main.querySelectorAll('[data-hist]').forEach((b) => b.addEventListener('click', () => openReceiptsModal(b.dataset.hist)));
     }
 
-    function shareReceiptPngWhatsApp(stu, pay) {
+    function shareReceiptPngWhatsApp(stu, pay, voided = false) {
+      if (!pay || pay.type !== 'PAYMENT' || voided) return showToast('This payment receipt has been voided or is not valid for sharing.', 'error');
       const canvas = document.getElementById('diaryCanvas');
       const ctx = canvas.getContext('2d');
       canvas.width = 900; canvas.height = 540;
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 900, 540);
-      ctx.fillStyle = '#047857'; ctx.fillRect(0, 0, 900, 125);
-      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px Inter, sans-serif'; ctx.fillText(state.school.name || 'School Fee Receipt', 40, 54);
-      ctx.fillStyle = '#d1fae5'; ctx.font = '16px Inter, sans-serif'; ctx.fillText('OFFICIAL FEE RECEIPT  •  ' + (pay.receiptNo || ''), 40, 90);
+      ctx.fillStyle = '#0B1F3A'; ctx.fillRect(0, 0, 900, 125);
+      ctx.fillStyle = '#D4AF37'; ctx.fillRect(0, 121, 900, 4);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px Inter, sans-serif'; ctx.fillText(state.school.name || 'School Fee Receipt', 40, 54, 820);
+      ctx.fillStyle = '#F5D77F'; ctx.font = '16px Inter, sans-serif'; ctx.fillText('OFFICIAL FEE RECEIPT  •  ' + (pay.receiptNo || ''), 40, 90);
       const amt = (Number(pay.amountPaise) || 0) / 100;
       const rows = [
         ['Receipt No', pay.receiptNo || '—'],
@@ -2925,22 +3363,22 @@
         ['Class', stu.className || '—'],
         ['Guardian', stu.guardian || '—'],
         ['Payment Mode / Notes', pay.notes || 'Fee Payment'],
-        ['Remaining Balance', formatINR(stu.feeBalance)]
+        ['Current Balance', `${formatINR(stu.feeBalance)} (as of ${todayIST()})`]
       ];
       let y = 170;
       rows.forEach(([k, v]) => {
         ctx.fillStyle = '#64748b'; ctx.font = '15px Inter, sans-serif'; ctx.fillText(k, 44, y);
-        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 16px Inter, sans-serif'; ctx.fillText(String(v), 300, y);
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 16px Inter, sans-serif'; ctx.fillText(String(v), 300, y, 550);
         y += 38;
       });
-      ctx.fillStyle = '#ecfdf5'; ctx.fillRect(36, 440, 828, 66);
-      ctx.strokeStyle = '#10b981'; ctx.strokeRect(36, 440, 828, 66);
-      ctx.fillStyle = '#065f46'; ctx.font = 'bold 22px Inter, sans-serif';
+      ctx.fillStyle = '#FFF9E8'; ctx.fillRect(36, 440, 828, 66);
+      ctx.strokeStyle = '#D4AF37'; ctx.strokeRect(36, 440, 828, 66);
+      ctx.fillStyle = '#0B1F3A'; ctx.font = 'bold 22px Inter, sans-serif';
       ctx.fillText('AMOUNT PAID: ' + formatINR(amt), 56, 482);
 
       const b64 = canvas.toDataURL('image/png').split(',')[1];
       const fname = `Receipt_${pay.receiptNo || stu.admNo || 'fee'}.png`;
-      const caption = `*${state.school.name} — Official Fee Receipt*\nReceipt: ${pay.receiptNo}\nStudent: ${stu.name} (Class ${stu.className})\nAmount Paid: ${formatINR(amt)}\nRemaining Balance: ${formatINR(stu.feeBalance)}\nDate: ${pay.paidDate || todayIST()}`;
+      const caption = `*${state.school.name} — Official Fee Receipt*\nReceipt: ${pay.receiptNo}\nStudent: ${stu.name} (Class ${stu.className})\nAmount Paid: ${formatINR(amt)}\nCurrent Balance (as of ${todayIST()}): ${formatINR(stu.feeBalance)}\nPayment Date: ${pay.paidDate || todayIST()}`;
       if (window.AndroidBridge?.shareImageToWhatsApp) {
         window.AndroidBridge.shareImageToWhatsApp(fname, b64, caption);
         return;
@@ -2952,6 +3390,8 @@
     function openReceiptsModal(stuKey) {
       const s = state.school.students?.[stuKey]; if (!s) return;
       const list = toArr(state.school.payments?.[stuKey]).reverse();
+      const isVoided = (payment) => toArr(state.school.payments?.[stuKey]).some((entry) =>
+        entry.type === 'REVERSAL' && (entry.originalId === payment._key || (payment.receiptNo && entry.receiptNo === 'REV-' + payment.receiptNo)));
       state.lastDocTitle = `Receipts_${s.admNo || stuKey}`;
       state.lastDocText = `*${state.school.name} — Fee Receipts*\nStudent: ${s.name} (Class ${s.className})\n` + list.map((p) => `${p.receiptNo}: ${formatINR((p.amountPaise || 0) / 100)} (${p.paidDate})`).join('\n');
       document.getElementById('docBody').innerHTML = `
@@ -2960,24 +3400,61 @@
           <p class="text-xs text-slate-500">Official Payment History • ${esc(s.name)} (Class ${esc(s.className)})</p>
         </div>
         <div class="divide-y divide-slate-100 dark:divide-slate-800 mt-3">
-          ${list.map((p, idx) => `
-            <div class="py-2.5 flex items-center justify-between gap-2 text-xs sm:text-sm">
-              <div><p class="font-mono font-bold">${esc(p.receiptNo)}</p><p class="text-slate-500 text-xs">${esc(p.paidDate)} ${p.notes ? '• ' + esc(p.notes) : ''}</p></div>
-              <div class="flex items-center gap-2 shrink-0">
+          ${list.map((p, idx) => {
+            const voided = p.type === 'PAYMENT' && isVoided(p);
+            return `
+            <div class="py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+              <div><p class="font-mono font-bold">${esc(p.receiptNo)}${voided ? ' · VOIDED' : ''}</p><p class="text-slate-500 text-xs">${esc(p.paidDate)} ${p.notes ? '• ' + esc(p.notes) : ''}</p></div>
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="font-extrabold ${p.type === 'REVERSAL' ? 'text-rose-600' : p.type === 'WAIVER' ? 'text-amber-600' : 'text-emerald-600'}">${p.type === 'REVERSAL' ? '-' : ''}${formatINR(Math.abs(p.amountPaise || 0) / 100)}</span>
-                ${p.type === 'PAYMENT' ? `<button type="button" data-wa-rcp="${idx}" class="px-2 py-1 rounded-lg oxford-btn text-[11px] font-bold">WA PNG</button>` : `<span class="text-[10px] font-bold uppercase text-slate-400">${esc(p.type)}</span>`}
-                ${(state.role === 'admin' || state.role === 'accountant') && p.type === 'PAYMENT' ? `<button type="button" data-void-rcp="${idx}" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600 text-[11px] font-bold">Void</button>` : ''}
+                ${p.type === 'PAYMENT' && !voided ? `<button type="button" data-print-rcp="${idx}" class="px-2 py-1 rounded-lg bg-[#D4AF37] text-[#0B1F3A] text-[11px] font-bold">Print</button><button type="button" data-wa-rcp="${idx}" class="px-2 py-1 rounded-lg oxford-btn text-[11px] font-bold">WA PNG</button>` : `<span class="text-[10px] font-bold uppercase text-slate-400">${voided ? 'Voided' : esc(p.type)}</span>`}
+                ${(state.role === 'admin' || state.role === 'accountant') && p.type === 'PAYMENT' && !voided ? `<button type="button" data-void-rcp="${idx}" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600 text-[11px] font-bold">Void</button>` : ''}
               </div>
             </div>
-          `).join('')}
+          `; }).join('')}
         </div>
       `;
+      document.getElementById('docBody').querySelectorAll('[data-print-rcp]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const pay = list[Number(b.dataset.printRcp)];
+          if (!pay || isVoided(pay) || pay.type !== 'PAYMENT') return showToast('Only valid payment receipts can be printed.', 'error');
+          state.lastDocTitle = 'Receipt_' + String(pay.receiptNo || 'Fee').replace(/[^a-z0-9_-]/gi, '_');
+          const amount = formatINR(Math.abs(Number(pay.amountPaise) || 0) / 100);
+          document.getElementById('docBody').innerHTML = `
+            <section class="bg-white text-slate-900 border-2 border-[#0B1F3A] rounded-xl p-5 space-y-4" style="border:2px solid #0B1F3A;border-radius:12px;padding:22px">
+              <header class="text-center border-b-2 border-[#D4AF37] pb-3">
+                <h2 class="font-extrabold text-lg text-[#0B1F3A]">${esc(state.school.name || 'EduPulse School')}</h2>
+                <p class="text-xs tracking-widest font-bold text-[#8B6914]">OFFICIAL FEE RECEIPT</p>
+              </header>
+              <div class="grid grid-cols-2 gap-3 text-xs">
+                <p><span class="block text-slate-500">Receipt Number</span><strong>${esc(pay.receiptNo || '—')}</strong></p>
+                <p><span class="block text-slate-500">Payment Date</span><strong>${esc(pay.paidDate || '—')}</strong></p>
+                <p><span class="block text-slate-500">Student</span><strong>${esc(s.name || '—')}</strong></p>
+                <p><span class="block text-slate-500">Class / Admission</span><strong>${esc(s.className || '—')} / ${esc(s.admNo || '—')}</strong></p>
+                <p class="col-span-2"><span class="block text-slate-500">Guardian</span><strong>${esc(s.guardian || '—')}</strong></p>
+                <p class="col-span-2"><span class="block text-slate-500">Payment Details</span>${esc(pay.notes || 'School fee payment')}</p>
+              </div>
+              <div class="rounded-xl bg-[#0B1F3A] text-[#F5D77F] p-4 flex justify-between items-center gap-3" style="background:#0B1F3A;color:#F5D77F;padding:16px;display:flex;justify-content:space-between;align-items:center;border-radius:10px;margin-top:18px">
+                <span class="text-sm font-bold">Amount Paid</span><strong class="text-lg">${esc(amount)}</strong>
+              </div>
+              <p class="text-[11px] text-slate-500 text-center">Issued by EduPulse • Keep this receipt for your records.</p>
+            </section>
+            <button id="btnBackReceipts" type="button" class="no-print mt-3 px-4 py-2.5 rounded-xl oxford-btn text-xs font-bold">Back to receipt history</button>
+          `;
+          document.getElementById('btnBackReceipts')?.addEventListener('click', () => openReceiptsModal(stuKey));
+        });
+      });
       document.getElementById('docBody').querySelectorAll('[data-wa-rcp]').forEach((b) => {
-        b.addEventListener('click', () => shareReceiptPngWhatsApp(s, list[Number(b.dataset.waRcp)]));
+        b.addEventListener('click', () => {
+          const pay = list[Number(b.dataset.waRcp)];
+          if (!pay || isVoided(pay)) return showToast('This receipt was voided and cannot be shared.', 'error');
+          shareReceiptPngWhatsApp(s, pay);
+        });
       });
       document.getElementById('docBody').querySelectorAll('[data-void-rcp]').forEach((b) => {
         b.addEventListener('click', () => {
           const pay = list[Number(b.dataset.voidRcp)];
+          if (!pay || isVoided(pay)) return showToast('This receipt is already voided.', 'error');
           document.getElementById('voidStuKey').value = stuKey;
           document.getElementById('voidReceiptNo').value = pay.receiptNo || '';
           document.getElementById('voidReceiptNo').dataset.originalId = pay._key;
@@ -3004,29 +3481,29 @@
           ${holidayToday ? `<div class="rounded-2xl p-3 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-xs font-bold text-amber-800 dark:text-amber-200">Holiday on ${esc(state.attDate)}: ${esc(holidayToday.title)}</div>` : ''}
           ${!access.allowed ? `<div class="rounded-2xl p-3.5 bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300">Locked: Class ${esc(state.attClass)} attendance is assigned to ${esc(access.assignedTo)}. Only the assigned Class Teacher or Principal can enter attendance here.</div>` : ''}
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex gap-2">
-              <select id="attMeeting" aria-label="Attendance meeting" class="rounded-xl text-xs"><option ${state.attMeeting === 'Morning' ? 'selected' : ''}>Morning</option><option ${state.attMeeting === 'Afternoon' ? 'selected' : ''}>Afternoon</option></select>
+            <div class="attendance-filters flex flex-wrap gap-2">
+              <select id="attMeeting" aria-label="Attendance meeting" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"><option ${state.attMeeting === 'Morning' ? 'selected' : ''}>Morning</option><option ${state.attMeeting === 'Afternoon' ? 'selected' : ''}>Afternoon</option></select>
               <select aria-label="Class" id="attCls" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.attClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
               <input aria-label="Register date" id="attDt" type="date" value="${esc(state.attDate)}" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold" />
             </div>
-            <div class="flex gap-1.5">
-              <button id="btnAllP" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Present All</button>
+            <div class="attendance-controls flex flex-wrap gap-1.5">
+              <button id="btnAllP" type="button" ${access.allowed ? '' : 'disabled aria-disabled="true"'} class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 ${access.allowed ? '' : 'opacity-50 cursor-not-allowed'}">Present All</button>
               <button id="btnCopyAbs" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300">Copy absentees</button>
               <button id="btnSaveAtt" type="button" ${students.length && !unmarked && access.allowed ? '' : 'disabled'} class="px-3.5 py-2 rounded-xl text-xs font-bold ${access.allowed ? 'oxford-btn' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">Save</button>
             </div>
           </div>
-          <p role="status">${unmarked} unmarked of ${students.length} pupils</p><div class="space-y-2">
+          <p role="status" class="text-xs font-semibold text-slate-600 dark:text-slate-300 px-1">${unmarked === 0 ? 'All pupils marked' : `${unmarked} still unmarked`} · ${students.length} pupils · ${esc(state.attMeeting)} register</p><div class="space-y-2">
             ${students.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No active students in Class ${esc(state.attClass)}. Ask the school admin to check enrolment.</p>` : students.map((s) => {
               const val = state.attDraft[s._key] || savedDay[s._key] || '';
-              const btn = (code, activeCls) => `<button type="button" data-att="${esc(s._key)}" data-val="${code}" class="w-9 h-9 rounded-xl text-xs font-extrabold transition ${val === code ? activeCls : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${code}</button>`;
+              const btn = (code, activeCls) => `<button type="button" data-att="${esc(s._key)}" data-val="${code}" ${access.allowed ? '' : 'disabled aria-disabled="true"'} class="w-9 h-9 rounded-xl text-xs font-extrabold transition ${val === code ? activeCls : 'bg-slate-100 dark:bg-slate-800 text-slate-500'} ${access.allowed ? '' : 'opacity-50 cursor-not-allowed'}">${code}</button>`;
               return `
-                <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                <div class="attendance-entry bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                   ${(() => {
                     const st = computeStudentAttStats(s._key);
                     const low = st.total > 0 && st.pct < 75;
                     return `<div class="min-w-0"><p class="font-bold text-sm truncate">${esc(s.name)}</p><p class="text-[11px] text-slate-500 flex items-center gap-1.5"><span>Adm ${esc(s.admNo || '—')}</span>${st.total > 0 ? `<span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${low ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'}">${st.pct}%${low ? ' Low' : ''}</span>` : ''}</p></div>`;
                   })()}
-                  <div class="flex items-center gap-1.5 shrink-0">
+                  <div class="attendance-actions flex items-center gap-1.5 shrink-0">
                     ${val === 'A' ? `<button type="button" data-wa-abs="${esc(s._key)}" class="px-2.5 h-9 rounded-xl text-[11px] font-bold oxford-btn">WA</button>` : ''}
                     ${btn('P', 'oxford-btn')}${btn('A', 'bg-rose-600 text-white')}${btn('L', 'bg-amber-500 text-slate-950')}
                   </div>
@@ -3047,8 +3524,8 @@
         if (phone) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
         else copyText(msg, 'No phone saved — absentee message copied for WhatsApp!');
       }));
-      main.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => { state.attDraft[b.dataset.att] = b.dataset.val; renderAttendance(main); }));
-      document.getElementById('btnAllP')?.addEventListener('click', () => { students.forEach((s) => { state.attDraft[s._key] = 'P'; }); renderAttendance(main); });
+      main.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => { if (!canTeacherAccessClass(state.attClass).allowed) return; state.attDraft[b.dataset.att] = b.dataset.val; renderAttendance(main); }));
+      document.getElementById('btnAllP')?.addEventListener('click', () => { if (!canTeacherAccessClass(state.attClass).allowed) return; students.forEach((s) => { state.attDraft[s._key] = 'P'; }); renderAttendance(main); });
       document.getElementById('btnSaveAtt')?.addEventListener('click', async () => {
         if (!access.allowed) { showToast(`Only ${access.assignedTo} or Principal can save Class ${state.attClass} attendance.`, 'error'); return; }
         const multiPatch = {};
@@ -3076,38 +3553,43 @@
     function renderDiary(main) {
       if (!state._diaryClassInit && state.role === 'teacher') { state.diaryClass = getTeacherDefaultClass(state.diaryClass); state._diaryClassInit = true; }
       const draftKey = JSON.stringify([state.user.uid,state.schoolId,state.diaryClass,state.diaryDate]);
-      const draft = diaryDrafts.get(draftKey) || { cw:'', hw:'', subject:SUBJECTS[0], pending:false };
+      const draft = diaryDrafts.get(draftKey) || { title:'', cw:'', hw:'', subject:SUBJECTS[0], pending:false };
       diaryDrafts.set(draftKey,draft);
       const focused = document.activeElement;
-      const cursor = ['dCw','dHw'].includes(focused?.id) ? [focused.id,focused.selectionStart,focused.selectionEnd] : null;
+      const cursor = ['dTitle','dCw','dHw'].includes(focused?.id) ? [focused.id,focused.selectionStart,focused.selectionEnd] : null;
       const entries = toArr(state.school.diaries).filter((d) => d.className === state.diaryClass && d.date === state.diaryDate);
       const myName = String(state.displayName || '').trim().toLowerCase();
       main.innerHTML = `
         <div class="space-y-4">
           <form id="formDiary" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3">
-            <div class="grid grid-cols-3 gap-2">
-              <select id="dCls" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.diaryClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
-              <input id="dDt" type="date" value="${esc(state.diaryDate)}" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-              <select id="dSub" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold">${SUBJECTS.map((s) => `<option value="${s}">${s}</option>`).join('')}</select>
+            <div class="grid grid-cols-2 gap-3">
+              <select id="dCls" aria-label="Select class" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.diaryClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+              <input id="dDt" aria-label="Diary date" type="date" value="${esc(state.diaryDate)}" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+              <select id="dSub" aria-label="Select subject" class="col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold">${SUBJECTS.map((s) => `<option value="${s}">${s}</option>`).join('')}</select>
             </div>
-            <textarea id="dCw" rows="2" placeholder="Classwork taught today..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
-            <textarea id="dHw" rows="2" placeholder="Homework assigned..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
-            <button type="submit" class="w-full py-2.5 rounded-xl text-sm font-bold oxford-btn">+ Save Classwork &amp; Homework</button>
+            <label for="dTitle" class="block text-xs font-bold text-slate-600 dark:text-slate-300">Homework / Classwork title (optional)</label>
+            <input id="dTitle" type="text" maxlength="120" placeholder="e.g., Chapter 4 — Photosynthesis" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <label for="dCw" class="block text-xs font-bold text-slate-600 dark:text-slate-300">Classwork taught today</label>
+            <textarea id="dCw" rows="3" placeholder="Write what students learned in class..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
+            <label for="dHw" class="block text-xs font-bold text-slate-600 dark:text-slate-300">Homework to complete at home</label>
+            <textarea id="dHw" rows="3" placeholder="Write the homework instructions..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
+            <button type="submit" class="w-full min-h-12 py-2.5 rounded-xl text-sm font-bold oxford-btn">+ Save Classwork &amp; Homework</button>
           </form>
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Class ${esc(state.diaryClass)} • ${esc(state.diaryDate)}</h3>
-              <button id="btnShareWaPng" type="button" class="px-3.5 py-1.5 rounded-xl oxford-btn text-xs font-bold">Share 9:16 WhatsApp PNG</button>
+              <div class="flex flex-wrap gap-2"><button id="btnPrintDiary" type="button" class="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-bold">Print Classwork</button><button id="btnShareWaPng" type="button" class="px-3.5 py-1.5 rounded-xl oxford-btn text-xs font-bold">Share 9:16 WhatsApp PNG</button></div>
             </div>
-            ${entries.length === 0 ? `<p class="text-xs text-slate-400 text-center py-6">No subjects logged yet.</p>` : `
+            ${entries.length === 0 ? `<p class="text-xs text-slate-500 dark:text-slate-400 text-center py-6">No classwork or homework posted for this class and date. Choose a subject above and save the first entry.</p>` : `
               <div class="divide-y divide-slate-100 dark:divide-slate-800">
                 ${entries.map((d) => {
-                  const canDel = state.role === 'admin' || !d.postedBy || String(d.postedBy).trim().toLowerCase() === myName;
+                  const canDel = state.role === 'admin' || (state.role === 'teacher' && d.postedByUid === state.user.uid);
                   return `
                     <div class="py-2.5 flex justify-between gap-2 text-xs">
                       <div>
                         <div class="flex items-center gap-2"><span class="font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">${esc(d.subject)}</span>${d.postedBy ? `<span class="text-[10px] text-slate-400">by ${esc(d.postedBy)}</span>` : ''}</div>
+                        ${d.title ? `<p class="font-bold mt-1">${esc(d.title)}</p>` : ''}
                         <p class="mt-0.5"><strong>CW:</strong> ${esc(d.classwork)}</p>
                         <p><strong>HW:</strong> ${esc(d.homework)}</p>
                       </div>
@@ -3120,16 +3602,19 @@
           </div>
         </div>
       `;
+      const titleInput = document.getElementById('dTitle');
       const cwInput = document.getElementById('dCw');
       const hwInput = document.getElementById('dHw');
       const subjectInput = document.getElementById('dSub');
+      titleInput.value = draft.title || '';
       cwInput.value = draft.cw;
       hwInput.value = draft.hw;
       subjectInput.value = draft.subject;
+      titleInput.oninput = () => { draft.title = titleInput.value; };
       cwInput.oninput = () => { draft.cw = cwInput.value; };
       hwInput.oninput = () => { draft.hw = hwInput.value; };
       subjectInput.onchange = () => { draft.subject = subjectInput.value; };
-      for (const input of [cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = draft.pending;
+      for (const input of [titleInput,cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = draft.pending;
       if (cursor && !draft.pending) {
         const input = document.getElementById(cursor[0]);
         input.focus({ preventScroll:true });
@@ -3144,12 +3629,12 @@
         if (!cw && !hw) { showToast('Enter classwork or homework.', 'error'); return; }
         if (draft.pending) return;
         draft.pending = true;
-        for (const input of [cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = true;
+        for (const input of [titleInput,cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = true;
         const id = `d_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         setSyncPill('syncing');
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${id}`), {
-            id, date: state.diaryDate, className: state.diaryClass, subject: document.getElementById('dSub').value, classwork: cw || '—', homework: hw || '—', postedBy: state.displayName || state.role
+            id, date: state.diaryDate, className: state.diaryClass, subject: document.getElementById('dSub').value, title: titleInput.value.trim(), classwork: cw || '—', homework: hw || '—', postedBy: state.displayName || state.role, postedByUid: state.user.uid
           });
           diaryDrafts.delete(draftKey);
           showToast('Classwork & Homework saved live!');
@@ -3160,13 +3645,38 @@
         }
       });
       main.querySelectorAll('[data-del-d]').forEach((b) => b.addEventListener('click', async () => {
+        if (!window.confirm('Delete this classwork/diary entry? This cannot be undone.')) return;
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${b.dataset.delD}`)); showToast('Entry deleted.', 'info'); } catch (err) { showToast(err.message, 'error'); }
       }));
       document.getElementById('btnShareWaPng')?.addEventListener('click', () => shareDiaryPng(entries));
+      document.getElementById('btnPrintDiary')?.addEventListener('click', () => printDiaryEntries(entries));
+    }
+
+    function printDiaryEntries(entries) {
+      if (!entries.length) { showToast('No classwork or homework to print for this date.', 'error'); return; }
+      state.lastDocTitle = `Classwork_${state.diaryClass}_${state.diaryDate}`;
+      state.lastDocText = `${state.school.name} — Class ${state.diaryClass} — ${state.diaryDate}\n` +
+        entries.map(d => `${d.subject}: ${d.title || ''}\nClasswork: ${d.classwork || '—'}\nHomework: ${d.homework || '—'}`).join('\n\n');
+      document.getElementById('docBody').innerHTML = `
+        <section class="text-slate-900 bg-white space-y-4" aria-label="Classwork and homework print sheet">
+          <header class="text-center border-b-2 border-[#D4AF37] pb-3">
+            <h2 class="font-extrabold text-xl text-[#0B1F3A]">${esc(state.school.name || 'EduPulse School')}</h2>
+            <p class="text-xs font-bold tracking-wide">CLASSWORK &amp; HOMEWORK</p>
+            <p class="text-sm">Class ${esc(state.diaryClass)} • ${esc(state.diaryDate)}</p>
+          </header>
+          ${entries.map(d => `<article class="border-b border-slate-200 pb-3" style="break-inside:avoid;page-break-inside:avoid">
+            <h3 class="text-sm font-bold text-[#0B1F3A]">${esc(d.subject || 'Subject')}</h3>
+            ${d.title ? `<p class="text-base font-bold mt-1">${esc(d.title)}</p>` : ''}
+            <p class="text-sm mt-2" style="white-space:pre-wrap"><strong>Classwork:</strong> ${esc(d.classwork || '—')}</p>
+            <p class="text-sm mt-2" style="white-space:pre-wrap"><strong>Homework:</strong> ${esc(d.homework || '—')}</p>
+          </article>`).join('')}
+        </section>`;
+      openModal('modalDoc');
     }
 
     function shareDiaryPng(entries) {
       if (!entries.length) { showToast('Add at least one diary entry first.', 'error'); return; }
+      if (entries.length > 6) showToast('WhatsApp image shows the first 6 entries. Use Print Classwork for the complete list.', 'info');
       const canvas = document.getElementById('diaryCanvas');
       const ctx = canvas.getContext('2d');
       // 9:16 Vertical WhatsApp Status / Story Canvas (1080 x 1920)
@@ -3188,9 +3698,9 @@
       // School Header Crest
       ctx.textAlign = 'center';
       ctx.fillStyle = '#F5D77F'; ctx.font = 'bold 22px sans-serif';
-      ctx.fillText('OFFICIAL DAILY ACADEMIC DIARY', 540, 108);
+      ctx.fillText('CLASSWORK & HOMEWORK', 540, 108);
       ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 44px serif';
-      ctx.fillText((state.school.name || 'EDUPULSE SCHOOL').toUpperCase().slice(0, 34), 540, 168);
+      ctx.fillText((state.school.name || 'EDUPULSE SCHOOL').toUpperCase(), 540, 168, 940);
       ctx.fillStyle = '#CBD5E1'; ctx.font = '22px sans-serif';
       ctx.fillText((state.school.meta || '').slice(0, 56), 540, 206);
 
@@ -3238,19 +3748,27 @@
         ctx.fillStyle = '#F9E6A7'; ctx.font = 'bold 21px sans-serif';
         ctx.fillText(String(d.subject || 'SUBJECT').toUpperCase().slice(0, 22), 120, y + 44);
 
+        // Keep the optional homework title visible on the shared image.
+        if (d.title) {
+          ctx.fillStyle = '#0B1F3A'; ctx.font = 'bold 20px sans-serif';
+          ctx.fillText(String(d.title), 106, y + 80, 870);
+        }
+        const contentY = d.title ? y + 116 : y + 92;
+        const contentLines = d.title ? 1 : 2;
+
         // Classwork
         ctx.font = 'bold 22px sans-serif'; ctx.fillStyle = '#0B1F3A';
-        ctx.fillText('Classwork:', 106, y + 92);
+        ctx.fillText('Classwork:', 106, contentY);
         ctx.font = '22px sans-serif'; ctx.fillStyle = '#1E293B';
-        const cwLines = wrapLines(d.classwork, 720, 2);
-        cwLines.forEach((ln, idx) => ctx.fillText(ln, 232, y + 92 + idx * 30));
+        const cwLines = wrapLines(d.classwork, 720, contentLines);
+        cwLines.forEach((ln, idx) => ctx.fillText(ln, 232, contentY + idx * 30));
 
         // Homework
-        const hwY = y + 92 + cwLines.length * 30 + 16;
+        const hwY = contentY + cwLines.length * 30 + 16;
         ctx.font = 'bold 22px sans-serif'; ctx.fillStyle = '#B45309';
         ctx.fillText('Homework:', 106, hwY);
         ctx.font = '22px sans-serif'; ctx.fillStyle = '#0F172A';
-        const hwLines = wrapLines(d.homework, 720, 2);
+        const hwLines = wrapLines(d.homework, 720, contentLines);
         hwLines.forEach((ln, idx) => ctx.fillText(ln, 232, hwY + idx * 30));
 
         y += cardH + gap;
@@ -3273,17 +3791,34 @@
       showToast('9:16 Classwork & Homework PNG downloaded!');
     }
 
+    function numericSubjectMark(value, maximum) {
+      if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+      const score = Number(value);
+      return Number.isFinite(score) && score >= 0 && score <= maximum ? score : null;
+    }
+
     function renderMarks(main) {
-      const allStudents = toArr(state.school.students).filter((s) => s.status !== 'Left');
+      const allStudents = toArr(state.school.students).filter((s) => s.status !== 'Left' && teacherMayViewMarksClass(s.className));
+      const visibleClasses = state.role === 'teacher' ? CLASSES.filter(teacherMayViewMarksClass) : CLASSES;
+      if (state.examClass !== 'ALL' && !visibleClasses.includes(state.examClass)) state.examClass = 'ALL';
       const filteredStudents = allStudents.filter((s) => state.examClass === 'ALL' || s.className === state.examClass);
       if (!filteredStudents.some((s) => s._key === state.examStuKey)) {
         state.examStuKey = filteredStudents[0]?._key || '';
       }
       const activeStu = state.school.students?.[state.examStuKey] || null;
+      if (state.role === 'teacher') {
+        const classForSheet = (state.examClass !== 'ALL' && visibleClasses.includes(state.examClass))
+          ? state.examClass : visibleClasses.find((c) => allStudents.some((s) => s.className === c));
+        const watchedIds = state.examView === 'broadsheet'
+          ? allStudents.filter((s) => s.className === classForSheet).map((s) => s._key)
+          : (activeStu ? [state.examStuKey] : []);
+        syncTeacherMarks(watchedIds);
+      }
       const maxMarks = getTermMax(state.examTerm);
       const saved = state.school.marks?.[state.examStuKey]?.[state.examTerm] || {};
       const isLocked = saved._locked === true;
-      const canWrite = state.role === 'admin' || !isLocked;
+      const canEditSubject = (sub) => state.role === 'admin' || (!isLocked && state.role === 'teacher' && state.school.markAssignments?.[activeStu?.className]?.[sub] === state.user?.uid);
+      const canWrite = state.role === 'admin' || SUBJECTS.some(canEditSubject);
 
       const viewTabs = `
         <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
@@ -3407,7 +3942,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <select id="exCls" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">
                 <option value="ALL">All Classes</option>
-                ${CLASSES.map((c) => `<option value="${c}" ${state.examClass === c ? 'selected' : ''}>${c}</option>`).join('')}
+                ${visibleClasses.map((c) => `<option value="${c}" ${state.examClass === c ? 'selected' : ''}>${c}</option>`).join('')}
               </select>
               <select id="exStu" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">
                 ${filteredStudents.map((s) => `<option value="${esc(s._key)}" ${state.examStuKey === s._key ? 'selected' : ''}>${esc(s.name)} (${esc(s.className)})</option>`).join('')}
@@ -3424,9 +3959,16 @@
                   <button id="btnSaveTermMax" type="button" class="px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-[11px]">Set Max</button>
                 </div>
               </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <select id="maClass" aria-label="Class for marks assignment" class="p-2 rounded-lg border dark:bg-slate-800">${CLASSES.map((cls) => `<option value="${esc(cls)}" ${cls === (activeStu?.className || CLASSES[0]) ? 'selected' : ''}>Class ${esc(cls)}</option>`).join('')}</select>
+                <select id="maSubject" aria-label="Subject for marks assignment" class="p-2 rounded-lg border dark:bg-slate-800">${SUBJECTS.map((sub) => `<option value="${esc(sub)}">${esc(sub)}</option>`).join('')}</select>
+                <select id="maTeacher" aria-label="Teacher allowed to enter marks" class="p-2 rounded-lg border dark:bg-slate-800"><option value="">Loading teachers...</option></select>
+                <button id="btnSaveMarkAssignment" type="button" disabled class="px-2 py-2 rounded-lg oxford-btn font-bold">Assign Marks Teacher</button>
+                <p class="col-span-2 sm:col-span-4 text-slate-500">Only the selected teacher may enter this class and subject's marks. Unassigned means Principal/Founder only.</p>
+              </div>
             ` : ''}
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-xs font-semibold ${isLocked ? 'text-amber-600' : 'text-emerald-600'}">${isLocked ? 'Locked (Published)' : `Editable • Out of ${maxMarks}`}</span>
+              <span class="text-xs font-semibold ${isLocked ? 'text-amber-600' : 'text-emerald-600'}">${isLocked ? 'Locked (Published)' : !canWrite ? 'View only — ask Principal to assign marks entry' : `Editable • Out of ${maxMarks}`}</span>
               <div class="flex gap-1.5">
                 ${activeStu ? `<button id="btnMarksCardPng" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800">Card PNG</button>` : ''}
                 ${state.role === 'admin' ? `<button id="btnToggleLock" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300">${isLocked ? 'Unlock' : 'Lock Term'}</button>` : ''}
@@ -3442,8 +3984,8 @@
                 <div class="bg-white dark:bg-slate-900 rounded-xl p-3 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                   <span class="text-xs font-semibold truncate">${esc(sub)}</span>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" data-ab-sub="${esc(sub)}" ${canWrite ? '' : 'disabled'} class="px-2 py-1.5 rounded-lg text-[11px] font-extrabold ${isAb ? 'bg-rose-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">AB</button>
-                    <input type="number" min="0" max="${maxMarks}" data-mk="${esc(sub)}" value="${isAb ? '' : (saved[sub] ?? '')}" ${(canWrite && !isAb) ? '' : 'disabled'} placeholder="0-${maxMarks}" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-bold" />
+                    <button type="button" data-ab-sub="${esc(sub)}" ${canEditSubject(sub) ? '' : 'disabled'} class="px-2 py-1.5 rounded-lg text-[11px] font-extrabold ${isAb ? 'bg-rose-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">AB</button>
+                    <input type="number" min="0" max="${maxMarks}" data-mk="${esc(sub)}" ${(canEditSubject(sub) && !isAb) ? '' : 'disabled'} placeholder="0-${maxMarks}" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-bold" />
                   </div>
                 </div>
               `;
@@ -3452,10 +3994,45 @@
         </div>
       `;
       main.querySelectorAll('[data-exview]').forEach((b) => b.addEventListener('click', () => { state.examView = b.dataset.exview; renderMarks(main); }));
+      main.querySelectorAll('[data-mk]').forEach(input => {
+        const value = saved[input.dataset.mk];
+        const score = numericSubjectMark(value, maxMarks);
+        if (score !== null) input.value = String(score);
+        else if (value != null && value !== '' && value !== 'AB') input.placeholder = 'Needs review';
+      });
       document.getElementById('exCls')?.addEventListener('change', (e) => { state.examClass = e.target.value; state.examStuKey = ''; renderMarks(main); });
       document.getElementById('exStu')?.addEventListener('change', (e) => { state.examStuKey = e.target.value; renderMarks(main); });
       document.getElementById('exTerm')?.addEventListener('change', (e) => { state.examTerm = e.target.value; renderMarks(main); });
       document.getElementById('btnMarksCardPng')?.addEventListener('click', () => { if (activeStu) shareMarksCardPng(activeStu, state.examTerm); });
+      const maTeacher = main.querySelector('#maTeacher');
+      if (maTeacher) {
+        const maClass = main.querySelector('#maClass');
+        const maSubject = main.querySelector('#maSubject');
+        const maSave = main.querySelector('#btnSaveMarkAssignment');
+        const syncChoice = () => {
+          const assigned = state.school.markAssignments?.[maClass.value]?.[maSubject.value] || '';
+          if (assigned && ![...maTeacher.options].some((option) => option.value === assigned)) {
+            maTeacher.insertAdjacentHTML('beforeend', `<option value="${esc(assigned)}">Unavailable teacher (${esc(assigned.slice(-6))})</option>`);
+          }
+          maTeacher.value = assigned;
+        };
+        maClass.addEventListener('change', syncChoice);
+        maSubject.addEventListener('change', syncChoice);
+        db.ref('user_roles').orderByChild('schoolId').equalTo(state.schoolId).once('value').then((snap) => {
+          if (!maTeacher.isConnected) return;
+          const teachers = Object.entries(snap.val() || {}).filter(([, r]) => r.role === 'teacher');
+          maTeacher.innerHTML = `<option value="">Unassigned (Principal only)</option>` + teachers.map(([uid, r]) => `<option value="${esc(uid)}">${esc(r.displayName || 'Teacher')} · ${esc(uid.slice(-6))}</option>`).join('');
+          syncChoice();
+          maSave.disabled = false;
+        }).catch((err) => showToast('Cannot load marks teachers: ' + err.message, 'error'));
+        maSave.addEventListener('click', async () => {
+          try {
+            await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/markAssignments/${maClass.value}/${maSubject.value}`), maTeacher.value || null);
+            await writeAudit('ASSIGN_MARKS_TEACHER', `${maClass.value}_${maSubject.value}`);
+            showToast('Marks entry assignment saved.');
+          } catch (err) { showToast(err.message, 'error'); }
+        });
+      }
       document.getElementById('btnSaveTermMax')?.addEventListener('click', async () => {
         const val = Math.max(5, Math.min(500, Number(document.getElementById('inpTermMax').value) || 100));
         try {
@@ -3473,19 +4050,32 @@
       }));
       document.getElementById('btnSaveMarks')?.addEventListener('click', async () => {
         if (!state.examStuKey) return;
-        const rec = { _locked: isLocked };
+        const changes = {};
+        let attemptedRemoval = false;
         SUBJECTS.forEach((sub) => {
+          if (!canEditSubject(sub)) return;
           const abBtn = main.querySelector(`[data-ab-sub="${CSS.escape(sub)}"]`);
           const inp = main.querySelector(`[data-mk="${CSS.escape(sub)}"]`);
-          if (abBtn?.classList.contains('bg-rose-600')) { rec[sub] = 'AB'; }
-          else if (inp && inp.value.trim() !== '') { rec[sub] = Math.min(maxMarks, Math.max(0, Number(inp.value) || 0)); }
+          const absent = abBtn?.classList.contains('bg-rose-600');
+          if (!inp) return;
+          const before = saved[sub] === 'AB' ? 'AB' : numericSubjectMark(saved[sub], maxMarks);
+          const after = absent ? 'AB' : inp.value === '' ? null : Math.min(maxMarks, Math.max(0, Number(inp.value)));
+          if (state.role === 'teacher' && before !== null && after === null) { attemptedRemoval = true; return; }
+          if (before !== after) changes[sub] = after;
         });
+        if (attemptedRemoval) { showToast('Only the Principal or Founder may clear entered marks.', 'error'); return; }
+        if (!Object.keys(changes).length) { showToast('No marks changed.', 'info'); return; }
         setSyncPill('syncing');
         try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/marks/${state.examStuKey}/${state.examTerm}`), rec);
+          const termPath = `schools_platform_v1/schools/${state.schoolId}/marks/${state.examStuKey}/${state.examTerm}`;
+          if (state.role === 'teacher') {
+            for (const [sub, value] of Object.entries(changes)) await set(ref(db, `${termPath}/${sub}`), value);
+          } else {
+            await update(ref(db, termPath), changes);
+          }
           await writeAudit('SAVE_MARKS', `${state.examStuKey}_${state.examTerm}`);
           showToast('Marks synced live!');
-        } catch (err) { showToast(err.message, 'error'); }
+        } catch (err) { showToast('Some marks may have saved. Refresh and check before retrying. ' + err.message, 'error'); }
       });
       document.getElementById('btnToggleLock')?.addEventListener('click', async () => {
         try {
@@ -3545,7 +4135,7 @@
               <span class="px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/60 text-[10px] font-bold text-[#F5D77F]">Adm ${esc(stu.admNo || '—')} • Class ${esc(stu.className)}</span>
               <h2 class="text-xl font-extrabold mt-2">${esc(stu.name)}</h2>
               <p class="text-xs text-slate-300 mt-0.5">Guardian: ${esc(stu.guardian || '—')}</p>
-              <div class="grid grid-cols-3 gap-2 mt-4">
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-4">
                 <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2 text-center"><p class="text-base font-extrabold">${p}</p><p class="text-[10px] text-[#F5D77F]">Present</p></div>
                 <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2 text-center"><p class="text-base font-extrabold">${a}</p><p class="text-[10px] text-[#F5D77F]">Absent</p></div>
                 <div class="rounded-2xl bg-white/10 border border-[#D4AF37]/40 p-2 text-center"><p class="text-base font-extrabold">${attPct}%</p><p class="text-[10px] text-[#F5D77F]">Overall</p></div>
@@ -3567,7 +4157,7 @@
                   </div>
                   <p class="text-xs font-extrabold text-[#0B1F3A] dark:text-[#F5D77F] leading-tight">${esc(t.title)}</p>
                   <p lang="ur" dir="rtl" class="text-sm leading-relaxed text-right">${esc(t.urdu)}</p>
-                  <p class="text-[11px] text-slate-500 leading-snug truncate">${esc(t.desc)}</p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">${esc(t.desc)}</p>
                 </button>
               `).join('')}
             </div>
@@ -3642,15 +4232,24 @@
         `;
         document.getElementById('formParentLeave')?.addEventListener('submit', async (e) => {
           e.preventDefault();
+          if (e.target.dataset.submitting === '1') return;
+          const fromDate = document.getElementById('pLvFrom').value;
+          const toDate = document.getElementById('pLvTo').value;
+          const reason = document.getElementById('pLvReason').value.trim();
+          if (!fromDate || !toDate || toDate < fromDate) return showToast('Leave end date must be on or after the start date.', 'error');
+          if (!reason) return showToast('Enter a reason for your leave request.', 'error');
+          e.target.dataset.submitting = '1';
+          const submitButton = e.target.querySelector('button[type="submit"]');
+          if (submitButton) submitButton.disabled = true;
           const id = `lv_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
           try {
             await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/studentLeaves/${state.studentId}/${id}`), {
               id, studentId: state.studentId, studentName: stu.name || '', className: stu.className || '',
-              fromDate: document.getElementById('pLvFrom').value, toDate: document.getElementById('pLvTo').value,
-              reason: document.getElementById('pLvReason').value.trim(), status: 'Pending', createdAt: Date.now()
+              fromDate, toDate, reason, status: 'Pending', createdAt: Date.now()
             });
             e.target.reset(); showToast('Leave application sent!');
           } catch (err) { showToast(err.message, 'error'); }
+          finally { e.target.dataset.submitting = ''; if (submitButton) submitButton.disabled = false; }
         });
       } else if (sub === 'msg') {
         const myMsgs = toArr(state.school.parentMessages?.[state.studentId]).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
@@ -3788,6 +4387,7 @@
                   <p class="text-xs font-extrabold uppercase text-[#0B1F3A] dark:text-[#F5D77F]">${esc(d.subject)}</p>
                   <button type="button" data-hw-ack="${esc(d._key)}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${isDone ? 'oxford-btn' : 'bg-slate-100 dark:bg-slate-800 text-slate-600'}">${isDone ? 'Homework Done ✓' : 'Mark Done'}</button>
                 </div>
+                ${d.title ? `<p class="text-sm font-bold">${esc(d.title)}</p>` : ''}
                 <p class="text-xs"><strong>Classwork:</strong> ${esc(d.classwork)}</p>
                 <p class="text-xs"><strong>Homework:</strong> ${esc(d.homework)}</p>
               </div>
@@ -3815,7 +4415,9 @@
         const rec = termObj[term] || {};
         const maxPerSub = getTermMax(term);
         const subs = SUBJECTS.filter((s) => rec[s] !== undefined && rec[s] !== '');
-        const total = subs.reduce((a, s) => a + (rec[s] === 'AB' ? 0 : (Number(rec[s]) || 0)), 0);
+        const scores = subs.map(s => rec[s] === 'AB' ? 0 : numericSubjectMark(rec[s], maxPerSub));
+        const needsReview = scores.includes(null);
+        const total = scores.reduce((sum, score) => sum + (score ?? 0), 0);
         const max = subs.length * maxPerSub;
         const pct = max ? (total / max) * 100 : 0;
         return `
@@ -3823,16 +4425,23 @@
             <div class="flex justify-between items-center pb-2 border-b border-slate-100 dark:border-slate-800">
               <h3 class="text-sm font-bold">${esc(term)}</h3>
               <div class="flex items-center gap-2">
-                <span class="text-xs font-extrabold text-emerald-600">${pct.toFixed(1)}% • Grade ${gradeFor(pct)}</span>
+                <span class="text-xs font-extrabold text-emerald-600">${needsReview ? 'Needs review' : `${pct.toFixed(1)}% • Grade ${gradeFor(pct)}`}</span>
                 <button type="button" data-parent-card="${esc(term)}" class="px-2 py-1 rounded-lg oxford-btn text-[10px] font-bold">PNG</button>
               </div>
             </div>
             <div class="divide-y divide-slate-100 dark:divide-slate-800 mt-2 text-xs">
-              ${subs.map((s) => `<div class="py-1.5 flex justify-between"><span>${esc(s)}</span><span class="font-bold ${rec[s] === 'AB' ? 'text-rose-600' : ''}">${rec[s] === 'AB' ? 'AB (Absent)' : `${rec[s]} / ${maxPerSub}`}</span></div>`).join('')}
+              ${subs.map((s) => `<div class="py-1.5 flex justify-between"><span>${esc(s)}</span><span data-mark-term="${esc(term)}" data-mark-subject="${esc(s)}" class="font-bold ${rec[s] === 'AB' ? 'text-rose-600' : ''}"></span></div>`).join('')}
             </div>
           </div>
         `;
       }).join('');
+      main.querySelectorAll('[data-mark-subject]').forEach(label => {
+        const term = label.dataset.markTerm;
+        const value = termObj[term][label.dataset.markSubject];
+        const maximum = getTermMax(term);
+        const score = numericSubjectMark(value, maximum);
+        label.textContent = value === 'AB' ? 'AB (Absent)' : score === null ? 'Needs review' : `${score} / ${maximum}`;
+      });
       main.querySelectorAll('[data-parent-card]').forEach((b) => b.addEventListener('click', () => {
         if (stu) shareMarksCardPng(stu, b.dataset.parentCard);
       }));
@@ -3841,6 +4450,8 @@
     function renderParentFees(main) {
       const stu = state.school.students?.[state.studentId]; if (!stu) return;
       const list = toArr(state.school.payments?.[state.studentId]).reverse();
+      const isVoided = (p) => list.some((entry) => entry.type === 'REVERSAL' &&
+        (entry.originalId === p._key || (p.receiptNo && entry.receiptNo === 'REV-' + p.receiptNo)));
       main.innerHTML = `
         <div class="space-y-3">
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex justify-between text-sm">
@@ -3848,12 +4459,16 @@
             <span class="font-extrabold ${Number(stu.feeBalance) > 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatINR(stu.feeBalance)}</span>
           </div>
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-            ${list.length === 0 ? `<p class="text-center text-xs text-slate-400 py-6">No payment receipts yet.</p>` : list.map((p) => `
+            ${list.length === 0 ? `<p class="text-center text-xs text-slate-400 py-6">No payment history yet.</p>` : list.map((p) => {
+              const reversal = p.type === 'REVERSAL';
+              const waiver = p.type === 'WAIVER';
+              const voided = !reversal && !waiver && isVoided(p);
+              return `
               <div class="py-2.5 flex justify-between text-xs">
-                <div><p class="font-mono font-bold">${esc(p.receiptNo)}</p><p class="text-slate-400">${esc(p.paidDate)}</p></div>
-                <span class="font-extrabold text-emerald-600">${formatINR((p.amountPaise || 0) / 100)}</span>
+                <div><p class="font-mono font-bold">${esc(p.receiptNo)}${voided ? ' · VOIDED' : ''}</p><p class="text-slate-400">${esc(p.paidDate)} · ${reversal ? 'Reversal' : waiver ? 'Non-cash waiver' : voided ? 'Voided payment' : 'Payment'}</p></div>
+                <span class="font-extrabold ${reversal ? 'text-rose-600' : waiver ? 'text-amber-600' : voided ? 'text-slate-400 line-through' : 'text-emerald-600'}">${reversal ? '−' : ''}${formatINR(Math.abs(Number(p.amountPaise) || 0) / 100)}</span>
               </div>
-            `).join('')}
+            `; }).join('')}
           </div>
         </div>
       `;
@@ -3873,7 +4488,7 @@
       document.getElementById('btnPrintDoc').addEventListener('click', () => {
         if (window.AndroidBridge?.printPage) { window.AndroidBridge.printPage(state.lastDocTitle); return; }
         const content = document.getElementById('docBody')?.innerHTML || '';
-        const printable = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(state.lastDocTitle)}</title><style>body{font-family:Georgia,serif;padding:28px;color:#0f172a;background:#fff} table{width:100%;border-collapse:collapse} th,td{border:1px solid #cbd5e1;padding:6px;font-size:12px} .border-2{border:3px solid #0B1F3A;outline:2px solid #D4AF37;outline-offset:-8px;padding:28px;border-radius:12px}</style></head><body>${content}<script>window.onload=function(){window.print();};<\/script></body></html>`;
+        const printable = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(state.lastDocTitle)}</title><style>@page{size:A4;margin:14mm}body{font-family:Arial,sans-serif;padding:12px;color:#0f172a;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}.no-print{display:none!important}section{max-width:180mm;margin:0 auto;break-inside:avoid}header{text-align:center;padding-bottom:12px;border-bottom:2px solid #D4AF37}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.col-span-2{grid-column:span 2}p{overflow-wrap:anywhere;line-height:1.4}strong{font-weight:700} table{width:100%;border-collapse:collapse} th,td{border:1px solid #cbd5e1;padding:6px;font-size:12px} .border-2{border:3px solid #0B1F3A;outline:2px solid #D4AF37;outline-offset:-8px;padding:28px;border-radius:12px}</style></head><body>${content}<script>window.onload=function(){window.print();};<\/script></body></html>`;
         const w = window.open('', '_blank', 'width=900,height=700');
         if (w) {
           w.document.open(); w.document.write(printable); w.document.close();
@@ -3906,7 +4521,8 @@
         selectedLoginRole = role;
         document.querySelectorAll('.login-role-pill').forEach((btn) => {
           const active = btn.dataset.loginRole === role;
-          btn.className = `login-role-pill py-2 rounded-lg text-[11px] font-bold transition ${active ? 'bg-[#0B1F3A] text-[#F9E6A7] shadow-sm' : 'text-slate-600 dark:text-slate-300'}`;
+          btn.setAttribute('aria-pressed', String(active));
+          btn.className = `login-role-pill py-2 rounded-lg text-[12px] font-bold transition ${active ? 'bg-[#0B1F3A] text-[#F9E6A7] shadow-sm' : 'text-slate-600 dark:text-slate-300'}`;
         });
         const isStaffName = (role === 'admin' || role === 'teacher' || role === 'accountant');
         document.getElementById('loginStaffNameLabel').textContent = role === 'admin' ? 'Administrator Name' : role === 'accountant' ? 'Accountant Name' : 'Teacher Name';
@@ -3917,6 +4533,7 @@
         document.getElementById('loginAdmNo').required = (role === 'parent');
       }
       document.querySelectorAll('.login-role-pill').forEach((b) => b.addEventListener('click', () => updateLoginRole(b.dataset.loginRole)));
+      updateLoginRole('admin'); // Initialize the visible name field on first opening.
 
       document.getElementById('formLogin').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -3929,7 +4546,9 @@
         let authEmail = '';
         const staffLogin = document.getElementById('loginTeacherName').value.trim().toLowerCase();
         const emailParts = staffLogin.match(/^(admin|teacher|accountant)\.([a-z0-9]+)(?:\.[a-z0-9]+)?@edupulse\.app$/);
-        if (selectedLoginRole !== 'parent' && emailParts && emailParts[2] === sc) {
+        if (selectedLoginRole !== 'parent' && emailParts) {
+          if (emailParts[2] !== sc) { err.textContent = 'This login belongs to a different School Code.'; err.classList.remove('hidden'); return; }
+          if (emailParts[1] !== selectedLoginRole) { err.textContent = `This is a ${emailParts[1]} login. Select the matching role to continue.`; err.classList.remove('hidden'); return; }
           authEmail = staffLogin;
         } else if (selectedLoginRole === 'admin') {
           const name = slugify(document.getElementById('loginTeacherName').value);
@@ -3960,26 +4579,50 @@
 
       document.getElementById('formStudent').addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (e.target.dataset.submitting === '1') return;
         const editKey = document.getElementById('stuEditKey').value;
         const admNo = document.getElementById('stuAdmNo').value.trim();
-        const dup = toArr(state.school.students).some((s) => s._key !== editKey && String(s.admNo || '').trim().toLowerCase() === admNo.toLowerCase());
+        const dup = admNo && toArr(state.school.students).some((s) => s._key !== editKey && admissionIndexKey(s.admNo) === admissionIndexKey(admNo));
         if (admNo && dup) { showToast('Admission number must be unique and non-empty.', 'error'); return; }
-        const key = editKey || `stu_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         const prev = (editKey && state.school.students?.[editKey]) || {};
+        const feeAmounts = {};
+        for (const [field, label] of [['stuMonthlyFee', 'Tuition fee'], ['stuTransportFee', 'Transport fee'], ['stuArrears', 'Opening arrears']]) {
+          if (editKey && field === 'stuArrears') continue; // Balance is ledger-managed after admission.
+          const raw = document.getElementById(field).value.trim();
+          const value = Number(raw);
+          const previous = field === 'stuMonthlyFee' ? prev.monthlyFee : prev.transportFee;
+          if (editKey && previous != null && value === Number(previous) && Number.isFinite(value) && value >= 0) {
+            feeAmounts[field] = previous; // Leave unchanged legacy precision untouched.
+            continue;
+          }
+          if (!/^\d+(\.\d{1,2})?$/.test(raw) || !Number.isSafeInteger(Math.round(value * 100))) {
+            showToast(`${label}: enter a non-negative amount with at most two decimal places (enter 0 if none).`, 'error');
+            return;
+          }
+          feeAmounts[field] = value;
+        }
+        const key = editKey || `stu_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         const payload = {
-          ...prev, id: key, admNo,
+          ...prev, id: key, admNo, admNoKey: admissionIndexKey(admNo),
           name: document.getElementById('stuName').value.trim(),
           className: document.getElementById('stuClass').value,
           guardian: document.getElementById('stuGuardian').value.trim(),
           phone: document.getElementById('stuPhone').value.trim(),
-          monthlyFee: Math.max(0, Number(document.getElementById('stuMonthlyFee').value) || 0),
-          transportFee: Math.max(0, Number(document.getElementById('stuTransportFee').value) || 0),
-          feeBalance: Math.max(0, Number(document.getElementById('stuArrears').value) || 0),
+          monthlyFee: feeAmounts.stuMonthlyFee,
+          transportFee: feeAmounts.stuTransportFee,
+          feeBalance: editKey ? (prev.feeBalance ?? 0) : feeAmounts.stuArrears,
           status: document.getElementById('stuStatus').value || 'Active',
           feeStatus: prev.feeStatus || 'Pending'
         };
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         setSyncPill('syncing');
         try {
+          if (editKey && admissionIndexKey(prev.admNo) !== admissionIndexKey(admNo)) {
+            await assertNoLinkedParentLogin(state.schoolId, key, prev.admNo);
+          }
+          const reservedKey = await reserveAdmissionNumber(state.schoolId, admNo, key);
           const studentRef = ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${key}`);
           if (editKey) {
             const patch = {};
@@ -3991,8 +4634,17 @@
             await set(studentRef, payload);
           }
           await writeAudit(editKey ? 'UPDATE_STUDENT' : 'ADD_STUDENT', key, { admNo });
-          closeModal('modalStudent'); showToast('Student saved live!');
-        } catch (err) { showToast(err.message, 'error'); }
+          let cleanupFailed = false;
+          try { await releaseOldAdmissionNumber(state.schoolId, prev.admNo, key, reservedKey); }
+          catch (_) { cleanupFailed = true; }
+          closeModal('modalStudent');
+          showToast(cleanupFailed ? 'Student saved, but an old admission-number reservation needs Founder review.' : 'Student saved live!');
+        } catch (err) { showToast('Student save failed. An admission-number reservation may need review: ' + err.message, 'error'); }
+        finally {
+          e.target.dataset.submitting = '';
+          if (submitButton) submitButton.disabled = false;
+          setSyncPill(state.connected ? 'connected' : 'offline');
+        }
       });
 
       document.getElementById('formPay').addEventListener('submit', async (e) => {
@@ -4001,23 +4653,34 @@
         const stu = state.school.students?.[stuKey]; if (!stu) return;
         const rupees = Number(document.getElementById('payRupees').value);
         if (!Number.isSafeInteger(rupees * 100) || !Number.isInteger(rupees) || rupees <= 0) { showToast('Enter a positive whole-rupee amount.', 'error'); return; }
+        const due = Number(stu.feeBalance ?? 0);
+        if (!Number.isFinite(due) || due < 0) return showToast('Review this student’s stored fee balance before recording a payment.', 'error');
+        const entryType = document.getElementById('payType').value || 'PAYMENT';
+        if (entryType === 'WAIVER' && rupees > due) return showToast('A waiver cannot exceed the current outstanding balance.', 'error');
+        if (entryType === 'PAYMENT' && rupees > due &&
+            !window.confirm(`Payment is ${formatINR(rupees - due)} more than the current dues. The extra will count as paid, but will not automatically credit future monthly bills. Continue?`)) return;
         const btn = document.getElementById('btnPaySubmit');
         btn.disabled = true; setSyncPill('syncing');
         try {
-          const entryType = document.getElementById('payType').value || 'PAYMENT';
           const payMode = document.getElementById('payMode').value || 'Cash';
           const payCat = document.getElementById('payCategory').value || 'Tuition';
           const notes = `[${payCat}${entryType === 'PAYMENT' ? ' • ' + payMode : ''}] ${document.getElementById('payNote').value.trim()}`.trim();
           const request = feeRequest(e.target, db, { type: entryType, mode: payMode, category: payCat, amountPaise: rupees * 100, notes });
-          const receiptNo = await postSchoolFee(db, state.schoolId, stuKey, request, state.user.uid, todayIST());
-          await writeAudit(entryType === 'WAIVER' ? 'RECORD_WAIVER' : 'RECORD_PAYMENT', stuKey, { receiptNo, rupees, payMode, payCat });
+          const receiptNo = await postSchoolFee(db, state.schoolId, stuKey, request, state.user.uid, todayIST(), founderWorkspace ? 'founder' : state.role);
+          scheduleAutoSheetSync();
           closeModal('modalPay'); showToast(`${entryType === 'WAIVER' ? 'Waiver' : 'Receipt'} ${receiptNo} recorded!`);
         } catch (err) { showToast(err.message, 'error'); } finally { btn.disabled = false; }
       });
       document.getElementById('formBulkFee').addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (state.role !== 'admin') return showToast('Only the Principal can change fees for an entire class.', 'error');
+        if (e.target.dataset.submitting === '1') return;
         const cls = document.getElementById('bulkFeeClass').value;
-        const amt = Math.max(0, Number(document.getElementById('bulkFeeAmt').value) || 0);
+        const feeInput = document.getElementById('bulkFeeAmt').value.trim();
+        const amt = Number(feeInput);
+        if (!feeInput || !Number.isSafeInteger(amt) || amt < 0) {
+          return showToast('Enter a valid non-negative whole-rupee monthly fee.', 'error');
+        }
         const patch = {};
         let count = 0;
         toArr(state.school.students).forEach((st) => {
@@ -4027,6 +4690,10 @@
           }
         });
         if (!count) { showToast(`No active students in Class ${cls}.`, 'info'); return; }
+        if (amt === 0 && !window.confirm(`Set the monthly tuition fee to ₹0 for all ${count} active students in Class ${cls}?`)) return;
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         setSyncPill('syncing');
         try {
           await update(ref(db, `schools_platform_v1/schools/${state.schoolId}`), patch);
@@ -4034,10 +4701,17 @@
           closeModal('modalBulkFee');
           showToast(`Updated monthly fee to ${formatINR(amt)} for ${count} students!`);
         } catch (err) { showToast(err.message, 'error'); }
+        finally {
+          e.target.dataset.submitting = '';
+          if (submitButton) submitButton.disabled = false;
+          setSyncPill(state.connected ? 'connected' : 'offline');
+        }
       });
 
       document.getElementById('formBillMonth').addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (state.role !== 'admin') return showToast('Only the Principal can bill the whole school for a month.', 'error');
+        if (e.target.dataset.submitting === '1') return;
         const monthKey = document.getElementById('billMonthInput').value;
         if (!monthKey) return;
         if (state.school.billedMonths?.[monthKey]) {
@@ -4046,24 +4720,56 @@
         }
         const patch = {};
         let count = 0;
-        toArr(state.school.students).forEach((st) => {
-          if (st.status === 'Left') return;
-          const addAmt = (Number(st.monthlyFee) || 0) + (Number(st.transportFee) || 0);
-          if (addAmt <= 0) return;
+        for (const st of toArr(state.school.students)) {
+          if (st.status === 'Left') continue;
+          const tuition = Number(st.monthlyFee ?? 0);
+          const transport = Number(st.transportFee ?? 0);
+          const tuitionPaise = Math.round(tuition * 100);
+          const transportPaise = Math.round(transport * 100);
+          if (![tuition, transport].every(v => Number.isFinite(v) && v >= 0) ||
+              !Number.isSafeInteger(tuitionPaise) || !Number.isSafeInteger(transportPaise) ||
+              Math.abs(tuition * 100 - tuitionPaise) > 1e-6 ||
+              Math.abs(transport * 100 - transportPaise) > 1e-6 ||
+              !Number.isSafeInteger(tuitionPaise + transportPaise)) {
+            return showToast(`Billing stopped: invalid tuition or transport fee for ${st.name || st._key}. Correct the student fee first.`, 'error');
+          }
+          const addAmt = (tuitionPaise + transportPaise) / 100;
+          if (addAmt <= 0) continue;
           const nextBal = firebase.database.ServerValue.increment(addAmt);
           patch[`students/${st._key}/feeBalance`] = nextBal;
           patch[`students/${st._key}/feeStatus`] = 'Pending';
           count++;
-        });
+        }
         if (!count) { showToast('No active students have monthly/transport fees set.', 'info'); return; }
         patch[`billedMonths/${monthKey}`] = { billedAt: todayIST(), billedBy: state.user.uid, count };
+        e.target.dataset.submitting = '1';
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         setSyncPill('syncing');
         try {
+          const billedNow = await get(ref(db, `schools_platform_v1/schools/${state.schoolId}/billedMonths/${monthKey}`));
+          if (billedNow.exists()) return showToast(`Month ${monthKey} was already billed by another session. No additional charges saved.`, 'error');
           await update(ref(db, `schools_platform_v1/schools/${state.schoolId}`), patch);
           await writeAudit('BILL_MONTH', monthKey, { count });
           closeModal('modalBillMonth');
           showToast(`Billed ${monthKey} for ${count} active students!`);
-        } catch (err) { showToast(err.message, 'error'); }
+        } catch (err) {
+          if (err.code === 'PERMISSION_DENIED') {
+            try {
+              const billedAfterConflict = await get(ref(db, `schools_platform_v1/schools/${state.schoolId}/billedMonths/${monthKey}`));
+              if (billedAfterConflict.exists()) {
+                showToast(`Month ${monthKey} was billed by another session. No duplicate charges saved.`, 'error');
+                return;
+              }
+            } catch (_) { /* Keep the original failure when the marker cannot be read. */ }
+          }
+          showToast(err.message, 'error');
+        }
+        finally {
+          e.target.dataset.submitting = '';
+          if (submitButton) submitButton.disabled = false;
+          setSyncPill(state.connected ? 'connected' : 'offline');
+        }
       });
 
       document.getElementById('formVoid').addEventListener('submit', async (e) => {
@@ -4080,8 +4786,8 @@
           const rupees = paise / 100;
           const request = { id: 'rev_' + originalId, originalId, type: 'REVERSAL', receiptNo: 'REV-' + origRcp,
             amountPaise: paise, notes: `Reversal of ${origRcp}: ${reason}` };
-          await postSchoolFee(db, state.schoolId, stuKey, request, state.user.uid, todayIST());
-          await writeAudit('VOID_RECEIPT', stuKey, { origRcp, rupees, reason });
+          await postSchoolFee(db, state.schoolId, stuKey, request, state.user.uid, todayIST(), founderWorkspace ? 'founder' : state.role);
+          scheduleAutoSheetSync();
           closeModal('modalVoid');
           showToast(`Reversed ${origRcp} and updated the student balance.`);
         } catch (err) { showToast(err.message, 'error'); }
@@ -4244,3 +4950,4 @@
   </script>
 </body>
 </html>
+

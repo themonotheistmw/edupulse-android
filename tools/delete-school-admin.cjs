@@ -50,8 +50,16 @@ async function main() {
     try { await auditRef.set(started); }
     catch (error) { await requestRef.child('status').set('pending'); throw error; }
     try {
+      // Remove authorization before deleting Auth: previously minted ID tokens
+      // can remain valid briefly even after an Authentication account is deleted.
+      const roleRemoval = await db.ref(`user_roles/${targetUid}`).transaction(current => {
+        if (!current || current.role !== 'admin' || current.schoolId !== schoolId ||
+            JSON.stringify(current) !== JSON.stringify(role)) return;
+        return null;
+      }, undefined, false);
+      if (!roleRemoval.committed) throw new Error('Role changed during deletion; nothing was removed.');
+      await auth.revokeRefreshTokens(targetUid);
       await auth.deleteUser(targetUid);
-      await db.ref(`user_roles/${targetUid}`).remove();
       // Only the target account's encrypted credential is removed; the vault remains intact.
       await db.ref(`founder_credential_vault_v2/${founderUid}/entries/${targetUid}`).remove();
       const completedAt = Date.now();

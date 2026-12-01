@@ -2,18 +2,18 @@
 <html lang="en" class="h-full">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>EduPulse — Founder Manager Portal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+          fontFamily: { sans: ['Outfit', 'system-ui', 'sans-serif'] }
         }
       }
     };
@@ -22,14 +22,95 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     .hidden { display: none; }
-    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body { font-family: 'Outfit', system-ui, -apple-system, sans-serif; min-width: 0; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    #loginScreen, #appShell { min-height: 100vh; min-height: 100dvh; }
+    #sidebar { height: 100vh; height: 100dvh; }
+    #mainContent { min-width: 0; overflow-wrap: break-word; }
+    #mainContent .grid > * { min-width: 0; }
+    #mainContent .overflow-x-auto { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+    button, a, input, select, textarea { touch-action: manipulation; }
+    :is(button, a, input, select, textarea):focus-visible { outline: 2px solid #D4AF37; outline-offset: 2px; }
+    #btnOpenSidebar, #btnCloseSidebar, #btnHeaderTheme, #btnLogout, #btnLoginTheme, [role="dialog"] [data-close] { min-height: 44px; min-width: 44px; }
+    .nav-btn { min-height: 44px; }
+    #mainContent button { min-height: 40px; }
+    #mainContent :is(input:not([type="checkbox"]), select, textarea) { min-height: 44px; }
+    #mainContent :is(input:not([type="checkbox"]), select, textarea) { max-width: 100%; }
+    #mainContent .overflow-x-auto { scrollbar-width: thin; }
+    #sidebarNav .nav-btn { text-align: left; }
+    #sidebarNav .nav-btn:focus-visible { outline-offset: -2px; }
+    #sidebarBackdrop { touch-action: none; }
+    [role="dialog"][id^="modal"] { overflow-y: auto; overscroll-behavior: contain; }
+    [role="dialog"][id^="modal"] > div:first-child { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
+    [role="dialog"][id^="modal"] { box-sizing: border-box; max-width: 100vw; max-height: 100dvh; overflow-x: hidden; }
+    [role="dialog"][id^="modal"] > div:first-child { box-sizing: border-box; min-width: 0; max-width: min(100%, 36rem); overflow-x: hidden; overflow-wrap: anywhere; }
+    [role="dialog"][id^="modal"] :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+    #recordEditor { max-width: min(26rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; }
+    #recordEditor::backdrop { background: rgba(11, 31, 58, .62); }
+    @media (max-width: 639px) {
+      [role="dialog"][id^="modal"] { align-items: flex-start; padding: max(.5rem, env(safe-area-inset-top)) .5rem max(.5rem, env(safe-area-inset-bottom)); }
+      [role="dialog"][id^="modal"] > div:first-child { width: 100%; max-height: calc(100dvh - 1rem); margin: auto; padding: .875rem; border-radius: 1rem; }
+      [role="dialog"][id^="modal"] :is(button, input, select, textarea) { min-height: 44px; }
+      #recordEditor { width: calc(100vw - 1rem); max-width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); padding: .875rem; }
+      #mainContent .grid { min-width: 0; }
+      #mainContent :is(h1, h2, h3) { overflow-wrap: anywhere; }
+      #mainContent :is(button, a) { overflow-wrap: anywhere; }
+      #sidebar { width: min(18rem, calc(100vw - 2rem)); }
+      #loginScreen > div > div:first-child, #loginScreen form { padding: 1.25rem; }
+      #mainContent { padding: .875rem; }
+      [role="dialog"][id^="modal"] > div:first-child { padding: 1.125rem; }
+    }
+    @media (max-width: 410px) {
+      #liveStatusPill { padding: .5rem; }
+      #liveStatusText { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      #headerTitle { font-size: .875rem; }
+    }
+    /* Stitch-informed mobile form controls: visual comfort without changing school workflows. */
+    .login-role-pill { min-height: 56px; font-size: 12px; line-height: 1.35; padding-inline: .375rem; overflow-wrap: anywhere; }
+    #formFounderLogin :is(input, button[type="submit"]) { min-height: 48px; }
+    [role="dialog"][id^="modal"] > div:first-child {
+      max-height: min(calc(100dvh - 1rem), calc(var(--ep-visual-height, 100dvh) - 1rem));
+      scrollbar-gutter: stable;
+    }
+    [role="dialog"][id^="modal"] :is(input, select, textarea):focus-visible {
+      outline: 2px solid #B58A37; outline-offset: 1px;
+    }
+    @media (max-width: 639px) {
+      [role="dialog"][id^="modal"] {
+        max-height: var(--ep-visual-height, 100dvh);
+        padding-inline: .75rem;
+      }
+      [role="dialog"][id^="modal"] > div:first-child {
+        max-width: 100%;
+        max-height: calc(var(--ep-visual-height, 100dvh) - 1rem);
+        padding: 1rem;
+      }
+      [role="dialog"][id^="modal"] :is(button, input, select, textarea) { font-size: max(16px, 1rem); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+    }
     .oxford-bg { background: linear-gradient(135deg, #07152B 0%, #0E2749 55%, #091B36 100%); }
     .oxford-card { border: 1.5px solid rgba(212, 175, 55, 0.45); }
     .oxford-btn { background: #0B1F3A; color: #F9E6A7; border: 1px solid #D4AF37; }
     .oxford-btn:hover { background: #132F57; }
+    .oxford-btn:active { transform: translateY(1px); }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 9999px; }
   </style>
+  <script>
+    // Android keyboards reduce the visual viewport before all WebView layouts reflow.
+    (() => {
+      const updateVisibleHeight = () => {
+        if (!window.visualViewport) return;
+        document.documentElement.style.setProperty('--ep-visual-height', Math.round(window.visualViewport.height) + 'px');
+      };
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', updateVisibleHeight);
+        updateVisibleHeight();
+      }
+    })();
+  </script>
 </head>
 <body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
 
@@ -45,7 +126,7 @@
             <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center font-extrabold text-lg">EP</div>
             <div>
               <h1 class="text-lg font-extrabold tracking-tight">EduPulse Founder</h1>
-              <p class="text-xs text-[#F5D77F]">Private Multi-School Control • v3.2.7</p>
+              <p class="text-xs text-[#F5D77F]">Private Multi-School Control • v3.2.9</p>
             </div>
           </div>
           <button id="btnLoginTheme" type="button" aria-label="Toggle theme" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition">
@@ -60,7 +141,7 @@
 
         <div>
           <label for="founderEmail" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Founder Email</label>
-          <input id="founderEmail" type="email" required autocomplete="username" placeholder="Enter founder email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
+          <input id="founderEmail" type="email" inputmode="email" spellcheck="false" required autocomplete="username" placeholder="Enter founder email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
         <div>
@@ -68,7 +149,7 @@
           <input id="founderPassword" type="password" required autocomplete="current-password" placeholder="Enter password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
-        <button id="btnLoginSubmit" type="submit" class="w-full py-3 rounded-xl oxford-btn font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition">
+        <button id="btnLoginSubmit" type="submit" class="w-full min-h-12 py-3 rounded-xl oxford-btn font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition">
           <i data-lucide="shield-check" class="w-4 h-4"></i>
           <span>Sign In Securely</span>
         </button>
@@ -175,7 +256,7 @@
       <button type="submit" class="oxford-btn px-4 py-2 rounded-lg">Save</button>
     </form>
   </dialog>
-  <div id="modalConfirm" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalConfirm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
       <h3 id="confirmTitle" class="text-base font-bold">Confirm Action</h3>
       <p id="confirmMessage" class="text-sm text-slate-600 dark:text-slate-300"></p>
@@ -187,17 +268,17 @@
   </div>
 
   <!-- ===================== MODAL: ADD / EDIT STUDENT ===================== -->
-  <div id="modalStudent" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalStudent" role="dialog" aria-modal="true" aria-labelledby="modalStudentTitle" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h3 id="modalStudentTitle" class="text-base font-bold">Add Student</h3>
-        <button type="button" data-close="modalStudent" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close="modalStudent" aria-label="Close student editor" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formStudent" class="space-y-3.5">
         <input type="hidden" id="stuEditId" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label for="stuAdmNo" class="block text-xs font-semibold text-slate-500 mb-1">Admission No *</label>
+            <label for="stuAdmNo" class="block text-xs font-semibold text-slate-500 mb-1">Admission No (optional until assigned)</label>
             <input id="stuAdmNo" type="text" placeholder="Admission number (if assigned)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
@@ -234,14 +315,14 @@
   </div>
 
   <!-- ===================== MODAL: RECORD FEE PAYMENT ===================== -->
-  <div id="modalPayment" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+  <div id="modalPayment" role="dialog" aria-modal="true" aria-label="Record fee payment" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-base font-bold">Record Fee Payment</h3>
           <p id="payStudentLabel" class="text-xs text-slate-500"></p>
         </div>
-        <button type="button" data-close="modalPayment" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close="modalPayment" aria-label="Close payment form" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="formPayment" class="space-y-3.5">
         <input type="hidden" id="payStudentId" />
@@ -375,6 +456,42 @@
       return d.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' IST';
     }
 
+    function admissionIndexKey(number) {
+      // Match the parent-login email identifier so punctuation variants cannot share a login.
+      return String(number || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+    }
+
+    async function reserveAdmissionNumber(schoolId, number, studentId) {
+      const key = admissionIndexKey(number);
+      if (String(number || '').trim() && !key) throw Error('Admission number must contain letters or digits for a parent login.');
+      if (!key) return '';
+      const result = await ref(db, `schools_platform_v1/schools/${schoolId}/admissionNumberIndex/${key}`).transaction(
+        current => current && current !== studentId ? undefined : studentId, undefined, false);
+      if (!result.committed) throw Error('Admission number is reserved for another student. No student changes saved.');
+      return key;
+    }
+
+    async function releaseOldAdmissionNumber(schoolId, previous, studentId, newKey) {
+      const key = admissionIndexKey(previous);
+      if (key && key !== newKey) {
+        await ref(db, `schools_platform_v1/schools/${schoolId}/admissionNumberIndex/${key}`).transaction(
+          current => current === studentId ? null : undefined, undefined, false);
+      }
+    }
+
+    function linkedParentRole(roles, schoolId, studentId, previousAdmission) {
+      const key = admissionIndexKey(previousAdmission);
+      return Object.values(roles || {}).some((role) => role?.role === 'parent' && role.schoolId === schoolId &&
+        (role.studentId === studentId || (!role.studentId && key && admissionIndexKey(role.admNo) === key)));
+    }
+
+    async function assertNoLinkedParentLogin(schoolId, studentId, previousAdmission) {
+      const snapshot = await get(ref(db, 'user_roles').orderByChild('schoolId').equalTo(schoolId));
+      if (linkedParentRole(snapshot.val(), schoolId, studentId, previousAdmission)) {
+        throw Error('This student has a parent login. Its Firebase Authentication identity must be reviewed before changing the admission number or removing the student. No changes saved.');
+      }
+    }
+
     function formatINR(num) {
       return '₹' + (Number(num) || 0).toLocaleString('en-IN');
     }
@@ -433,14 +550,74 @@
       if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
     }
 
+    const modalReturnFocus = new Map();
     function openModal(id) {
       const el = document.getElementById(id);
-      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); refreshIcons(); }
+      if (el) {
+        if (el.classList.contains('hidden')) modalReturnFocus.set(id, document.activeElement);
+        el.classList.remove('hidden'); el.classList.add('flex'); refreshIcons();
+        el.querySelector('input:not([type="hidden"]), select, button')?.focus();
+      }
     }
 
     function closeModal(id) {
       const el = document.getElementById(id);
       if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+      const previous = modalReturnFocus.get(id);
+      modalReturnFocus.delete(id);
+      if (previous?.isConnected) previous.focus();
+    }
+
+    function dismissFounderOverlay() {
+      const editor = document.getElementById('recordEditor');
+      if (editor?.open) { editor.close(); return true; }
+      for (const id of ['modalConfirm', 'modalPayment', 'modalStudent']) {
+        const modal = document.getElementById(id);
+        if (modal && !modal.classList.contains('hidden')) {
+          closeModal(id);
+          if (id === 'modalConfirm') state.confirmCb = null;
+          return true;
+        }
+      }
+      const backdrop = document.getElementById('sidebarBackdrop');
+      if (backdrop && !backdrop.classList.contains('hidden')) {
+        document.getElementById('sidebar')?.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+        return true;
+      }
+      return false;
+    }
+
+    window.handleAndroidBack = function () {
+      if (dismissFounderOverlay()) return true;
+      if (state.activeTab !== 'overview') {
+        state.activeTab = 'overview';
+        renderActiveView();
+        return true;
+      }
+      return false;
+    };
+    function trapFounderModalTab(event) {
+      if (event.key !== 'Tab') return;
+      const visible = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+        .filter(el => !el.classList.contains('hidden'));
+      const modal = visible[visible.length - 1];
+      if (!modal) return;
+      const focusables = [...modal.querySelectorAll('button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), a[href]')]
+        .filter(el => el.getClientRects().length > 0);
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (!modal.contains(document.activeElement) || (event.shiftKey && document.activeElement === first)) {
+        (event.shiftKey ? last : first).focus(); event.preventDefault();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        first.focus(); event.preventDefault();
+      }
+    }
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && dismissFounderOverlay()) event.preventDefault();
+        trapFounderModalTab(event);
+      });
     }
 
     function confirmAction(title, message, cb) {
@@ -501,10 +678,14 @@
       };
       try {
         await fetch(cfg.webhookUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
-      } catch {}
+        return { requestSent: true, deliveryConfirmed: false };
+      } catch (error) {
+        showSyncError(`Google Sheets webhook request failed for ${code}: ${error.message}. Check the destination sheet.`);
+        return { requestSent: false, deliveryConfirmed: false };
+      }
     }
 
-    async function writeAudit(schoolCode, action, target, details = {}) {
+    async function writeAudit(schoolCode, action, target, details = {}, required = false) {
       if (!state.user || !schoolCode) return;
       try {
         await push(ref(db, `schools_platform_v1/schools/${schoolCode}/auditLogs`), {
@@ -516,8 +697,12 @@
           details,
           recordedAt: serverTimestamp()
         });
-      } catch {}
-      scheduleAutoSheetSync(schoolCode);
+      } catch (error) {
+        if (required) throw error;
+        showSyncError(`A school change may have been saved, but its audit entry could not be recorded: ${error.message}`);
+      } finally {
+        scheduleAutoSheetSync(schoolCode);
+      }
     }
 
     // ===================== REAL-TIME SUBSCRIPTIONS =====================
@@ -1013,9 +1198,16 @@
         confirmAction('Remove Student', `Remove ${s?.name || key} from ${code}?`, async () => {
           setSyncState('syncing');
           try {
-            await remove(ref(db, `schools_platform_v1/schools/${code}/students/${key}`));
+            const studentRef = ref(db, `schools_platform_v1/schools/${code}/students/${key}`);
+            const current = (await get(studentRef)).val();
+            if (!current) throw Error('Student record changed. Refresh before removing it.');
+            await assertNoLinkedParentLogin(code, key, current.admNo);
+            await remove(studentRef);
             await writeAudit(code, 'DELETE_STUDENT', key, { name: s?.name || '' });
-            showToast('Student removed.', 'info');
+            let cleanupFailed = false;
+            try { await releaseOldAdmissionNumber(code, current.admNo, key, ''); }
+            catch (_) { cleanupFailed = true; }
+            showToast(cleanupFailed ? 'Student removed, but its admission reservation needs Founder review.' : 'Student removed.', cleanupFailed ? 'error' : 'info');
           } catch (err) {
             showSyncError(err.message);
           }
@@ -1120,8 +1312,8 @@
         try {
           const request = { id:'rev_' + originalId, originalId, type:'REVERSAL', amountPaise:original.amountPaise,
             receiptNo:'REV-' + original.receiptNo, notes:reason.trim().slice(0,500) };
-          const reversalNo = await postSchoolFee(db, code, studentId, request, state.user.uid, todayIST());
-          await writeAudit(code, 'REVERSE_PAYMENT', studentId, { originalReceipt:original.receiptNo, reversalNo, reason:request.notes });
+          const reversalNo = await postSchoolFee(db, code, studentId, request, state.user.uid, todayIST(), 'founder');
+          scheduleAutoSheetSync(code);
           showToast('Receipt reversed. Record the correct payment if needed.');
         } catch (error) {
           showSyncError('Correction failed: ' + error.message);
@@ -1188,16 +1380,19 @@
         }
       });
 
-      body.querySelectorAll('[data-del-tt]').forEach((b) => b.addEventListener('click', async () => {
+      body.querySelectorAll('[data-del-tt]').forEach((b) => b.addEventListener('click', () => {
         const key = b.dataset.delTt;
-        setSyncState('syncing');
-        try {
-          await remove(ref(db, `schools_platform_v1/schools/${code}/timetable/${key}`));
-          await writeAudit(code, 'DELETE_TIMETABLE', key);
-          showToast('Timetable entry removed.', 'info');
-        } catch (err) {
-          showSyncError(err.message);
-        }
+        const entry = timetable.find((t) => t._key === key);
+        confirmAction('Remove Timetable Period', `Remove ${entry?.subject || 'this period'} for Class ${entry?.className || '—'} (${entry?.day || ''} ${entry?.period || ''})? This cannot be undone.`, async () => {
+          setSyncState('syncing');
+          try {
+            await remove(ref(db, `schools_platform_v1/schools/${code}/timetable/${key}`));
+            await writeAudit(code, 'DELETE_TIMETABLE', key);
+            showToast('Timetable entry removed.', 'info');
+          } catch (err) {
+            showSyncError(err.message);
+          }
+        });
       }));
     }
 
@@ -1222,16 +1417,19 @@
         </div>
       `;
 
-      body.querySelectorAll('[data-del-diary]').forEach((b) => b.addEventListener('click', async () => {
+      body.querySelectorAll('[data-del-diary]').forEach((b) => b.addEventListener('click', () => {
         const key = b.dataset.delDiary;
-        setSyncState('syncing');
-        try {
-          await remove(ref(db, `schools_platform_v1/schools/${code}/diaries/${key}`));
-          await writeAudit(code, 'DELETE_DIARY', key);
-          showToast('Diary entry deleted.', 'info');
-        } catch (err) {
-          showSyncError(err.message);
-        }
+        const diary = diaries.find((d) => d._key === key);
+        confirmAction('Delete Diary Entry', `Delete ${diary?.subject || 'this diary entry'} for Class ${diary?.className || '—'} on ${diary?.date || 'the selected date'}? This cannot be undone.`, async () => {
+          setSyncState('syncing');
+          try {
+            await remove(ref(db, `schools_platform_v1/schools/${code}/diaries/${key}`));
+            await writeAudit(code, 'DELETE_DIARY', key);
+            showToast('Diary entry deleted.', 'info');
+          } catch (err) {
+            showSyncError(err.message);
+          }
+        });
       }));
     }
 
@@ -1249,22 +1447,56 @@
       if (founderAccess.val() !== true) {
         throw Error('Founder verification failed. No Authentication account was created.');
       }
+      // A paused or removed school must not receive newly issued Auth logins.
+      const schoolAccess = await get(ref(db, 'schools_platform_v1/schools/' + roleRecord.schoolId));
+      if (!schoolAccess.exists() || schoolAccess.val()?.status === 'Paused') {
+        throw Error('The selected school is missing or paused. No Authentication account was created.');
+      }
+      if (roleRecord.role === 'parent') {
+        const admissionKey = admissionIndexKey(roleRecord.admNo);
+        if (!roleRecord.studentId || !admissionKey) {
+          throw Error('Select a valid student and admission number before creating a parent login.');
+        }
+        const linkedStudent = await get(ref(db, `schools_platform_v1/schools/${roleRecord.schoolId}/students/${roleRecord.studentId}`));
+        const student = linkedStudent.val();
+        if (!linkedStudent.exists() || student.status === 'Left' || admissionIndexKey(student.admNo) !== admissionKey) {
+          throw Error('Student record or admission number changed. No parent Authentication account was created.');
+        }
+      }
       const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:';
       const key = '?key=' + encodeURIComponent(firebaseConfig.apiKey);
       const request = (operation, body) => fetch(endpoint + operation + key, {
         method: 'POST', headers: { 'Content-Type':'application/json' }, body: JSON.stringify(body)
       });
-      const response = await request('signUp', { email, password, returnSecureToken:true });
-      const account = await response.json();
+      let response, account;
+      try {
+        response = await request('signUp', { email, password, returnSecureToken:true });
+        account = await response.json();
+      } catch (_) {
+        // An interrupted response may hide a successful Authentication creation.
+        throw Error('Authentication creation status is unknown for ' + email + '. Inspect the Auth account before retrying; no role was assigned by this attempt.');
+      }
       if (!response.ok || !account.localId || !account.idToken) {
+        if (!account.error?.message) throw Error('Authentication creation status is unknown for ' + email + '. Inspect the Auth account before retrying; no role was assigned by this attempt.');
         const error = new Error(account.error?.message || 'Account creation could not be confirmed.');
-        if (account.error?.message === 'EMAIL_EXISTS') error.code = 'auth/email-already-in-use';
+        if (account.error?.message === 'EMAIL_EXISTS') {
+          error.code = 'auth/email-already-in-use';
+          error.message = 'Existing Authentication account: no new role was granted. Use supervised recovery only after verifying its owner.';
+        }
         throw error;
       }
       try {
         await set(ref(db, 'user_roles/' + account.localId), roleRecord);
       } catch (error) {
-        // Only compensate a definitive denial. A lost acknowledgment may mean the role was saved.
+        // A lost acknowledgment may mean the role was saved. Verify before any compensation.
+        let savedRole;
+        try { savedRole = (await get(ref(db, 'user_roles/' + account.localId))).val(); }
+        catch (_) { throw Error('Role save status is unknown for UID ' + account.localId + '. Check Authentication and user_roles before retrying.'); }
+        if (savedRole && Object.entries(roleRecord).every(([key, value]) => key === 'assignedAt' || savedRole[key] === value)) {
+          return account.localId;
+        }
+        if (savedRole) throw Error('A different role exists for UID ' + account.localId + '. Stop and inspect before retrying.');
+        // Delete only this newly issued Auth account when a denial is definitive and the role is confirmed absent.
         if (/permission.denied/i.test(error.code || error.message)) {
           const removed = await request('delete', { idToken:account.idToken }).catch(() => null);
           if (removed?.ok) throw Error('Role assignment was denied. The newly created login was removed.');
@@ -1272,6 +1504,20 @@
         throw Error('Check Firebase Authentication and the role for UID ' + account.localId + ' before retrying.');
       }
       return account.localId;
+    }
+
+    async function storeIssuedLoginPasscode(uid, passcode, issuingUid) {
+      if (state.user?.uid !== issuingUid || auth.currentUser?.uid !== issuingUid) {
+        return { saved:false, reason:'session_changed' };
+      }
+      state.issuedPasscodes[uid] = { passcode };
+      try {
+        await state.credentialVault.save(uid, passcode);
+        return { saved:true };
+      } catch (_) {
+        // The Auth account and role already exist. Never report this as a failed creation.
+        return { saved:false, reason:'vault_failed' };
+      }
     }
 
     async function ensureFounderVault() {
@@ -1364,7 +1610,7 @@
                     <tr>
                       <td class="py-3 px-4 font-mono text-xs font-bold text-emerald-600">${esc(r.schoolId || '—')}</td>
                       <td class="py-3 px-4 uppercase text-xs font-bold">${esc(r.role || '—')}</td>
-                      <td class="py-3 px-4 text-xs font-semibold">${esc(r.admNo || r.displayName || 'School Admin')}<p class="font-mono text-[10px] text-slate-500 mt-1">${esc(r.loginEmail || buildAuthEmail(r.role, r.schoolId, r.role === 'admin' ? '' : (r.admNo || r.displayName || '')))}</p></td>
+                      <td class="py-3 px-4 text-xs font-semibold">${esc(r.admNo || r.displayName || 'School Admin')}<p class="font-mono text-[10px] text-slate-500 mt-1">${r.loginEmail ? esc(r.loginEmail) : 'Auth email not verified — reconcile before sharing credentials'}</p></td>
                       <td class="py-3 px-4 font-mono text-xs">
                         ${pin ? `
                           <span class="font-extrabold text-emerald-700 dark:text-emerald-300">${shown ? esc(pin) : '••••••'}</span>
@@ -1377,7 +1623,7 @@
                         <button type="button" data-save-pin="${esc(r.uid)}" class="text-xs font-semibold text-blue-600 hover:underline">Save PIN</button>
 
                         ${r.role === 'admin' ? `<button type="button" data-delete-admin="${esc(r.uid)}" class="text-xs font-semibold text-rose-700 hover:underline">Permanent Delete Request</button>` : ''}
-                        <button type="button" data-revoke-uid="${esc(r.uid)}" class="text-xs font-semibold text-rose-600 hover:underline">Revoke</button>
+                        ${r.role !== 'founder' ? `<button type="button" data-revoke-uid="${esc(r.uid)}" class="text-xs font-semibold text-rose-600 hover:underline">Revoke</button>` : ''}
                       </td>
                     </tr>`;
                   }).join('')}
@@ -1401,28 +1647,41 @@
         const cls = document.getElementById('bulkClass')?.value || 'ALL';
         const statusEl = document.getElementById('bulkStatusLine');
         const btn = document.getElementById('btnBulkGen');
+        if (state.isBulkGenerating || btn.dataset.bulkPending === 'true') return;
         if (!schoolId) { showToast('Select a school first.', 'error'); return; }
+        btn.dataset.bulkPending = 'true';
+        try {
         if (!await ensureFounderVault()) return;
         const sc = state.schools[schoolId];
-        const students = toArray(sc?.students).filter((s) => s.status !== 'Left' && s.admNo && (cls === 'ALL' || s.className === cls));
+        const allStudents = toArray(sc?.students);
+        const numberCounts = new Map();
+        allStudents.forEach((s) => {
+          const numberKey = admissionIndexKey(s.admNo);
+          if (numberKey) numberCounts.set(numberKey, (numberCounts.get(numberKey) || 0) + 1);
+        });
+        const students = allStudents.filter((s) => s.status !== 'Left' && s.admNo && (cls === 'ALL' || s.className === cls));
         if (!students.length) { showToast('No active students with Admission No found in this selection.', 'error'); return; }
 
         const existingByStu = new Set();
         Object.values(state.userRoles || {}).forEach((r) => {
           if (r && r.schoolId === schoolId && r.role === 'parent') {
             if (r.studentId) existingByStu.add(r.studentId);
-            if (r.admNo) existingByStu.add(String(r.admNo).trim().toLowerCase());
+            if (r.admNo) existingByStu.add(admissionIndexKey(r.admNo));
           }
         });
-        const targets = students.filter((s) => !existingByStu.has(s._key) && !existingByStu.has(String(s.admNo).trim().toLowerCase()));
-        if (!targets.length) { showToast('All students in this selection already have parent logins!', 'info'); return; }
+        const duplicates = students.filter((s) => numberCounts.get(admissionIndexKey(s.admNo)) > 1);
+        const targets = students.filter((s) => numberCounts.get(admissionIndexKey(s.admNo)) === 1 && !existingByStu.has(s._key) && !existingByStu.has(admissionIndexKey(s.admNo)));
+        if (!targets.length) {
+          showToast(duplicates.length ? `${duplicates.length} students have duplicate admission numbers. Resolve duplicates before creating their parent logins.` : 'All students in this selection already have parent logins!', duplicates.length ? 'error' : 'info');
+          return;
+        }
 
         state.isBulkGenerating = true;
         btn.disabled = true;
         btn.textContent = 'Generating...';
         statusEl.classList.remove('hidden');
         let created = 0, skipped = 0;
-        const failures = [];
+        const failures = duplicates.map((s) => `${s.name}: duplicate admission number`);
         const issuingUid = state.user.uid;
         try {
           for (let i = 0; i < targets.length && state.user?.uid === issuingUid; i++) {
@@ -1431,16 +1690,28 @@
             const passcode = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
             const authEmail = buildAuthEmail('parent', schoolId, String(s.admNo).trim());
             try {
+              await reserveAdmissionNumber(schoolId, String(s.admNo).trim(), s._key);
               const newUid = await issueSchoolLogin(authEmail, passcode, { role:'parent', schoolId, studentId:s._key, admNo:String(s.admNo).trim(), assignedAt:serverTimestamp() });
-              if (state.user?.uid === issuingUid) { state.issuedPasscodes[newUid] = { passcode }; await state.credentialVault.save(newUid,passcode); }
+              // Auth and role are already committed; a vault failure is not an account-creation failure.
               created++;
+              if (state.user?.uid === issuingUid) {
+                state.issuedPasscodes[newUid] = { passcode };
+                try { await state.credentialVault.save(newUid,passcode); }
+                catch (_) {
+                  failures.push(s.name + ': Login created, but PIN vault save failed; copy the PIN now.');
+                  window.prompt('Parent login CREATED, but its PIN could not be saved. Copy before closing this page:', `Email: ${authEmail}\nPIN: ${passcode}`);
+                }
+              } else {
+                failures.push(s.name + ': Login created after Founder session changed; password recovery is required.');
+              }
              } catch (error) {
               if (error.code === 'auth/email-already-in-use') skipped++;
               else failures.push(s.name + ': ' + error.message);
             }
           }
-          await writeAudit(schoolId, 'BULK_CREATE_PARENTS', cls, { created, skipped, failed:failures.length });
-          showToast(`Created ${created} parent logins. ${failures.length} need review.`);
+          try { await writeAudit(schoolId, 'BULK_CREATE_PARENTS', cls, { created, skipped, failed:failures.length }); }
+          catch (_) { failures.push('Audit record could not be saved; inspect created accounts, do not regenerate.'); }
+          showToast(`Created ${created} parent logins. ${failures.length} need review.`, failures.length ? 'error' : undefined);
         } finally {
           state.isBulkGenerating = false;
           renderActiveView();
@@ -1450,6 +1721,7 @@
             refreshedStatus.textContent = `Done! Created ${created} parent logins${skipped ? ` (${skipped} already existed in Auth)` : ''}. Tap "Print / Copy Slips" below. ${failures.join('; ')}`;
           }
         }
+        } finally { delete btn.dataset.bulkPending; }
       });
 
       document.getElementById('btnPrintSlips')?.addEventListener('click', () => {
@@ -1538,6 +1810,7 @@
         const issuingUid = state.user.uid;
         const passcode = document.getElementById('rolePasscode').value.trim();
         const btn = document.getElementById('btnCreateLogin');
+        if (btn.dataset.issuing === 'true') return;
 
         if (!schoolId || !/^\d{6,12}$/.test(passcode)) {
           showToast('Enter a numeric PIN containing 6–12 digits.', 'error');
@@ -1547,25 +1820,33 @@
           showToast(role === 'parent' ? 'Enter exact Admission No.' : 'Enter Administrator / Teacher / Accountant Name.', 'error');
           return;
         }
+        if (!slugify(identifier)) {
+          showToast('The login identifier must contain at least one letter or digit.', 'error');
+          return;
+        }
 
         let linkedStudentId = '';
         if (role === 'parent') {
           const sc = state.schools[schoolId];
-          const match = toArray(sc?.students).find((s) => String(s.admNo || '').trim().toLowerCase() === identifier.toLowerCase());
-          if (!match) {
-            showToast(`No student with Admission No "${identifier}" found in ${schoolId}. Add the student first.`, 'error');
+          const matches = toArray(sc?.students).filter((s) => s.admNo && admissionIndexKey(s.admNo) === admissionIndexKey(identifier));
+          if (matches.length !== 1) {
+            showToast(matches.length ? 'Duplicate admission number: resolve the ambiguity before creating a parent login.' : `No student with Admission No "${identifier}" found in ${schoolId}. Add the student first.`, 'error');
             return;
           }
-          linkedStudentId = match._key;
+          linkedStudentId = matches[0]._key;
         }
 
         const authEmail = buildAuthEmail(role, schoolId, identifier);
-        if (!await ensureFounderVault()) return;
+        if (role !== 'parent' && !window.confirm(`I have independently verified ${identifier} as the intended ${role} for ${schoolId}. Create a NEW login? Existing accounts require supervised recovery.`)) return;
+        // Reserve the submission synchronously, including while the vault is unlocking.
+        btn.dataset.issuing = 'true';
         btn.disabled = true;
         btn.textContent = 'Creating...';
-        setSyncState('syncing');
 
         try {
+          if (!await ensureFounderVault()) return;
+          setSyncState('syncing');
+          if (role === 'parent') await reserveAdmissionNumber(schoolId, identifier, linkedStudentId);
           const payload = { role, schoolId, loginEmail: authEmail, assignedAt: serverTimestamp() };
           if (role === 'parent') {
             payload.studentId = linkedStudentId;
@@ -1577,10 +1858,20 @@
           }
 
           const newUid = await issueSchoolLogin(authEmail, passcode, payload);
-          if (state.user?.uid === issuingUid) { state.issuedPasscodes[newUid] = { passcode }; await state.credentialVault.save(newUid,passcode); }
-          await writeAudit(schoolId, 'CREATE_LOGIN', newUid, { role, identifier: identifier || 'admin' });
+          const passcodeStatus = await storeIssuedLoginPasscode(newUid, passcode, issuingUid);
+          let auditFailed = false;
+          try { await writeAudit(schoolId, 'CREATE_LOGIN', newUid, { role, identifier: identifier || 'admin' }); }
+          catch (_) { auditFailed = true; }
           e.target.reset();
-          showToast(`Login created! Ready to sign in on the School App.`);
+          if (passcodeStatus.saved) {
+            if (!auditFailed) showToast('Login created! Ready to sign in on the School App.');
+          } else if (passcodeStatus.reason === 'vault_failed') {
+            window.prompt('Login CREATED, but the PIN vault could not save it. Copy these credentials now; do not create this login again:', `Email: ${authEmail}\nPIN: ${passcode}`);
+            showToast('Login created; PIN vault save failed. Verify the saved credentials before closing the Portal.', 'error');
+          } else {
+            showToast('Login created, but the Founder session changed. Verify this account before trying again.', 'error');
+          }
+          if (auditFailed) showToast('Login CREATED, but the audit record failed for UID ' + newUid + '. Inspect the account; do not create it again.', 'error');
         } catch (err) {
           if (err.code === 'auth/email-already-in-use') {
             showToast('This Auth account already exists. It may be missing its school role. Do not create a duplicate; use the supervised staff recovery tool in Cloud Shell.', 'error');
@@ -1588,6 +1879,7 @@
             showSyncError(err.message);
           }
         } finally {
+          delete btn.dataset.issuing;
           btn.disabled = false;
           btn.textContent = 'Create Login';
           if (state.connected) setSyncState('connected');
@@ -1603,12 +1895,14 @@
         const role = window.prompt('School access (admin, teacher, or accountant)', before.role)?.trim().toLowerCase();
         if (!role) return;
         if (!['admin', 'teacher', 'accountant'].includes(role)) return showToast('Choose admin, teacher, or accountant.', 'error');
-        const loginEmail = before.loginEmail || buildAuthEmail(before.role, before.schoolId, before.role === 'admin' ? '' : before.displayName);
+        // Firebase Auth email still encodes the original staff role. Switching
+        // only user_roles would lock the person out of every School login tab.
+        if (role !== before.role) return showToast('Role changes require a verified Authentication email migration; this editor only changes staff names. No access changed.', 'error');
         try {
           const target = ref(db, 'user_roles/' + uid);
           const result = await runTransaction(target, current => {
             if (!current || current.schoolId !== before.schoolId || current.role !== before.role || current.displayName !== before.displayName) return;
-            return {...current, loginEmail, displayName: name.trim(), role};
+            return {...current, displayName: name.trim(), role};
           });
           if (!result.committed) throw Error('This account changed. Reopen it and try again.');
           await writeAudit(before.schoolId, 'EDIT_STAFF_ACCESS', uid, {role});
@@ -1653,7 +1947,7 @@
         const uid = b.dataset.copyLogin;
         const r = state.userRoles?.[uid] || {};
         const v = state.issuedPasscodes?.[uid] || {};
-        const roleLabel = r.role === 'admin' ? 'Admin' : r.role === 'teacher' ? 'Teacher' : 'Student';
+        const roleLabel = {admin:'Admin',teacher:'Teacher',accountant:'Accountant',parent:'Parent'}[r.role] || 'School User';
         const lines = [`*EduPulse Login (${roleLabel})*`, `School Code: ${r.schoolId || ''}`];
         if (r.loginEmail && r.role !== 'parent') lines.push(`Login email: ${r.loginEmail}`);
         if (r.role === 'admin') lines.push(`Admin Name: ${r.displayName || ''}`);
@@ -1685,11 +1979,26 @@
       }));
       root.querySelectorAll('[data-revoke-uid]').forEach((b) => b.addEventListener('click', () => {
         const uid = b.dataset.revokeUid;
+        const before = state.userRoles?.[uid];
+        if (!before?.schoolId || before.role === 'founder' || uid === state.user?.uid) {
+          showToast('This account cannot be revoked here. Refresh the role list.', 'error');
+          return;
+        }
         confirmAction('Revoke Access', `Remove school access for UID ${uid}?`, async () => {
           setSyncState('syncing');
           try {
-            await remove(ref(db, `user_roles/${uid}`));
+            const result = await runTransaction(ref(db, `user_roles/${uid}`), current => {
+              if (!current || current.schoolId !== before.schoolId || current.role !== before.role ||
+                  current.loginEmail !== before.loginEmail) return;
+              return null;
+            });
+            if (!result.committed) throw Error('The account assignment changed. Refresh the role list before revoking.');
             delete state.issuedPasscodes[uid];
+            try { await writeAudit(before.schoolId, 'REVOKE_LOGIN', uid, { role:before.role }, true); }
+            catch (_) {
+              showToast('Access revoked, but the audit record could not be saved. Inspect the school audit log.', 'error');
+              return;
+            }
             showToast('Access revoked.', 'info');
           } catch (err) {
             showSyncError(err.message);
@@ -1712,7 +2021,7 @@
 
           <form id="sessionClose" class="p-5 space-y-3 oxford-card rounded-xl">
             <h3 class="font-bold">Review academic year</h3>
-            <p>Select a school above, then review its roster before submitting the year-end plan. Your Firebase operator applies it with tools/apply-session-close.cjs. Fee balances carry forward.</p>
+            <p>Select a school above, then review its roster before submitting the year-end plan. The Firebase operator first runs tools/apply-session-close.cjs in read-only preview mode; --apply creates and verifies a private backup before closing the year. Check backups with tools/verify-session-backup.cjs and keep them secure. Fee balances carry forward.</p>
             <label>Ending session <input name="ending" required placeholder="2026-27"></label>
             <label>New session <input name="next" required placeholder="2027-28"></label>
             <label>Last class offered <select name="last">${CLASSES.map(c => `<option ${c === (state.schools[state.selectedSchoolCode]?.terminalClass || '8th') ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
@@ -1721,8 +2030,8 @@
           </form>
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4 lg:col-span-2">
             <div>
-              <h3 class="text-base font-bold">Automatic Google Sheets Live Sync (Zero-Click)</h3>
-              <p class="text-xs text-slate-500 mt-0.5">When enabled, the app sends school data to the configured webhook after eligible updates. Check the destination sheet to confirm delivery.</p>
+              <h3 class="text-base font-bold">Automatic Google Sheets Webhook</h3>
+              <p class="text-xs text-slate-500 mt-0.5">After eligible changes, the app sends a request to your configured webhook. Browser security prevents confirming delivery, so always check the destination sheet before relying on exported records.</p>
             </div>
             <form id="formSheetAutoSync" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <select id="sheetCfgSchool" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold">
@@ -1812,8 +2121,9 @@
         try {
           const cfg = { enabled: true, webhookUrl, secret, updatedAt: serverTimestamp() };
           await set(ref(db, `schools_platform_v1/schools/${code}/sheetsSyncConfig`), cfg);
-          await pushSchoolToGoogleSheet(code, state.schools[code], cfg);
-          showToast(`Automatic Google Sheets sync enabled for ${code}!`);
+          const initialSync = await pushSchoolToGoogleSheet(code, state.schools[code], cfg);
+          if (initialSync.requestSent) showToast(`Auto-sync enabled for ${code}; delivery unconfirmed. Check the destination sheet.`, 'info');
+          else showToast(`Auto-sync enabled for ${code}, but the initial webhook request failed.`, 'error');
         } catch (err) { showSyncError(err.message); }
       });
       document.getElementById('formAppVersion')?.addEventListener('submit', async (e) => {
@@ -1857,16 +2167,22 @@
           state.activeTab = btn.dataset.tab;
           closeSidebar();
           renderActiveView();
+          window.scrollTo(0, 0);
         });
       });
 
       document.querySelectorAll('[data-close]').forEach((btn) => {
         btn.addEventListener('click', () => closeModal(btn.dataset.close));
       });
-      document.getElementById('btnConfirmCancel').addEventListener('click', () => closeModal('modalConfirm'));
+      document.getElementById('btnConfirmCancel').addEventListener('click', () => {
+        closeModal('modalConfirm');
+        state.confirmCb = null;
+      });
       document.getElementById('btnConfirmOk').addEventListener('click', async () => {
         closeModal('modalConfirm');
-        if (typeof state.confirmCb === 'function') await state.confirmCb();
+        const callback = state.confirmCb;
+        state.confirmCb = null;
+        if (typeof callback === 'function') await callback();
       });
 
       document.getElementById('btnLogout').addEventListener('click', async () => {
@@ -1879,7 +2195,9 @@
       document.getElementById('formFounderLogin').addEventListener('submit', async (e) => {
         e.preventDefault();
         const email = document.getElementById('founderEmail').value.trim();
-        const password = document.getElementById('founderPassword').value;
+        const passwordField = document.getElementById('founderPassword');
+        const password = passwordField.value;
+        passwordField.value = '';
         const errBox = document.getElementById('loginErrorBox');
         const btn = document.getElementById('btnLoginSubmit');
         errBox.classList.add('hidden');
@@ -1905,7 +2223,7 @@
         if (!sc) return;
         const editKey = document.getElementById('stuEditId').value;
         const admNo = document.getElementById('stuAdmNo').value.trim();
-        const duplicate = toArray(sc.students).some((s) => s._key !== editKey && String(s.admNo || '').trim().toLowerCase() === admNo.toLowerCase());
+        const duplicate = admNo && toArray(sc.students).some((s) => s._key !== editKey && admissionIndexKey(s.admNo) === admissionIndexKey(admNo));
         if (admNo && duplicate) {
           showToast('Admission number must be non-empty and unique in this school.', 'error');
           return;
@@ -1916,6 +2234,7 @@
           ...existing,
           id: key,
           admNo,
+          admNoKey: admissionIndexKey(admNo),
           name: document.getElementById('stuName').value.trim(),
           className: document.getElementById('stuClass').value,
           guardian: document.getElementById('stuGuardian').value.trim(),
@@ -1926,6 +2245,10 @@
         };
         setSyncState('syncing');
         try {
+          if (editKey && admissionIndexKey(existing.admNo) !== admissionIndexKey(admNo)) {
+            await assertNoLinkedParentLogin(code, key, existing.admNo);
+          }
+          const reservedKey = await reserveAdmissionNumber(code, admNo, key);
           const studentRef = ref(db, `schools_platform_v1/schools/${code}/students/${key}`);
           if (editKey) {
             const patch = {};
@@ -1937,10 +2260,13 @@
             await set(studentRef, payload);
           }
           await writeAudit(code, editKey ? 'UPDATE_STUDENT' : 'ADD_STUDENT', key, { admNo, name: payload.name });
+          let cleanupFailed = false;
+          try { await releaseOldAdmissionNumber(code, existing.admNo, key, reservedKey); }
+          catch (_) { cleanupFailed = true; }
           closeModal('modalStudent');
-          showToast(editKey ? 'Student updated live.' : 'Student added live.');
+          showToast(cleanupFailed ? 'Student saved; old admission reservation needs review.' : (editKey ? 'Student updated live.' : 'Student added live.'));
         } catch (err) {
-          showSyncError(err.message);
+          showSyncError('Student save failed. An admission-number reservation may need review: ' + err.message);
         }
       });
 
@@ -1963,8 +2289,8 @@
         setSyncState('syncing');
         try {
           const request = feeRequest(e.target, db, { type: 'PAYMENT', amountPaise: rupees * 100, notes });
-          const receiptNo = await postSchoolFee(db, code, stuKey, request, state.user.uid, todayIST());
-          await writeAudit(code, 'RECORD_PAYMENT', stuKey, { receiptNo, rupees });
+          const receiptNo = await postSchoolFee(db, code, stuKey, request, state.user.uid, todayIST(), 'founder');
+          scheduleAutoSheetSync(code);
           closeModal('modalPayment');
           showToast(`Payment recorded • Receipt ${receiptNo}`);
         } catch (err) {
@@ -1982,6 +2308,7 @@
         document.getElementById('mainContent').replaceChildren();
       }
       if (!user) {
+        document.getElementById('founderPassword').value = '';
         state.user = null;
         clearListeners();
         document.getElementById('appShell').classList.add('hidden');

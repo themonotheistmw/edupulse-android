@@ -1,6 +1,6 @@
 # EduPulse by Monotheist MW
 
-EduPulse 3.2.2 includes two separately installable Android apps. Download the APKs and SHA-256 checksums from the [GitHub release](https://github.com/themonotheistmw/edupulse-android/releases/tag/v3.2.2). This repository requires GitHub access.
+EduPulse 3.2.8 includes two separately installable Android apps. Download the latest signed School and Founder APK artifacts from the [Build and sign EduPulse workflow](https://github.com/themonotheistmw/edupulse-android/actions/workflows/build-edupulse-v2.yml). Choose a completed test-branch build at the reviewed commit. This private repository requires GitHub access.
 
 | App | Who uses it | Package |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ EduPulse 3.2.2 includes two separately installable Android apps. Download the AP
 
 ### Sign in
 
-Open the School app, choose the role assigned by your school, and enter your school code and passcode. Teachers and accountants also enter their name. Students and parents enter the student's admission number. The Founder app uses its own email and password sign-in and checks the registered Founder UID.
+Open the School app, choose the assigned role, and enter the school code and passcode. Administrators, teachers and accountants enter the issued staff name or login email; parents enter the student's admission number. The Founder app uses its own email and password sign-in and checks the registered Founder UID. Staff roles cannot be switched merely by changing the database role: their Firebase Authentication login identity must be migrated through a verified recovery process.
 
 The apps load their interfaces inside Android WebView and require internet access for Firebase and third-party scripts. Updates from the previous file-based WebView may require a fresh sign-in. If Android declines an update because of a signing mismatch, verify the installed version and signing certificate before removing the old app.
 
