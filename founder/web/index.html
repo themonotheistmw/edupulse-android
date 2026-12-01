@@ -1130,10 +1130,32 @@
     }
 
     function renderInspectorTimetable(body, code, timetable) {
+      const teacherLogins = Object.entries(state.userRoles || {}).filter(([,r]) => r?.schoolId === code && r.role === 'teacher');
+      const registerMap = state.schools[code]?.classTeachers || {};
+      const names = [...new Set([
+        ...teacherLogins.map(([,r]) => r.displayName).filter(Boolean),
+        ...toArray(state.schools[code]?.staff).filter(r => /teacher/i.test(r.roleTitle || '')).map(r => r.name).filter(Boolean)
+      ])].sort();
       body.innerHTML = `
         <div class="space-y-4">
+          <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 space-y-3">
+            <h3 class="text-sm font-extrabold">Teacher Register Assignments</h3>
+            <p class="text-xs text-slate-500">Assign a Teacher login to maintain each class register and attendance. A staff profile alone cannot sign in.</p>
+            <p class="text-xs font-bold">${teacherLogins.length} Teacher login(s) · ${names.length} teacher name(s)</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${CLASSES.map(cls => `<label class="text-xs font-semibold">Class ${esc(cls)}
+                <select data-founder-register="${esc(cls)}" class="mt-1 w-full p-2 rounded-lg border bg-slate-50 dark:bg-slate-800">
+                  <option value="">Unassigned · Principal only</option>
+                  ${teacherLogins.map(([uid,r]) => `<option value="${esc(uid)}" ${registerMap[cls] === uid ? 'selected' : ''}>${esc(r.displayName || r.loginEmail || 'Teacher')}</option>`).join('')}
+                </select>
+              </label>`).join('')}
+            </div>
+            <button id="btnSaveRegisters" type="button" class="px-4 py-2 rounded-xl oxford-btn text-sm font-semibold">Save Register Assignments</button>
+            ${!teacherLogins.length ? '<p class="text-xs text-amber-700">No Teacher login accounts exist yet. Create one under User Roles & Access first.</p>' : ''}
+          </section>
+          <datalist id="teacherNameOptions">${names.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>
           <form id="formAddTt" class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <input id="ttTeacher" type="text" required placeholder="Teacher full name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="ttTeacher" list="teacherNameOptions" type="text" required placeholder="Teacher full name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
             <select id="ttClass" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">${CLASSES.map((c) => `<option value="${c}">${c}</option>`).join('')}</select>
             <select id="ttDay" aria-label="Day" class="border rounded p-2">${['Mon','Tue','Wed','Thu','Fri','Sat'].map(day => `<option>${day}</option>`).join('')}</select>
             <select id="ttPeriod" aria-label="Period" class="border rounded p-2">${[1,2,3,4,5,6,7,8].map(p => `<option>P${p}</option>`).join('')}</select>
@@ -1167,6 +1189,31 @@
           </div>
         </div>
       `;
+
+      document.getElementById('btnSaveRegisters')?.addEventListener('click', async () => {
+        const selections = [...body.querySelectorAll('[data-founder-register]')];
+        const assignments = Object.fromEntries(selections.filter(el => el.value).map(el => [el.dataset.founderRegister, el.value]));
+        if (selections.some(el => el.value && !teacherLogins.some(([uid]) => uid === el.value))) {
+          showToast('Invalid Teacher login selected. Refresh and try again.', 'error'); return;
+        }
+        const button = document.getElementById('btnSaveRegisters');
+        button.disabled = true;
+        try {
+          const target = ref(db, 'schools_platform_v1/schools/' + code + '/classTeachers');
+          const result = await runTransaction(target, current => {
+            const next = {...(current || {})};
+            selections.forEach(el => {
+              if (el.value) next[el.dataset.founderRegister] = el.value;
+              else delete next[el.dataset.founderRegister];
+            });
+            return next;
+          });
+          if (!result.committed) throw Error('Register assignments were not saved.');
+          await writeAudit(code, 'ASSIGN_CLASS_REGISTERS', code, {assignedClasses:Object.keys(assignments)});
+          showToast('Register assignments saved and synchronized.');
+        } catch(error) { showSyncError(error.message); }
+        finally {button.disabled = false;}
+      });
 
       document.getElementById('formAddTt')?.addEventListener('submit', async (e) => {
         e.preventDefault();
