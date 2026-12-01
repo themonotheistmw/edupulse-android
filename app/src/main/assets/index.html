@@ -27,6 +27,8 @@
     :is(button, a, input, select, textarea):focus-visible { outline: 2px solid #D4AF37; outline-offset: 2px; }
     #appHeader button, #btnLoginTheme, [role="dialog"] [data-close] { min-width: 44px; min-height: 44px; }
     #mainContent button { min-height: 40px; }
+    #mainContent :is(input:not([type="checkbox"]), select, textarea) { min-height: 44px; max-width: 100%; }
+    #mainContent :is(button, a) { overflow-wrap: anywhere; }
     #mainContent [data-att] { width: 44px; height: 44px; }
     #bottomNavItems [data-nav] { min-height: 52px; }
     [role="dialog"][id^="modal"] { overflow-y: auto; overscroll-behavior: contain; }
@@ -97,23 +99,21 @@
           </button>
         </div>
         <p class="text-xs text-emerald-50/90 mt-4 leading-relaxed">
-          Select your role and sign in with your School Code and Passcode.
+          Choose Admin or Accounts, then enter your school code and passcode.
         </p>
       </div>
 
       <form id="formLogin" class="p-7 space-y-4">
         <div id="loginError" class="hidden rounded-xl p-3 text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800"></div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-          <button type="button" data-login-role="admin" class="login-role-pill py-2 rounded-lg text-[11px] font-bold bg-[#0B1F3A] text-[#F9E6A7] shadow-sm transition">Admin</button>
+        <div class="grid grid-cols-2 gap-2 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-xl" role="group" aria-label="School staff login role">
+          <button type="button" data-login-role="admin" class="login-role-pill min-h-11 py-3 rounded-lg text-[11px] font-bold bg-[#0B1F3A] text-[#F9E6A7] shadow-sm transition">Admin</button>
           <button type="button" data-login-role="accountant" class="login-role-pill py-2 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition">Accounts</button>
-          <button type="button" data-login-role="teacher" class="login-role-pill py-2 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition">Teacher</button>
-          <button type="button" data-login-role="parent" class="login-role-pill py-2 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition">Parent / Student</button>
         </div>
 
         <div>
           <label for="loginSchoolCode" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">School Code</label>
-          <input id="loginSchoolCode" type="text" required placeholder="Enter school code" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm uppercase font-mono focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
+          <input id="loginSchoolCode" type="text" autocomplete="organization" autocapitalize="characters" required placeholder="Enter school code" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm uppercase font-mono focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
         <div id="loginTeacherGroup" class="hidden">
@@ -128,7 +128,7 @@
 
         <div>
           <label for="loginPasscode" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Passcode</label>
-          <input id="loginPasscode" type="password" inputmode="numeric" minlength="6" required placeholder="Enter 6+ digit passcode" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
+          <input id="loginPasscode" type="password" autocomplete="current-password" inputmode="numeric" minlength="6" required placeholder="Enter 6+ digit passcode" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
         <button id="btnSignIn" type="submit" class="w-full py-3.5 rounded-xl oxford-btn active:scale-[0.99] font-bold text-sm shadow-md flex items-center justify-center gap-2 transition">
