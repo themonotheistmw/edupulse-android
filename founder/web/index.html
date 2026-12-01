@@ -389,9 +389,30 @@
       const cls = type === 'error' ? 'bg-rose-600 text-white' : type === 'info' ? 'bg-slate-800 text-white' : 'oxford-btn';
       const el = document.createElement('div');
       el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold ${cls}`;
-      el.textContent = msg;
+      const message = document.createElement('span');
+      message.textContent = msg;
+      el.appendChild(message);
+      if (type === 'error') {
+        el.setAttribute('role', 'alert');
+        el.classList.add('flex', 'flex-col', 'gap-2');
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-4 text-xs underline';
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.textContent = 'Copy error';
+        copy.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(String(msg)); }
+          catch (_) { window.prompt('Copy error message:', String(msg)); }
+        });
+        const dismiss = document.createElement('button');
+        dismiss.type = 'button';
+        dismiss.textContent = 'Dismiss';
+        dismiss.addEventListener('click', () => el.remove());
+        actions.append(copy, dismiss);
+        el.appendChild(actions);
+      }
       box.appendChild(el);
-      setTimeout(() => el.remove(), 3400);
+      if (type !== 'error') setTimeout(() => el.remove(), 5000);
     }
 
     function showSyncError(msg) {
