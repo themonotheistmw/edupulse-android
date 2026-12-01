@@ -29,7 +29,7 @@ jobs:
       - name: Verify responsive mobile layouts and reduced-motion support
         run: node --test firebase/mobile-ui-layout.test.cjs
       - name: Verify Stitch mobile dialogs and homework print sheets
-        run: node --test firebase/stitch-mobile-integration.test.cjs firebase/homework-title-print.test.cjs
+        run: node --test firebase/stitch-mobile-integration.test.cjs firebase/homework-title-print.test.cjs firebase/stitch-dashboard.test.cjs
       - name: Verify safe staff recovery tool syntax
         run: node --check tools/reconcile-school-staff.cjs
       - name: Verify public APK update notification
