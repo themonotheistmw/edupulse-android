@@ -18,12 +18,13 @@ function harness({ due = 100, amount = '150', type = 'PAYMENT', allow = false } 
   const context = {
     e: { preventDefault() {}, target: {} },
     document: { getElementById: id => id === 'btnPaySubmit' ? button : { value: fields[id] } },
-    state: { schoolId: 'ABMT-01', user: { uid: 'principal' }, school: { students: { pupil: { name: 'Student', feeBalance: due } } } },
+    state: { schoolId: 'ABMT-01', role: 'admin', user: { uid: 'principal' }, school: { students: { pupil: { name: 'Student', feeBalance: due } } } },
+    founderWorkspace: false,
     window: { confirm: message => { prompts.push(message); return allow; } },
     formatINR: amount => `₹${amount}`, todayIST: () => '2026-11-30',
     postSchoolFee: async (_db, _school, _id, request) => { posted.push(request); return 'ABMT-101'; },
     feeRequest: (_form, _db, request) => request,
-    writeAudit: async () => {}, db: {}, closeModal() {}, setSyncPill() {},
+    writeAudit: async () => {}, scheduleAutoSheetSync() {}, db: {}, closeModal() {}, setSyncPill() {},
     showToast: message => notices.push(message),
   };
   return { submit: () => vm.runInNewContext(`(async () => { ${body}\n })()`, context), prompts, posted, notices, button };

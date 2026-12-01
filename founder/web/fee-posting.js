@@ -1,6 +1,6 @@
 // Shared by the School and Founder interfaces. The rules check the old totals
 // and the receipt reference against the same atomic multi-location update.
-async function postSchoolFee(db, school, student, request, actor, day) {
+async function postSchoolFee(db, school, student, request, actor, day, auditRole = '') {
   const schoolRef = db.ref('schools_platform_v1/schools/' + school);
   const studentRef = schoolRef.child('students').child(student);
   const receipts = schoolRef.child('payments').child(student);
@@ -40,6 +40,19 @@ async function postSchoolFee(db, school, student, request, actor, day) {
       previousBalance: current.feeBalance ?? null, previousPaid: current.totalPaid ?? null,
       balanceApplied: applied, balanceAfter: balance, paidAfter: total };
     const patch = { ['payments/' + student + '/' + request.id]: payment };
+    // New callers put the financial audit entry in the SAME server-atomic
+    // update as the receipt and balance. A network failure cannot leave only
+    // one of those records behind. The stable request ID prevents duplicates.
+    if (auditRole) {
+      const action = request.type === 'REVERSAL'
+        ? (auditRole === 'founder' ? 'REVERSE_PAYMENT' : 'VOID_RECEIPT')
+        : request.type === 'WAIVER' ? 'RECORD_WAIVER' : 'RECORD_PAYMENT';
+      patch['auditLogs/fee_' + request.id] = {
+        actorUid: actor, role: auditRole, action, target: student,
+        details: { receiptNo: request.receiptNo, amountPaise: request.amountPaise, type: request.type },
+        recordedAt: firebase.database.ServerValue.TIMESTAMP
+      };
+    }
     const fields = { feeBalance: balance, totalPaid: total, feeStatus: balance === 0 ? 'Paid' : 'Pending', lastFeeEntry: request.id };
     if (request.type === 'PAYMENT') Object.assign(fields, { lastPaymentAmount: amount, receiptNo: request.receiptNo, paidDate: day });
     for (const [field, value] of Object.entries(fields)) patch['students/' + student + '/' + field] = value;

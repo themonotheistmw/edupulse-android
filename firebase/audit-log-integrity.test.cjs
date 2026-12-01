@@ -80,7 +80,8 @@ test('audit entry must carry authenticated actor, real role and a timestamp',()=
 
 test('existing school UI audit actions remain in the allowed role sets',()=>{
   const html=fs.readFileSync(path.join(__dirname,'..','app/src/main/assets/index.html'),'utf8');
+  const financial=fs.readFileSync(path.join(__dirname,'..','app/src/main/assets/fee-posting.js'),'utf8');
   for(const action of ['SAVE_ATTENDANCE','SAVE_MARKS','LEDGER_ENTRY','RECORD_PAYMENT','RECORD_WAIVER','VOID_RECEIPT','BULK_CLASS_FEE','BILL_MONTH']){
-    assert.ok(html.includes(action),`UI no longer declares ${action}`);
+    assert.ok((html+financial).includes(action),`School app no longer declares ${action}`);
   }
 });
