@@ -26,6 +26,8 @@ jobs:
         run: node firebase/interface.test.cjs
       - name: Verify safe staff recovery tool syntax
         run: node --check tools/reconcile-school-staff.cjs
+      - name: Test Founder account recovery safeguards
+        run: node firebase/staff-recovery.test.cjs
       - name: Verify public APK update notification
         run: node firebase/release-update.test.cjs
       - name: Verify encrypted Founder passcode vault
