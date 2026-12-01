@@ -45,7 +45,7 @@
             <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center font-extrabold text-lg">EP</div>
             <div>
               <h1 class="text-lg font-extrabold tracking-tight">EduPulse Founder</h1>
-              <p class="text-xs text-[#F5D77F]">Private Multi-School Control • v3.2.8</p>
+              <p class="text-xs text-[#F5D77F]">Private Multi-School Control • v3.2.9</p>
             </div>
           </div>
           <button id="btnLoginTheme" type="button" aria-label="Toggle theme" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition">
@@ -389,30 +389,9 @@
       const cls = type === 'error' ? 'bg-rose-600 text-white' : type === 'info' ? 'bg-slate-800 text-white' : 'oxford-btn';
       const el = document.createElement('div');
       el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold ${cls}`;
-      const message = document.createElement('span');
-      message.textContent = msg;
-      el.appendChild(message);
-      if (type === 'error') {
-        el.setAttribute('role', 'alert');
-        el.classList.add('flex', 'flex-col', 'gap-2');
-        const actions = document.createElement('div');
-        actions.className = 'flex items-center gap-4 text-xs underline';
-        const copy = document.createElement('button');
-        copy.type = 'button';
-        copy.textContent = 'Copy error';
-        copy.addEventListener('click', async () => {
-          try { await navigator.clipboard.writeText(String(msg)); }
-          catch (_) { window.prompt('Copy error message:', String(msg)); }
-        });
-        const dismiss = document.createElement('button');
-        dismiss.type = 'button';
-        dismiss.textContent = 'Dismiss';
-        dismiss.addEventListener('click', () => el.remove());
-        actions.append(copy, dismiss);
-        el.appendChild(actions);
-      }
+      el.textContent = msg;
       box.appendChild(el);
-      if (type !== 'error') setTimeout(() => el.remove(), 5000);
+      setTimeout(() => el.remove(), 3400);
     }
 
     function showSyncError(msg) {
@@ -1151,10 +1130,32 @@
     }
 
     function renderInspectorTimetable(body, code, timetable) {
+      const teacherLogins = Object.entries(state.userRoles || {}).filter(([,r]) => r?.schoolId === code && r.role === 'teacher');
+      const registerMap = state.schools[code]?.classTeachers || {};
+      const names = [...new Set([
+        ...teacherLogins.map(([,r]) => r.displayName).filter(Boolean),
+        ...toArray(state.schools[code]?.staff).filter(r => /teacher/i.test(r.roleTitle || '')).map(r => r.name).filter(Boolean)
+      ])].sort();
       body.innerHTML = `
         <div class="space-y-4">
+          <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 space-y-3">
+            <h3 class="text-sm font-extrabold">Teacher Register Assignments</h3>
+            <p class="text-xs text-slate-500">Assign a Teacher login to maintain each class register and attendance. A staff profile alone cannot sign in.</p>
+            <p class="text-xs font-bold">${teacherLogins.length} Teacher login(s) · ${names.length} teacher name(s)</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${CLASSES.map(cls => `<label class="text-xs font-semibold">Class ${esc(cls)}
+                <select data-founder-register="${esc(cls)}" class="mt-1 w-full p-2 rounded-lg border bg-slate-50 dark:bg-slate-800">
+                  <option value="">Unassigned · Principal only</option>
+                  ${teacherLogins.map(([uid,r]) => `<option value="${esc(uid)}" ${registerMap[cls] === uid ? 'selected' : ''}>${esc(r.displayName || r.loginEmail || 'Teacher')}</option>`).join('')}
+                </select>
+              </label>`).join('')}
+            </div>
+            <button id="btnSaveRegisters" type="button" class="px-4 py-2 rounded-xl oxford-btn text-sm font-semibold">Save Register Assignments</button>
+            ${!teacherLogins.length ? '<p class="text-xs text-amber-700">No Teacher login accounts exist yet. Create one under User Roles & Access first.</p>' : ''}
+          </section>
+          <datalist id="teacherNameOptions">${names.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>
           <form id="formAddTt" class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <input id="ttTeacher" type="text" required placeholder="Teacher full name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="ttTeacher" list="teacherNameOptions" type="text" required placeholder="Teacher full name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
             <select id="ttClass" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">${CLASSES.map((c) => `<option value="${c}">${c}</option>`).join('')}</select>
             <select id="ttDay" aria-label="Day" class="border rounded p-2">${['Mon','Tue','Wed','Thu','Fri','Sat'].map(day => `<option>${day}</option>`).join('')}</select>
             <select id="ttPeriod" aria-label="Period" class="border rounded p-2">${[1,2,3,4,5,6,7,8].map(p => `<option>P${p}</option>`).join('')}</select>
@@ -1188,6 +1189,31 @@
           </div>
         </div>
       `;
+
+      document.getElementById('btnSaveRegisters')?.addEventListener('click', async () => {
+        const selections = [...body.querySelectorAll('[data-founder-register]')];
+        const assignments = Object.fromEntries(selections.filter(el => el.value).map(el => [el.dataset.founderRegister, el.value]));
+        if (selections.some(el => el.value && !teacherLogins.some(([uid]) => uid === el.value))) {
+          showToast('Invalid Teacher login selected. Refresh and try again.', 'error'); return;
+        }
+        const button = document.getElementById('btnSaveRegisters');
+        button.disabled = true;
+        try {
+          const target = ref(db, 'schools_platform_v1/schools/' + code + '/classTeachers');
+          const result = await runTransaction(target, current => {
+            const next = {...(current || {})};
+            selections.forEach(el => {
+              if (el.value) next[el.dataset.founderRegister] = el.value;
+              else delete next[el.dataset.founderRegister];
+            });
+            return next;
+          });
+          if (!result.committed) throw Error('Register assignments were not saved.');
+          await writeAudit(code, 'ASSIGN_CLASS_REGISTERS', code, {assignedClasses:Object.keys(assignments)});
+          showToast('Register assignments saved and synchronized.');
+        } catch(error) { showSyncError(error.message); }
+        finally {button.disabled = false;}
+      });
 
       document.getElementById('formAddTt')?.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -1257,19 +1283,6 @@
     }
 
     async function issueSchoolLogin(email, password, roleRecord) {
-      // Verify Founder authority before creating an Auth account. The Auth
-      // account and database role cannot be created in one atomic operation.
-      const issuingUid = state.user?.uid;
-      if (!issuingUid || auth.currentUser?.uid !== issuingUid) {
-        throw Error('Founder session changed. Sign in again before creating a school login.');
-      }
-      if (!roleRecord?.schoolId || !['admin', 'teacher', 'accountant', 'parent'].includes(roleRecord.role)) {
-        throw Error('Choose a valid school and role before creating an account.');
-      }
-      const founderAccess = await get(ref(db, 'founders/' + issuingUid));
-      if (founderAccess.val() !== true) {
-        throw Error('Founder verification failed. No Authentication account was created.');
-      }
       const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:';
       const key = '?key=' + encodeURIComponent(firebaseConfig.apiKey);
       const request = (operation, body) => fetch(endpoint + operation + key, {
@@ -1295,53 +1308,6 @@
       return account.localId;
     }
 
-    // Recover a missing role using an existing account's CURRENT PIN.
-    // REST sign-in does not replace the Founder's Firebase Auth session.
-    async function recoverExistingStaffLogin(email, passcode, roleRecord) {
-      if (!['admin', 'accountant', 'teacher'].includes(roleRecord.role)) {
-        throw Error('Only staff accounts can be recovered here.');
-      }
-      const founderUid = state.user?.uid;
-      if (!founderUid || auth.currentUser?.uid !== founderUid ||
-          (await get(ref(db, 'founders/' + founderUid))).val() !== true) {
-        throw Error('Founder verification failed. Sign in again.');
-      }
-      const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' +
-        encodeURIComponent(firebaseConfig.apiKey);
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password: passcode, returnSecureToken: true })
-      });
-      const account = await response.json();
-      if (!response.ok || !account.localId || !account.idToken ||
-          String(account.email || '').toLowerCase() !== email.toLowerCase()) {
-        throw Error('Existing login could not be verified with this passcode. The old passcode is required; no account was changed.');
-      }
-      if (account.localId === founderUid ||
-          (await get(ref(db, 'founders/' + account.localId))).val() === true) {
-        throw Error('Founder accounts cannot be assigned school roles.');
-      }
-      const roleRef = ref(db, 'user_roles/' + account.localId);
-      const oldRole = (await get(roleRef)).val();
-      if (oldRole) {
-        throw Error('This account already has a role. Existing assignments are never overwritten by recovery.');
-      }
-      if (!(await get(ref(db, 'schools_platform_v1/schools/' + roleRecord.schoolId))).exists()) {
-        throw Error('Selected school was not found. No changes were made.');
-      }
-      await set(roleRef, { ...roleRecord, assignedAt: serverTimestamp() });
-      const saved = (await get(roleRef)).val();
-      if (saved?.role !== roleRecord.role || saved?.schoolId !== roleRecord.schoolId ||
-          String(saved?.loginEmail || '').toLowerCase() !== email.toLowerCase()) {
-        throw Error('Role verification failed. Inspect the account before retrying.');
-      }
-      await writeAudit(roleRecord.schoolId, 'RECOVER_STAFF_ROLE', account.localId, {
-        role: roleRecord.role, identifier: roleRecord.displayName
-      });
-      return account.localId;
-    }
-
     async function ensureFounderVault() {
       if (state.credentialVault) return true;
       const phrase=window.prompt('Founder Vault passphrase (10+ characters). Keep it private; required after reopening the app:');
@@ -1364,8 +1330,8 @@
           <div class="bg-amber-50 rounded-2xl border border-amber-200 p-4 space-y-2"><h3 class="text-sm font-bold">Private Passcode Vault</h3><p class="text-xs">Unlock to view saved new passcodes. Existing Firebase passwords cannot be retrieved.</p><button id="btnUnlockVault" type="button" class="px-4 py-2 rounded-xl oxford-btn text-xs font-bold">Unlock / Set Vault Passphrase</button></div>
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-4">
             <div>
-              <h3 class="text-base font-bold">Create School Login Passcode (Admin / Accountant / Teacher / Parent)</h3>
-              <p class="text-xs text-slate-500 mt-0.5">Creates a Firebase Auth account and its school role together. Use a unique 6–12 digit PIN. Existing Auth accounts without roles need supervised recovery; do not create duplicates. Copy or print newly issued passcodes during this session.</p>
+              <h3 class="text-base font-bold">Create School Login Passcode (Admin / Teacher / Student)</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Creates a secure Firebase Auth login directly from here (no Firebase Console needed). Passcodes must be at least 6 digits. Copy or print newly issued passcodes during this session. Signing out or reloading clears them.</p>
             </div>
             <form id="formAssignRole" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <select id="roleSchool" required class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold">
@@ -1381,9 +1347,7 @@
               <input id="rolePasscode" type="password" inputmode="numeric" minlength="6" required placeholder="6+ digit passcode" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono" />
               <button id="btnCreateLogin" type="submit" class="px-4 py-2.5 rounded-xl oxford-btn text-sm font-semibold">Create Login</button>
             </form>
-            <button id="btnRecoverStaff" type="button" class="px-4 py-2.5 rounded-xl border border-amber-500 text-amber-800 dark:text-amber-200 text-sm font-semibold">Recover Existing Staff Login</button>
-            <p class="text-[11px] text-slate-500 mt-2">If Firebase says the account already exists but no school role appears, enter the existing account's current passcode above and choose Recover. This does not reset the PIN or overwrite an existing role.</p>
-            <p id="roleHintLine" class="text-[11px] text-slate-500">Enter a unique Admin name to appoint an administrator. No school receives an admin automatically. For Accountant or Teacher, enter their exact name. For Parent, enter exact Admission No. Existing logins missing from this list require supervised role reconciliation.</p>
+            <p id="roleHintLine" class="text-[11px] text-slate-500">Enter a unique Admin name to appoint an administrator. This creates a named login; existing legacy Admin usernames are not reused. For Accountant or Teacher, enter their exact Name. For Student/Parent, enter exact Admission No.</p>
           </div>
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-3">
@@ -1421,12 +1385,12 @@
                     <th class="py-3 px-4">School</th>
                     <th class="py-3 px-4">Role</th>
                     <th class="py-3 px-4">Name / Admission No</th>
-                    <th class="py-3 px-4">Issued this session</th>
+                    <th class="py-3 px-4">Saved Passcode</th>
                     <th class="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                  ${filtered.length === 0 ? `<tr><td colspan="5" class="py-8 text-center text-slate-400">No assigned school roles in this view. Authentication accounts may still exist; ask for supervised recovery before recreating them.</td></tr>` : filtered.map((r) => {
+                  ${filtered.length === 0 ? `<tr><td colspan="5" class="py-8 text-center text-slate-400">No school logins created yet.</td></tr>` : filtered.map((r) => {
                     const vaultRec = state.issuedPasscodes?.[r.uid];
                     const pin = vaultRec?.passcode || '';
                     const shown = state.revealedUids.has(r.uid);
@@ -1434,15 +1398,15 @@
                     <tr>
                       <td class="py-3 px-4 font-mono text-xs font-bold text-emerald-600">${esc(r.schoolId || '—')}</td>
                       <td class="py-3 px-4 uppercase text-xs font-bold">${esc(r.role || '—')}</td>
-                      <td class="py-3 px-4 text-xs font-semibold">${esc(r.admNo || r.displayName || 'School Admin')}<p class="font-mono text-[10px] text-slate-500 mt-1">${esc(r.loginEmail || buildAuthEmail(r.role, r.schoolId, r.role === 'admin' ? '' : (r.admNo || r.displayName || '')))}</p></td>
+                      <td class="py-3 px-4 text-xs font-semibold">${esc(r.admNo || r.displayName || 'School Admin')}<p class="font-mono text-[10px] text-slate-500 mt-1 break-all">Username: ${esc(r.loginEmail || buildAuthEmail(r.role, r.schoolId, r.role === 'admin' ? '' : (r.admNo || r.displayName || '')))}</p></td>
                       <td class="py-3 px-4 font-mono text-xs">
                         ${pin ? `
                           <span class="font-extrabold text-emerald-700 dark:text-emerald-300">${shown ? esc(pin) : '••••••'}</span>
                           <button type="button" data-toggle-pin="${esc(r.uid)}" class="ml-2 text-[11px] font-semibold text-blue-600 hover:underline">${shown ? 'Hide' : 'Show'}</button>
-                        ` : '<span class="text-slate-400">Not saved</span>'}
+                        ` : '<span class="text-slate-400">Unavailable — cannot retrieve original Firebase password</span>'}
                       </td>
                       <td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
-                        ${pin ? `<button type="button" data-copy-login="${esc(r.uid)}" class="text-xs font-semibold text-emerald-600 hover:underline">Copy</button>` : ''}
+                        <button type="button" data-copy-login="${esc(r.uid)}" class="text-xs font-semibold text-emerald-600 hover:underline">Copy Username${pin ? ' + PIN' : ''}</button>
                         ${['admin', 'teacher', 'accountant'].includes(r.role) ? `<button type="button" data-edit-staff-role="${esc(r.uid)}" class="text-xs font-semibold text-blue-600">Edit staff access</button>` : ''}
                         <button type="button" data-save-pin="${esc(r.uid)}" class="text-xs font-semibold text-blue-600 hover:underline">Save PIN</button>
 
@@ -1609,8 +1573,8 @@
         const passcode = document.getElementById('rolePasscode').value.trim();
         const btn = document.getElementById('btnCreateLogin');
 
-        if (!schoolId || !/^\d{6,12}$/.test(passcode)) {
-          showToast('Enter a numeric PIN containing 6–12 digits.', 'error');
+        if (!schoolId || passcode.length < 6) {
+          showToast('Passcode must be at least 6 characters.', 'error');
           return;
         }
         if ((role === 'admin' || role === 'teacher' || role === 'accountant' || role === 'parent') && !identifier) {
@@ -1653,7 +1617,7 @@
           showToast(`Login created! Ready to sign in on the School App.`);
         } catch (err) {
           if (err.code === 'auth/email-already-in-use') {
-            showToast('This Auth account already exists. It may be missing its school role. Do not create a duplicate; use the supervised staff recovery tool in Cloud Shell.', 'error');
+            showToast('This Firebase login already exists but may have no school role. Do not create a duplicate: use the existing-account recovery tool in Cloud Shell.', 'error');
           } else {
             showSyncError(err.message);
           }
@@ -1661,33 +1625,6 @@
           btn.disabled = false;
           btn.textContent = 'Create Login';
           if (state.connected) setSyncState('connected');
-        }
-      });
-
-      document.getElementById('btnRecoverStaff')?.addEventListener('click', async () => {
-        const schoolId = document.getElementById('roleSchool').value;
-        const role = document.getElementById('roleType').value;
-        const identifier = document.getElementById('roleIdentifier').value.trim();
-        const passcode = document.getElementById('rolePasscode').value.trim();
-        if (!schoolId || !['admin', 'accountant', 'teacher'].includes(role) || !identifier ||
-            !/^\\d{6,12}$/.test(passcode)) {
-          showToast('Select a school and staff role, enter the exact name and the EXISTING 6–12 digit passcode.', 'error');
-          return;
-        }
-        const email = buildAuthEmail(role, schoolId, identifier);
-        if (!window.confirm('Recover the missing ' + role + ' role for ' + identifier +
-          ' at ' + schoolId + '? This requires the account\'s existing passcode and will not change its password.')) return;
-        const button = document.getElementById('btnRecoverStaff');
-        button.disabled = true;
-        button.textContent = 'Verifying existing account...';
-        try {
-          await recoverExistingStaffLogin(email, passcode,
-            { schoolId, role, loginEmail: email, displayName: identifier });
-          showToast('Existing account recovered. The role is now saved and should appear in this list.');
-        } catch (error) { showToast(error.message, 'error'); }
-        finally {
-          button.disabled = false;
-          button.textContent = 'Recover Existing Staff Login';
         }
       });
 
@@ -1750,13 +1687,14 @@
         const uid = b.dataset.copyLogin;
         const r = state.userRoles?.[uid] || {};
         const v = state.issuedPasscodes?.[uid] || {};
-        const roleLabel = r.role === 'admin' ? 'Admin' : r.role === 'teacher' ? 'Teacher' : 'Student';
+        const roleLabel = r.role === 'admin' ? 'Admin' : r.role === 'teacher' ? 'Teacher' : r.role === 'accountant' ? 'Accountant' : 'Parent / Student';
         const lines = [`*EduPulse Login (${roleLabel})*`, `School Code: ${r.schoolId || ''}`];
         if (r.loginEmail && r.role !== 'parent') lines.push(`Login email: ${r.loginEmail}`);
         if (r.role === 'admin') lines.push(`Admin Name: ${r.displayName || ''}`);
         if (r.role === 'teacher' || r.role === 'accountant') lines.push(`Staff Name: ${r.displayName || ''}`);
         if (r.role === 'parent') lines.push(`Admission No: ${r.admNo || ''}`);
-        lines.push(`Passcode: ${v.passcode || ''}`);
+        if (v.passcode) lines.push(`Passcode: ${v.passcode}`);
+        else lines.push('Passcode: unavailable (not stored in Founder vault)');
         const text = lines.join('\n');
         if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => showToast('Login details copied!'));
         else {
