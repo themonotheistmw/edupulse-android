@@ -40,13 +40,14 @@ function screen(withReversal = false) {
 test('Voided payment is visibly marked and has no active PNG or repeat-Void controls', () => {
   const result = screen(true);
   assert.match(result.body.innerHTML, /R-001 · VOIDED/);
-  assert.doesNotMatch(result.body.innerHTML, /data-wa-rcp=|data-void-rcp=/);
+  assert.doesNotMatch(result.body.innerHTML, /data-wa-rcp=|data-void-rcp=|data-print-rcp=/);
   assert.match(result.body.innerHTML, /REV-R-001/);
 });
 
 test('Normal payment retains WhatsApp PNG and Void controls', () => {
   const result = screen();
   assert.match(result.body.innerHTML, /data-wa-rcp="0"/);
+  assert.match(result.body.innerHTML, /data-print-rcp="0"/);
   assert.match(result.body.innerHTML, /data-void-rcp="0"/);
 });
 
