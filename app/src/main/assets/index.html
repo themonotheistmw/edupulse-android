@@ -2291,7 +2291,7 @@
       bindBackCampus(main);
     }
 
-    function renderAdminHome(main) {
+    async function renderAdminHome(main) {
       const students = toArr(state.school.students).filter((s) => s.status !== 'Left');
       const box = todayCashBox();
       const records = state.school.attendance || {};
