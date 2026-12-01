@@ -1283,6 +1283,17 @@
     }
 
     async function issueSchoolLogin(email, password, roleRecord) {
+      const issuingUid = state.user?.uid;
+      if (!issuingUid || auth.currentUser?.uid !== issuingUid) {
+        throw Error('Founder session changed. Sign in again before creating a school login.');
+      }
+      if (!roleRecord?.schoolId || !['admin', 'teacher', 'accountant', 'parent'].includes(roleRecord.role)) {
+        throw Error('Choose a valid school and role before creating an account.');
+      }
+      const founderAccess = await get(ref(db, 'founders/' + issuingUid));
+      if (founderAccess.val() !== true) {
+        throw Error('Founder verification failed. No Authentication account was created.');
+      }
       const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:';
       const key = '?key=' + encodeURIComponent(firebaseConfig.apiKey);
       const request = (operation, body) => fetch(endpoint + operation + key, {
@@ -1573,8 +1584,8 @@
         const passcode = document.getElementById('rolePasscode').value.trim();
         const btn = document.getElementById('btnCreateLogin');
 
-        if (!schoolId || passcode.length < 6) {
-          showToast('Passcode must be at least 6 characters.', 'error');
+        if (!schoolId || !/^\\d{6,12}$/.test(passcode)) {
+          showToast('Enter a numeric PIN containing 6–12 digits.', 'error');
           return;
         }
         if ((role === 'admin' || role === 'teacher' || role === 'accountant' || role === 'parent') && !identifier) {
