@@ -389,9 +389,30 @@
       const cls = type === 'error' ? 'bg-rose-600 text-white' : type === 'info' ? 'bg-slate-800 text-white' : 'oxford-btn';
       const el = document.createElement('div');
       el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold ${cls}`;
-      el.textContent = msg;
+      const message = document.createElement('span');
+      message.textContent = msg;
+      el.appendChild(message);
+      if (type === 'error') {
+        el.setAttribute('role', 'alert');
+        el.classList.add('flex', 'flex-col', 'gap-2');
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-4 text-xs underline';
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.textContent = 'Copy error';
+        copy.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(String(msg)); }
+          catch (_) { window.prompt('Copy error message:', String(msg)); }
+        });
+        const dismiss = document.createElement('button');
+        dismiss.type = 'button';
+        dismiss.textContent = 'Dismiss';
+        dismiss.addEventListener('click', () => el.remove());
+        actions.append(copy, dismiss);
+        el.appendChild(actions);
+      }
       box.appendChild(el);
-      setTimeout(() => el.remove(), 3400);
+      if (type !== 'error') setTimeout(() => el.remove(), 5000);
     }
 
     function showSyncError(msg) {
@@ -1274,6 +1295,53 @@
       return account.localId;
     }
 
+    // Recover a missing role using an existing account's CURRENT PIN.
+    // REST sign-in does not replace the Founder's Firebase Auth session.
+    async function recoverExistingStaffLogin(email, passcode, roleRecord) {
+      if (!['admin', 'accountant', 'teacher'].includes(roleRecord.role)) {
+        throw Error('Only staff accounts can be recovered here.');
+      }
+      const founderUid = state.user?.uid;
+      if (!founderUid || auth.currentUser?.uid !== founderUid ||
+          (await get(ref(db, 'founders/' + founderUid))).val() !== true) {
+        throw Error('Founder verification failed. Sign in again.');
+      }
+      const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' +
+        encodeURIComponent(firebaseConfig.apiKey);
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: passcode, returnSecureToken: true })
+      });
+      const account = await response.json();
+      if (!response.ok || !account.localId || !account.idToken ||
+          String(account.email || '').toLowerCase() !== email.toLowerCase()) {
+        throw Error('Existing login could not be verified with this passcode. The old passcode is required; no account was changed.');
+      }
+      if (account.localId === founderUid ||
+          (await get(ref(db, 'founders/' + account.localId))).val() === true) {
+        throw Error('Founder accounts cannot be assigned school roles.');
+      }
+      const roleRef = ref(db, 'user_roles/' + account.localId);
+      const oldRole = (await get(roleRef)).val();
+      if (oldRole) {
+        throw Error('This account already has a role. Existing assignments are never overwritten by recovery.');
+      }
+      if (!(await get(ref(db, 'schools_platform_v1/schools/' + roleRecord.schoolId))).exists()) {
+        throw Error('Selected school was not found. No changes were made.');
+      }
+      await set(roleRef, { ...roleRecord, assignedAt: serverTimestamp() });
+      const saved = (await get(roleRef)).val();
+      if (saved?.role !== roleRecord.role || saved?.schoolId !== roleRecord.schoolId ||
+          String(saved?.loginEmail || '').toLowerCase() !== email.toLowerCase()) {
+        throw Error('Role verification failed. Inspect the account before retrying.');
+      }
+      await writeAudit(roleRecord.schoolId, 'RECOVER_STAFF_ROLE', account.localId, {
+        role: roleRecord.role, identifier: roleRecord.displayName
+      });
+      return account.localId;
+    }
+
     async function ensureFounderVault() {
       if (state.credentialVault) return true;
       const phrase=window.prompt('Founder Vault passphrase (10+ characters). Keep it private; required after reopening the app:');
@@ -1313,6 +1381,8 @@
               <input id="rolePasscode" type="password" inputmode="numeric" minlength="6" required placeholder="6+ digit passcode" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono" />
               <button id="btnCreateLogin" type="submit" class="px-4 py-2.5 rounded-xl oxford-btn text-sm font-semibold">Create Login</button>
             </form>
+            <button id="btnRecoverStaff" type="button" class="px-4 py-2.5 rounded-xl border border-amber-500 text-amber-800 dark:text-amber-200 text-sm font-semibold">Recover Existing Staff Login</button>
+            <p class="text-[11px] text-slate-500 mt-2">If Firebase says the account already exists but no school role appears, enter the existing account's current passcode above and choose Recover. This does not reset the PIN or overwrite an existing role.</p>
             <p id="roleHintLine" class="text-[11px] text-slate-500">Enter a unique Admin name to appoint an administrator. No school receives an admin automatically. For Accountant or Teacher, enter their exact name. For Parent, enter exact Admission No. Existing logins missing from this list require supervised role reconciliation.</p>
           </div>
 
@@ -1591,6 +1661,33 @@
           btn.disabled = false;
           btn.textContent = 'Create Login';
           if (state.connected) setSyncState('connected');
+        }
+      });
+
+      document.getElementById('btnRecoverStaff')?.addEventListener('click', async () => {
+        const schoolId = document.getElementById('roleSchool').value;
+        const role = document.getElementById('roleType').value;
+        const identifier = document.getElementById('roleIdentifier').value.trim();
+        const passcode = document.getElementById('rolePasscode').value.trim();
+        if (!schoolId || !['admin', 'accountant', 'teacher'].includes(role) || !identifier ||
+            !/^\\d{6,12}$/.test(passcode)) {
+          showToast('Select a school and staff role, enter the exact name and the EXISTING 6–12 digit passcode.', 'error');
+          return;
+        }
+        const email = buildAuthEmail(role, schoolId, identifier);
+        if (!window.confirm('Recover the missing ' + role + ' role for ' + identifier +
+          ' at ' + schoolId + '? This requires the account\'s existing passcode and will not change its password.')) return;
+        const button = document.getElementById('btnRecoverStaff');
+        button.disabled = true;
+        button.textContent = 'Verifying existing account...';
+        try {
+          await recoverExistingStaffLogin(email, passcode,
+            { schoolId, role, loginEmail: email, displayName: identifier });
+          showToast('Existing account recovered. The role is now saved and should appear in this list.');
+        } catch (error) { showToast(error.message, 'error'); }
+        finally {
+          button.disabled = false;
+          button.textContent = 'Recover Existing Staff Login';
         }
       });
 
