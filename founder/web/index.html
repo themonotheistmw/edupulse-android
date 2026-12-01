@@ -1261,8 +1261,8 @@
         try {
           const request = { id:'rev_' + originalId, originalId, type:'REVERSAL', amountPaise:original.amountPaise,
             receiptNo:'REV-' + original.receiptNo, notes:reason.trim().slice(0,500) };
-          const reversalNo = await postSchoolFee(db, code, studentId, request, state.user.uid, todayIST());
-          await writeAudit(code, 'REVERSE_PAYMENT', studentId, { originalReceipt:original.receiptNo, reversalNo, reason:request.notes });
+          const reversalNo = await postSchoolFee(db, code, studentId, request, state.user.uid, todayIST(), 'founder');
+          scheduleAutoSheetSync(code);
           showToast('Receipt reversed. Record the correct payment if needed.');
         } catch (error) {
           showSyncError('Correction failed: ' + error.message);
@@ -2238,8 +2238,8 @@
         setSyncState('syncing');
         try {
           const request = feeRequest(e.target, db, { type: 'PAYMENT', amountPaise: rupees * 100, notes });
-          const receiptNo = await postSchoolFee(db, code, stuKey, request, state.user.uid, todayIST());
-          await writeAudit(code, 'RECORD_PAYMENT', stuKey, { receiptNo, rupees });
+          const receiptNo = await postSchoolFee(db, code, stuKey, request, state.user.uid, todayIST(), 'founder');
+          scheduleAutoSheetSync(code);
           closeModal('modalPayment');
           showToast(`Payment recorded • Receipt ${receiptNo}`);
         } catch (err) {

@@ -33,7 +33,7 @@ async function run() {
     await owner.ref(path + '/timetable/8th/Mon/P1').set({subject:'Math', teacher:'Example'});
     assert.equal((await teacherClient.ref(path + '/timetable/8th/Mon/P1/subject').get()).val(), 'Math');
     await owner.ref('user_roles/admin').set({role:'admin', schoolId:'A', displayName:'Appointed admin'});
-    const post=(db,actor,details)=>ctx.postSchoolFee(db,'A','s',details,actor,'2026-11-27');
+    const post=(db,actor,details,auditRole='')=>ctx.postSchoolFee(db,'A','s',details,actor,'2026-11-27',auditRole);
     const req=(id,rupees)=>({id,type:'PAYMENT',amountPaise:rupees*100});
     for (const db of [acct,owner,env.unauthenticatedContext().database()]) {
       await assertFails(db.ref('founder_passcode_vault').once('value'));
@@ -45,10 +45,20 @@ async function run() {
     await assertFails(acct.ref(path+'/students/s/feeBalance').set(12));
     await assertFails(acct.ref(path+'/payments/s/partial').set({type:'PAYMENT',amountPaise:100,receiptNo:'x',recordedBy:'a',recordedAt:1}));
     const first=req('one',30), second=req('two',20);
-    await Promise.all([post(acct,'a',first),post(owner,'owner',second)]);
-    await post(acct,'a',first);
+    await Promise.all([post(acct,'a',first,'accountant'),post(owner,'owner',second,'founder')]);
+    await post(acct,'a',first,'accountant');
     const student=()=>owner.ref(path+'/students/s').get().then(s=>s.val());
     assert.equal((await student()).feeBalance,50); assert.equal((await student()).totalPaid,50);
+    const firstAudit=(await owner.ref(path+'/auditLogs/fee_one').get()).val();
+    assert.equal(firstAudit.actorUid,'a');
+    assert.equal(firstAudit.role,'accountant');
+    assert.equal(firstAudit.action,'RECORD_PAYMENT');
+    assert.equal(firstAudit.details.receiptNo,first.receiptNo);
+    assert.equal(Object.keys((await owner.ref(path+'/auditLogs').get()).val()).length,2,'retry must not duplicate the audit event');
+    const badAudit=req('audit_denied',10);
+    await assert.rejects(post(acct,'a',badAudit,'admin'),'incorrect audit role must reject the entire financial transaction');
+    assert.equal((await owner.ref(path+'/payments/s/audit_denied').get()).exists(),false,'denied audit must never leave a receipt');
+    assert.equal((await student()).feeBalance,50,'denied audit must not change the fee balance');
     const third=req('three',75);await post(acct,'a',third);
     const reverse={id:'rev_three',originalId:'three',type:'REVERSAL',amountPaise:7500,receiptNo:'REV-'+third.receiptNo};
     await post(acct,'a',reverse);await post(acct,'a',reverse);

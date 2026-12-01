@@ -4519,8 +4519,8 @@
           const payCat = document.getElementById('payCategory').value || 'Tuition';
           const notes = `[${payCat}${entryType === 'PAYMENT' ? ' • ' + payMode : ''}] ${document.getElementById('payNote').value.trim()}`.trim();
           const request = feeRequest(e.target, db, { type: entryType, mode: payMode, category: payCat, amountPaise: rupees * 100, notes });
-          const receiptNo = await postSchoolFee(db, state.schoolId, stuKey, request, state.user.uid, todayIST());
-          await writeAudit(entryType === 'WAIVER' ? 'RECORD_WAIVER' : 'RECORD_PAYMENT', stuKey, { receiptNo, rupees, payMode, payCat });
+          const receiptNo = await postSchoolFee(db, state.schoolId, stuKey, request, state.user.uid, todayIST(), founderWorkspace ? 'founder' : state.role);
+          scheduleAutoSheetSync();
           closeModal('modalPay'); showToast(`${entryType === 'WAIVER' ? 'Waiver' : 'Receipt'} ${receiptNo} recorded!`);
         } catch (err) { showToast(err.message, 'error'); } finally { btn.disabled = false; }
       });
@@ -4639,8 +4639,8 @@
           const rupees = paise / 100;
           const request = { id: 'rev_' + originalId, originalId, type: 'REVERSAL', receiptNo: 'REV-' + origRcp,
             amountPaise: paise, notes: `Reversal of ${origRcp}: ${reason}` };
-          await postSchoolFee(db, state.schoolId, stuKey, request, state.user.uid, todayIST());
-          await writeAudit('VOID_RECEIPT', stuKey, { origRcp, rupees, reason });
+          await postSchoolFee(db, state.schoolId, stuKey, request, state.user.uid, todayIST(), founderWorkspace ? 'founder' : state.role);
+          scheduleAutoSheetSync();
           closeModal('modalVoid');
           showToast(`Reversed ${origRcp} and updated the student balance.`);
         } catch (err) { showToast(err.message, 'error'); }
