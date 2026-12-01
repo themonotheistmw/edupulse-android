@@ -3115,9 +3115,9 @@
 
       main.innerHTML = `
         <div class="space-y-3">
-          <div class="flex gap-2">
-            <input id="inpStuSearch" type="text" value="${esc(state.stuSearch)}" placeholder="Search student or adm no..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
-            <select id="selStuClass" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold">
+          <div class="flex flex-wrap gap-2">
+            <input id="inpStuSearch" type="search" aria-label="Search student by name or admission number" value="${esc(state.stuSearch)}" placeholder="Search name or admission no." class="min-w-0 flex-[1_1_12rem] px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
+            <select id="selStuClass" aria-label="Filter students by class" class="min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold">
               <option value="ALL">All</option>
               ${CLASSES.map((c) => `<option value="${c}" ${state.stuClass === c ? 'selected' : ''}>${c}</option>`).join('')}
             </select>
@@ -3125,12 +3125,12 @@
           </div>
           <div class="space-y-2">
             ${list.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No students found.</p>` : list.map((s) => `
-              <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
                 <div class="min-w-0">
                   <div class="flex items-center gap-2"><span class="font-mono text-[11px] font-bold text-emerald-600">${esc(s.admNo || '—')}</span><span class="font-bold text-sm truncate">${esc(s.name)}</span>${s.status === 'Left' ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Left</span>' : ''}</div>
                   <p class="text-xs text-slate-500 mt-0.5">Class ${esc(s.className)} • ${esc(s.guardian || '—')}</p>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
+                <div class="flex flex-wrap items-center gap-1.5">
                   <button type="button" data-idcard-stu="${esc(s._key)}" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold oxford-btn">ID</button>
                   <button type="button" data-cert-stu="${esc(s._key)}" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Cert</button>
                   <button type="button" data-edit-stu="${esc(s._key)}" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Edit</button>
@@ -3465,14 +3465,16 @@
       main.innerHTML = `
         <div class="space-y-4">
           <form id="formDiary" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3">
-            <div class="grid grid-cols-3 gap-2">
-              <select id="dCls" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.diaryClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
-              <input id="dDt" type="date" value="${esc(state.diaryDate)}" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-              <select id="dSub" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold">${SUBJECTS.map((s) => `<option value="${s}">${s}</option>`).join('')}</select>
+            <div class="grid grid-cols-2 gap-3">
+              <select id="dCls" aria-label="Select class" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.diaryClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+              <input id="dDt" aria-label="Diary date" type="date" value="${esc(state.diaryDate)}" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+              <select id="dSub" aria-label="Select subject" class="col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold">${SUBJECTS.map((s) => `<option value="${s}">${s}</option>`).join('')}</select>
             </div>
-            <textarea id="dCw" rows="2" placeholder="Classwork taught today..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
-            <textarea id="dHw" rows="2" placeholder="Homework assigned..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
-            <button type="submit" class="w-full py-2.5 rounded-xl text-sm font-bold oxford-btn">+ Save Classwork &amp; Homework</button>
+            <label for="dCw" class="block text-xs font-bold text-slate-600 dark:text-slate-300">Classwork taught today</label>
+            <textarea id="dCw" rows="3" placeholder="Write what students learned in class..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
+            <label for="dHw" class="block text-xs font-bold text-slate-600 dark:text-slate-300">Homework to complete at home</label>
+            <textarea id="dHw" rows="3" placeholder="Write the homework instructions..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
+            <button type="submit" class="w-full min-h-12 py-2.5 rounded-xl text-sm font-bold oxford-btn">+ Save Classwork &amp; Homework</button>
           </form>
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3">
@@ -3480,7 +3482,7 @@
               <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Class ${esc(state.diaryClass)} • ${esc(state.diaryDate)}</h3>
               <button id="btnShareWaPng" type="button" class="px-3.5 py-1.5 rounded-xl oxford-btn text-xs font-bold">Share 9:16 WhatsApp PNG</button>
             </div>
-            ${entries.length === 0 ? `<p class="text-xs text-slate-400 text-center py-6">No subjects logged yet.</p>` : `
+            ${entries.length === 0 ? `<p class="text-xs text-slate-500 dark:text-slate-400 text-center py-6">No classwork or homework posted for this class and date. Choose a subject above and save the first entry.</p>` : `
               <div class="divide-y divide-slate-100 dark:divide-slate-800">
                 ${entries.map((d) => {
                   const canDel = state.role === 'admin' || (state.role === 'teacher' && d.postedByUid === state.user.uid);
