@@ -2221,7 +2221,48 @@
         return;
       }
 
-      if (sub === 'cashbox') {
+      if (sub === 'teachers') {
+        main.innerHTML = `${backBtn}<section class="p-4 oxford-card rounded-2xl bg-white dark:bg-slate-900 space-y-3">
+          <h3 class="font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Teacher List</h3>
+          <p id="teacherListStatus" class="text-xs text-slate-500">Loading teacher profiles and login accounts…</p>
+          <div id="teacherListRows" class="space-y-2"></div>
+        </section>`;
+        const rows = document.getElementById('teacherListRows');
+        const status = document.getElementById('teacherListStatus');
+        const profiles = toArr(state.school.staff).filter(x => /teacher/i.test(String(x.roleTitle || '')));
+        const teacherRoles = [];
+        try {
+          const snap = await db.ref('user_roles').orderByChild('schoolId').equalTo(state.schoolId).once('value');
+          Object.entries(snap.val() || {}).forEach(([uid, record]) => {
+            if (record?.role === 'teacher') teacherRoles.push({uid, ...record});
+          });
+        } catch (error) {
+          status.textContent = 'Cannot load Teacher login accounts: ' + error.message;
+          status.classList.add('text-rose-600');
+        }
+        const byName = new Map();
+        const keyOf = name => String(name || '').trim().toLowerCase().replace(/\\s+/g, ' ');
+        profiles.forEach(profile => byName.set(keyOf(profile.name), {name:profile.name, designation:profile.roleTitle, login:null}));
+        teacherRoles.forEach(role => {
+          const key = keyOf(role.displayName);
+          const existing = byName.get(key) || {name:role.displayName || 'Unnamed teacher', designation:'Teacher'};
+          existing.login = role;
+          byName.set(key || 'uid:'+role.uid, existing);
+        });
+        const teachers = [...byName.values()].sort((x,y)=>String(x.name).localeCompare(String(y.name)));
+        if (!status.classList.contains('text-rose-600')) status.textContent = teachers.length + ' teacher(s) — ' + teacherRoles.length + ' login account(s)';
+        rows.innerHTML = teachers.length ? teachers.map(teacher => {
+          const login = teacher.login;
+          const classes = CLASSES.filter(cls => state.school.classTeachers?.[cls] === login?.uid);
+          const subjects = toArr(state.school.timetable).filter(t => keyOf(t.teacher) === keyOf(teacher.name));
+          return `<div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1 text-xs">
+            <p class="font-extrabold">${esc(teacher.name)}</p>
+            <p class="text-slate-500">${esc(teacher.designation || 'Teacher')} • ${login ? 'Teacher login assigned' : 'No Teacher login linked'}</p>
+            ${login ? `<p class="font-mono text-[11px] break-all">Username: ${esc(login.loginEmail || '')}</p>` : ''}
+            <p>Register: ${esc(classes.join(', ') || 'Not assigned')} • Subjects: ${esc([...new Set(subjects.map(t=>t.subject).filter(Boolean))].join(', ') || 'Not assigned')}</p>
+          </div>`;
+        }).join('') : '<p class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 text-sm text-slate-500">0 teachers. No teacher profiles or login accounts are registered for this school. Create them from Founder → User Roles & Access, then assign class registers and subjects.</p>';
+      } else if (sub === 'cashbox') {
         main.innerHTML = `
           <div class="space-y-4">
             ${backBtn}
@@ -2289,6 +2330,7 @@
           { go: 'campus:leaves', title: 'Leave Approvals', desc: 'Student & staff requests', icon: 'calendar-check', badge: (pendingStuLeaves + pendingStaffLeaves) ? `${pendingStuLeaves + pendingStaffLeaves} Pending` : '' },
           { go: 'campus:admissions', title: 'Admissions CRM', desc: 'Enquiries & 1-tap admit', icon: 'user-plus', badge: openLeads ? `${openLeads} Open` : '' },
           { go: 'campus:timetable', title: 'Timetable & Exams', desc: 'Weekly periods & datesheet', icon: 'calendar-days', badge: '' },
+          { go: 'sub:teachers', title: 'Teacher List', desc: 'Profiles, logins & register duties', icon: 'users-round', badge: '' },
           { go: 'campus:hr', title: 'HR & Payroll', desc: 'Staff & salary slip PNGs', icon: 'briefcase', badge: '' },
           { go: 'campus:transport', title: 'Transport & Routes', desc: 'Buses, drivers & stops', icon: 'bus', badge: '' },
           { go: 'campus:library', title: 'Library', desc: 'Catalog, issue & returns', icon: 'library', badge: '' },
