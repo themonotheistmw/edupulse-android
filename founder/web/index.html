@@ -1282,7 +1282,7 @@
       }));
     }
 
-    async function issueSchoolLogin(email, password, roleRecord) {
+    async function issueSchoolLogin(email, password, roleRecord, recoverExisting = false) {
       const issuingUid = state.user?.uid;
       if (!issuingUid || auth.currentUser?.uid !== issuingUid) {
         throw Error('Founder session changed. Sign in again before creating a school login.');
@@ -1301,6 +1301,27 @@
       });
       const response = await request('signUp', { email, password, returnSecureToken:true });
       const account = await response.json();
+      if (account.error?.message === 'EMAIL_EXISTS' && recoverExisting) {
+        const verified = await request('signInWithPassword', {email, password, returnSecureToken:true});
+        const identity = await verified.json();
+        if (!verified.ok || !identity.localId || identity.email?.toLowerCase() !== email.toLowerCase()) {
+          throw Error('Username already exists. Enter its current PIN to recover access.');
+        }
+        if (identity.localId === issuingUid || auth.currentUser?.uid !== issuingUid) throw Error('Account changed. Sign in again.');
+        const target = ref(db, 'user_roles/' + identity.localId);
+        const current = (await get(target)).val();
+        if (current) {
+          if (current.schoolId === roleRecord.schoolId && current.role === roleRecord.role &&
+              (current.role !== 'parent' || current.studentId === roleRecord.studentId)) return identity.localId;
+          throw Error('This username already has a different assignment. Review the existing account.');
+        }
+        if (!window.confirm('Restore the existing login ' + email + ' for ' + roleRecord.schoolId + '?')) {
+          throw Error('Recovery cancelled.');
+        }
+        const saved = await runTransaction(target, value => value === null ? roleRecord : undefined);
+        if (!saved.committed) throw Error('Another assignment was saved. Refresh and review this account.');
+        return identity.localId;
+      }
       if (!response.ok || !account.localId || !account.idToken) {
         const error = new Error(account.error?.message || 'Account creation could not be confirmed.');
         if (account.error?.message === 'EMAIL_EXISTS') error.code = 'auth/email-already-in-use';
@@ -1621,7 +1642,7 @@
             payload.displayName = identifier;
           }
 
-          const newUid = await issueSchoolLogin(authEmail, passcode, payload);
+          const newUid = await issueSchoolLogin(authEmail, passcode, payload, true);
           if (state.user?.uid === issuingUid) { state.issuedPasscodes[newUid] = { passcode }; await state.credentialVault.save(newUid,passcode); }
           await writeAudit(schoolId, 'CREATE_LOGIN', newUid, { role, identifier: identifier || 'admin' });
           e.target.reset();
