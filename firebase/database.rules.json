@@ -12,7 +12,10 @@
       ".read": "auth != null && root.child('founders').child(auth.uid).val() === true || (auth != null && root.child('user_roles').child(auth.uid).child('role').val() === 'admin' && query.orderByChild === 'schoolId' && query.equalTo === root.child('user_roles').child(auth.uid).child('schoolId').val() && root.child('schools_platform_v1/schools').child(query.equalTo).child('status').val() !== 'Paused')",
       ".write": "auth != null && root.child('founders').child(auth.uid).val() === true",
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid"
+        ".read": "auth != null && auth.uid === $uid",
+        "role": {
+          ".write": "auth != null && auth.uid !== $uid && root.child('founders').child($uid).val() !== true && root.child('user_roles').child(auth.uid).child('role').val() === 'admin' && data.parent().child('schoolId').isString() && data.parent().child('schoolId').val() === root.child('user_roles').child(auth.uid).child('schoolId').val() && root.child('schools_platform_v1/schools').child(data.parent().child('schoolId').val()).exists() && root.child('schools_platform_v1/schools').child(data.parent().child('schoolId').val()).child('status').val() !== 'Paused' && data.parent().child('loginEmail').isString() && data.parent().child('loginEmail').val() !== '' && (data.val() === 'teacher' || data.val() === 'accountant') && (newData.val() === 'teacher' || newData.val() === 'accountant')"
+        }
       },
       ".indexOn": "schoolId"
     },
