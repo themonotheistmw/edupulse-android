@@ -1,4 +1,5 @@
 """Run real School and Founder form handlers against disposable Auth and Database emulators."""
+import atexit
 import json
 import os
 from pathlib import Path
@@ -39,8 +40,14 @@ founder = sign_up("founder@example.test")
 request("http://127.0.0.1:9000/.json?ns=demo-edupulse", {
     "founders": {founder: True},
     "user_roles": {admin: {"role": "admin", "schoolId": "QA-01", "displayName": "Sample"}},
-    "schools_platform_v1": {"schools": {"QA-01": {"name": "QA School", "status": "Active"}}}
+    "schools_platform_v1": {"appConfig":{"pinResetEnabled":True},"schools": {"QA-01": {"name": "QA School", "status": "Active"}}}
 }, "PUT", {"Authorization": "Bearer owner"})
+# Serve the same exported HTTPS handler locally. Only the test APK points here.
+service = subprocess.Popen(["node","-e",
+    "const express=require('express'); const app=express(); app.use(express.json()); "
+    "app.post('/resetSchoolPin',require('./index.cjs').resetSchoolPin); app.listen(9091,'127.0.0.1');"],
+    cwd=ROOT/"firebase/account-service",env={**os.environ,"GCLOUD_PROJECT":PROJECT})
+atexit.register(service.terminate)
 signals = Queue()
 class ResultReceiver(BaseHTTPRequestHandler):
     def do_POST(self):
@@ -53,7 +60,7 @@ class ResultReceiver(BaseHTTPRequestHandler):
         pass
 server = ThreadingHTTPServer(("127.0.0.1", 9085), ResultReceiver)
 threading.Thread(target=server.serve_forever,daemon=True).start()
-for port in ("9000", "9099", "9085"):
+for port in ("9000", "9099", "9085", "9091"):
     run("adb", "reverse", "tcp:" + port, "tcp:" + port)
 
 # Permit cleartext only to the two local emulator services in these temporary builds.
@@ -90,6 +97,12 @@ el('#loginPasscode').value='763591'; el('#btnSignIn').click();
 stage='issue form'; await signal(stage); const form = await waitFor(()=>el('[data-issue-login]'));
 form.elements.identifier.value='QA Teacher'; form.elements.pin.value='764829'; form.querySelector('button').click();
 stage='new school account'; await signal(stage); await waitFor(()=>el('[data-staff-logins]')?.textContent.includes('teacher.qa01.qateacher@edupulse.app'));
+stage='reset forgotten PIN'; await signal(stage);
+const resetForm=await waitFor(()=>el('form[data-reset-login]'));
+resetForm.closest('details').open=true;
+resetForm.elements.own.value='763591'; resetForm.elements.nextPin.value='718392'; resetForm.querySelector('button').click();
+await waitFor(()=>document.querySelector('form[data-reset-login] [role=status]')?.textContent.includes('PIN changed') || resetForm.querySelector('[role=status]').textContent.includes('PIN changed'));
+
 """,
     "Founder": """
 stage='founder sign-in'; await signal(stage); el('#founderEmail').value='founder@example.test'; el('#founderPassword').value='763591'; el('#btnLoginSubmit').click();
@@ -103,7 +116,9 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
     end = html.index('};', start) + 2
     html = html[:start] + """const firebaseConfig={apiKey:'demo',projectId:'demo-edupulse',
         authDomain:'demo-edupulse.firebaseapp.com',databaseURL:'https://demo-edupulse.firebaseio.com'};""" + html[end:]
-    anchor = 'const db = getDatabase(app);'
+    html = html.replace('https://asia-south1-edupulse-mw.cloudfunctions.net/resetSchoolPin',
+                        'http://127.0.0.1:9091/resetSchoolPin')
+    anchor = 'const db = getDatabase(app);' 
     assert html.count(anchor) == 1
     html = html.replace(anchor, anchor + "\nauth.useEmulator('http://127.0.0.1:9099'); db.useEmulator('127.0.0.1',9000);")
     driver = "<script>(async()=>{" + common + drivers[edition] + """
@@ -129,4 +144,7 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
             raise RuntimeError(edition+' '+message)
     if message != 'passed':
         raise RuntimeError(edition+' did not complete its signed-in flow')
+identity=request('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo',
+                 {'email':'teacher.qa01.qateacher@edupulse.app','password':'718392','returnSecureToken':True},'POST')
+assert identity.get('localId'), 'New PIN could not sign in'
 server.shutdown()
