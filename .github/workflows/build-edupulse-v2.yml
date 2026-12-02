@@ -36,7 +36,7 @@ jobs:
         working-directory: firebase
         run: |
           npm install --no-save --no-audit --no-fund firebase@11.10.0 @firebase/rules-unit-testing@4.0.1 firebase-tools@14.27.0
-          npx firebase emulators:exec --project demo-edupulse --only database 'node fees.test.cjs && node admin-deletion.test.cjs && node staff-role-change.test.cjs'
+          npx firebase emulators:exec --project demo-edupulse --only auth,database 'node fees.test.cjs && node admin-deletion.test.cjs && node staff-role-change.test.cjs && node account-lifecycle.test.cjs'
   build:
     runs-on: ubuntu-latest
     strategy:
