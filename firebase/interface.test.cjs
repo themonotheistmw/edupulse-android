@@ -79,6 +79,24 @@ async function test(file,school,workspace=false){
   await ids.get('formClassTeachers').events.submit({preventDefault(){}});
   assert.deepEqual(savedChanges,{'2nd':'new','3rd':null});
   document.querySelectorAll = originalQuery;
+  const account = {schoolId:'TEST-01', role:'teacher', displayName:'Sample', loginEmail:'teacher.test01.sample@edupulse.app'};
+  const switchButton = {dataset:{staffUid:'staff'},disabled:false};
+  const list = {isConnected:true, querySelectorAll:()=>[switchButton]};
+  let changedRole;
+  schoolDb.ref = path => path === 'user_roles' ? {
+    orderByChild(){return this;}, equalTo(){return this;},
+    async once(){return {val:()=>({staff:account}),child:()=>({val:()=>account})};}
+  } : {child:field=>({set:async value=>{changedRole={path,field,value};}})};
+  ctx.staffPanel = {querySelector:()=>list};
+  vm.runInContext("state.schoolId='TEST-01';",ctx);
+  await vm.runInContext("renderAdminLoginsModule(staffPanel,'')",ctx);
+  assert.match(list.innerHTML,/teacher.test01.sample@edupulse.app/);
+  ctx.confirm = () => false;
+  await switchButton.onclick();
+  assert.equal(changedRole,undefined);
+  ctx.confirm = () => true;
+  await switchButton.onclick();
+  assert.deepEqual(changedRole,{path:'user_roles/staff',field:'role',value:'accountant'});
   schoolDb.ref = originalRef;
   for(const b of roles){
    const role=b.dataset.loginRole;
