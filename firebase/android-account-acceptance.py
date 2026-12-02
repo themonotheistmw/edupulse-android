@@ -114,7 +114,7 @@ await waitFor(()=>!state.user && !el('#loginScreen').classList.contains('hidden'
 el('[data-login-role="teacher"]').click();
 el('#loginSchoolCode').value='QA-01'; el('#loginTeacherName').value='QA Teacher';
 el('#loginPasscode').value='718392'; el('#btnSignIn').click();
-await waitFor(()=>state.user?.uid===issuedUid && state.role==='teacher' && el('[data-tch-tile]'));
+await waitFor(()=>state.user?.uid===issuedUid && state.role==='teacher' && !el('#appShell').classList.contains('hidden') && el('[data-nav="attendance"]'));
 await signal('verified teacher '+issuedUid);
 """,
     "Founder": """
