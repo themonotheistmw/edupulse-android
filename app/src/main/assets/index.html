@@ -459,6 +459,7 @@
   <canvas id="diaryCanvas" class="hidden"></canvas>
 
   <script src="fee-posting.js"></script>
+  <script src="school-accounts.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -2249,25 +2250,82 @@
       const schoolId = state.schoolId;
       main.innerHTML = `${backBar}<section class="p-4 oxford-card rounded-xl space-y-3">
         <h2 class="font-bold">School logins</h2>
-        <p class="text-sm">Change access for existing teachers and accountants. For new logins and passcodes, contact the Founder.</p>
+        <p class="text-sm">Manage the logins assigned to this school.</p>
+        ${founderWorkspace ? '' : `<form data-issue-login class="space-y-2">
+          <label class="block">Account type <select name="role"><option value="teacher">Teacher</option><option value="accountant">Accountant</option><option value="parent">Parent / Student</option></select></label>
+          <label class="block">Staff name or student admission number <input required name="identifier" maxlength="120" class="border p-2 rounded w-full"></label>
+          <label class="block">Passcode (6–12 digits) <input required name="pin" type="password" pattern="[0-9]{6,12}" inputmode="numeric" autocomplete="new-password" class="border p-2 rounded w-full"></label>
+          <p class="text-xs">Choose a PIN for a new account. For an existing login, enter its current PIN to restore missing school access.</p>
+          <button class="oxford-btn px-4 py-3 rounded-xl">Issue or recover login</button>
+          <p role="status" data-issue-status></p></form>`}
         <div data-staff-logins aria-live="polite">Loading school accounts…</div>
       </section>`;
       bindBackCampus(main);
+      const issueForm = main.querySelector('form[data-issue-login]');
+      if (issueForm?.elements) issueForm.onsubmit = async event => {
+        event.preventDefault();
+        const {role, identifier, pin} = issueForm.elements;
+        const value = identifier.value.trim();
+        const slug = str => str.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const status = issueForm.querySelector('[data-issue-status]');
+        const button = issueForm.querySelector('button');
+        if (!slug(value) || !/^[0-9]{6,12}$/.test(pin.value)) {
+          status.textContent = 'Enter a valid identifier and a 6–12 digit PIN.'; return;
+        }
+        const record = {role:role.value};
+        if (role.value === 'parent') {
+          const matches = toArr(state.school.students).filter(student => student.status !== 'Left' &&
+            slug(String(student.admNo || '')) === slug(value));
+          if (matches.length !== 1 || String(matches[0].admNo).trim().toLowerCase() !== value.toLowerCase()) {
+            status.textContent = 'Enter the exact, unique admission number of an active student.'; return;
+          }
+          record.studentId = matches[0]._key;
+          record.admNo = matches[0].admNo;
+        } else record.displayName = value;
+        const email = role.value + '.' + slug(schoolId) + '.' + slug(value) + '@edupulse.app';
+        button.disabled = true;
+        status.textContent = 'Checking school access…';
+        try {
+          const result = await issueSchoolAccount({firebase, config:firebaseConfig, db, issuer:state.user.uid,
+            schoolId, email, pin:pin.value, record});
+          issueForm.reset();
+          if (issueForm.isConnected) renderAdminLoginsModule(main, backBar);
+          status.textContent = result + '. Username: ' + email;
+          showToast(result + '. Username: ' + email);
+        } catch (error) {
+          status.textContent = 'Could not issue this login. Verify the current PIN for an existing username, the school connection, and your account permissions.';
+        } finally { button.disabled = false; }
+      };
       const list = main.querySelector('[data-staff-logins]');
       try {
         const snapshot = await db.ref('user_roles').orderByChild('schoolId').equalTo(schoolId).once('value');
         if (!list.isConnected) return;
         const staff = Object.entries(snapshot.val() || {}).filter(([, account]) =>
-          account.schoolId === schoolId && ['teacher', 'accountant'].includes(account.role));
+          account.schoolId === schoolId && ['teacher', 'accountant', 'parent'].includes(account.role));
         list.innerHTML = staff.map(([uid, account]) => {
           const nextRole = account.role === 'teacher' ? 'accountant' : 'teacher';
           return `<div class="border-t py-3 space-y-1">
-            <p class="font-bold">${esc(account.displayName || 'Unnamed staff')}</p>
+            <p class="font-bold">${esc(account.displayName || account.admNo || 'Unnamed account')}</p>
             <p class="text-sm break-all">${esc(account.loginEmail || 'Username needs Founder verification')}</p>
             <p class="text-sm">Current access: ${esc(account.role)}</p>
-            ${account.loginEmail ? `<button type="button" data-staff-uid="${esc(uid)}" class="oxford-btn px-4 py-3 rounded-xl">Change to ${nextRole}</button>` : ''}
+            ${account.role !== 'parent' && account.loginEmail ? `<button type="button" data-staff-uid="${esc(uid)}" class="oxford-btn px-4 py-3 rounded-xl">Change to ${nextRole}</button>` : ''}
+            ${founderWorkspace ? '' : `<button type="button" data-revoke-login="${esc(uid)}" class="px-4 py-3 rounded-xl border">Revoke school access</button>`}
           </div>`;
-        }).join('') || 'No teacher or accountant logins are registered for this school.';
+        }).join('') || 'No staff or family logins are registered for this school.';
+        list.querySelectorAll('[data-revoke-login]').forEach(button => {
+          button.onclick = async () => {
+            const uid = button.dataset.revokeLogin;
+            const account = snapshot.child(uid).val();
+            if (!window.confirm('Revoke school access for ' + (account.loginEmail || account.displayName || account.admNo) + '? Historical school records will be kept.')) return;
+            button.disabled = true;
+            try {
+              await remove(ref(db, 'user_roles/' + uid));
+              await writeAudit('REVOKE_SCHOOL_LOGIN', uid, {role:account.role});
+              showToast('School access revoked.');
+              if (list.isConnected) renderAdminLoginsModule(main, backBar);
+            } catch (error) { button.disabled = false; showToast('Could not revoke school access.', 'error'); }
+          };
+        });
         list.querySelectorAll('[data-staff-uid]').forEach(button => {
           button.onclick = async () => {
             const uid = button.dataset.staffUid;
