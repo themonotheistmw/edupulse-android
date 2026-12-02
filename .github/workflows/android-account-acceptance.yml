@@ -21,6 +21,7 @@ jobs:
         with:
           gradle-version: '8.7'
       - run: npm install --prefix "$RUNNER_TEMP/firebase-cli" --no-audit --no-fund firebase-tools@14.27.0
+      - run: npm install --prefix firebase/account-service --no-audit --no-fund
       - run: sudo chmod a+rw /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
