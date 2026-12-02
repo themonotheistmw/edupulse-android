@@ -1047,7 +1047,7 @@
       box.innerHTML = CLASSES.map((cls) => `
         <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
           <span class="text-xs font-extrabold text-[#0B1F3A] dark:text-[#F5D77F] w-20 shrink-0">Class ${esc(cls)}</span>
-          <select aria-label="Teacher for ${esc(cls)}" data-ct-cls="${esc(cls)}" class="p-2 rounded">
+          <select aria-label="Teacher for ${esc(cls)}" data-ct-cls="${esc(cls)}" data-original="${esc(map[cls] || '')}" class="p-2 rounded">
             <option value="">Unassigned · Principal only</option>
             ${map[cls] && !teachers.some(([uid]) => uid === map[cls]) ? `<option selected value="${esc(map[cls])}">Reassign: ${esc(map[cls])}</option>` : ''}
             ${teachers.map(([uid, role]) => `<option value="${esc(uid)}" ${map[cls] === uid ? 'selected' : ''}>${esc(role.displayName || 'Teacher')} · ${esc(uid.slice(-6))}</option>`).join('')}
@@ -2385,39 +2385,42 @@
         const status = document.getElementById('teacherListStatus');
         const profiles = toArr(state.school.staff).filter(x => /teacher/i.test(String(x.roleTitle || '')));
         const teacherRoles = [];
+        let accountsLoaded = false;
         try {
           const snap = await db.ref('user_roles').orderByChild('schoolId').equalTo(state.schoolId).once('value');
           Object.entries(snap.val() || {}).forEach(([uid, record]) => {
-            if (record?.role === 'teacher') teacherRoles.push({uid, ...record});
+            if (record?.role === 'teacher') teacherRoles.push({...record, uid});
           });
+          accountsLoaded = true;
         } catch (error) {
-          status.textContent = 'Cannot load Teacher login accounts: ' + error.message;
+          status.textContent = 'Teacher logins could not be loaded. Reopen the list to retry.';
           status.classList.add('text-rose-600');
         }
-        const byName = new Map();
-        const keyOf = name => String(name || '').trim().toLowerCase().replace(/\\s+/g, ' ');
-        profiles.forEach(profile => byName.set(keyOf(profile.name), {name:profile.name, designation:profile.roleTitle, login:null}));
-        teacherRoles.forEach(role => {
-          const key = keyOf(role.displayName);
-          const existing = byName.get(key) || {name:role.displayName || 'Unnamed teacher', designation:'Teacher'};
-          existing.login = role;
-          byName.set(key || 'uid:'+role.uid, existing);
-        });
+        const keyOf = name => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const teachers = profiles.map(profile => ({name:profile.name, designation:profile.roleTitle, login:null}));
+        const profileRows = teachers.slice();
+        for (const role of teacherRoles) {
+          const name = keyOf(role.displayName);
+          const matches = profileRows.filter(row => name && keyOf(row.name) === name);
+          const uniqueLogin = teacherRoles.filter(other => keyOf(other.displayName) === name).length === 1;
+          if (matches.length === 1 && uniqueLogin) matches[0].login = role;
+          else teachers.push({name:role.displayName || 'Unnamed teacher', designation:'Teacher', login:role});
+        }
         const periods = Object.values(state.school.timetable || {}).flatMap(days =>
           Object.values(days || {}).flatMap(slots => Object.values(slots || {})));
-        const teachers = [...byName.values()].sort((x,y)=>String(x.name).localeCompare(String(y.name)));
-        if (!status.classList.contains('text-rose-600')) status.textContent = teachers.length + ' teacher(s) — ' + teacherRoles.length + ' login account(s)';
+        teachers.sort((x,y)=>String(x.name).localeCompare(String(y.name)));
+        if (accountsLoaded) status.textContent = profiles.length + ' profile(s) — ' + teacherRoles.length + ' login account(s)';
         rows.innerHTML = teachers.length ? teachers.map(teacher => {
           const login = teacher.login;
-          const classes = CLASSES.filter(cls => state.school.classTeachers?.[cls] === login?.uid);
+          const classes = login?.uid ? CLASSES.filter(cls => state.school.classTeachers?.[cls] === login.uid) : [];
           const subjects = periods.filter(t => keyOf(t.teacher) === keyOf(teacher.name));
           return `<div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1 text-xs">
             <p class="font-extrabold">${esc(teacher.name)}</p>
-            <p class="text-slate-500">${esc(teacher.designation || 'Teacher')} • ${login ? 'Teacher login assigned' : 'No Teacher login linked'}</p>
+            <p class="text-slate-500">${esc(teacher.designation || 'Teacher')} • ${login ? 'Teacher login assigned' : (accountsLoaded ? 'No uniquely matched login' : 'Login status unavailable')}</p>
             ${login ? `<p class="font-mono text-[11px] break-all">Username: ${esc(login.loginEmail || '')}</p>` : ''}
             <p>Register: ${esc(classes.join(', ') || 'Not assigned')} • Subjects: ${esc([...new Set(subjects.map(t=>t.subject).filter(Boolean))].join(', ') || 'Not assigned')}</p>
           </div>`;
-        }).join('') : '<p class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 text-sm text-slate-500">0 teachers. No teacher profiles or login accounts are registered for this school. Create them from Founder → User Roles & Access, then assign class registers and subjects.</p>';
+        }).join('') : '<p class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 text-sm text-slate-500">' + (accountsLoaded ? 'No teachers added yet. Add a profile below.' : 'No teacher profiles to display. Login accounts are unavailable.') + '</p>';
       } else if (sub === 'cashbox') {
         main.innerHTML = `
           <div class="space-y-4">
@@ -3986,6 +3989,8 @@
       }
       document.querySelectorAll('.login-role-pill').forEach((b) => b.addEventListener('click', () => updateLoginRole(b.dataset.loginRole)));
 
+      updateLoginRole(selectedLoginRole);
+
       document.getElementById('formLogin').addEventListener('submit', async (e) => {
         e.preventDefault();
         const err = document.getElementById('loginError');
@@ -4232,11 +4237,12 @@
         const assignments = {};
         document.querySelectorAll('[data-ct-cls]').forEach((inp) => {
           const val = inp.value.trim();
-          if (val) assignments[inp.dataset.ctCls] = val;
+          if (val !== inp.dataset.original) assignments[inp.dataset.ctCls] = val || null;
         });
+        if (!Object.keys(assignments).length) { closeModal('modalClassTeachers'); return; }
         setSyncPill('syncing');
         try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/classTeachers`), assignments);
+          await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/classTeachers`), assignments);
           await writeAudit('SAVE_CLASS_TEACHERS', 'classTeachers', { count: Object.keys(assignments).length });
           closeModal('modalClassTeachers');
           showToast('Class Teacher assignments saved!');
