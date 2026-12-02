@@ -38,6 +38,48 @@ async function test(file,school,workspace=false){
  }
  if(school){
   assert(roles.length===4);
+  assert.equal(ids.get('loginStaffNameLabel').textContent, 'Administrator Name');
+  assert.equal(ids.get('loginTeacherName').required, true);
+  assert.equal(ids.get('loginAdmNo').required, false);
+  const teacherRows = make(), teacherStatus = make();
+  ids.set('teacherListRows', teacherRows);
+  ids.set('teacherListStatus', teacherStatus);
+  const schoolDb = vm.runInContext('db',ctx);
+  const originalRef = schoolDb.ref;
+  let staffRoles = {};
+  schoolDb.ref = () => ({
+   orderByChild() { return this; }, equalTo() { return this; },
+   async once() { if (!staffRoles) throw Error('offline'); return {val:()=>staffRoles}; }
+  });
+  ctx.panel = {};
+  vm.runInContext("state.adminSubView='teachers';state.school.staff={a:{name:'Example',roleTitle:'Teacher'}}",ctx);
+  await vm.runInContext('renderAdminHome(panel)',ctx);
+  assert.match(teacherRows.innerHTML,/Register: Not assigned/);
+  staffRoles = {one:{displayName:'Example',role:'teacher',loginEmail:'one@example.test'},
+               two:{displayName:'Example',role:'teacher',loginEmail:'two@example.test'}};
+  await vm.runInContext('renderAdminHome(panel)',ctx);
+  assert.match(teacherRows.innerHTML,/one@example.test/);
+  assert.match(teacherRows.innerHTML,/two@example.test/);
+  vm.runInContext('state.school.staff={}',ctx);
+  staffRoles = null;
+  await vm.runInContext('renderAdminHome(panel)',ctx);
+  assert.match(teacherRows.innerHTML,/Login accounts are unavailable/);
+  staffRoles = {};
+  await vm.runInContext('renderAdminHome(panel)',ctx);
+  assert.match(teacherRows.innerHTML,/No teachers added yet/);
+  let savedChanges;
+  vm.runInContext("showToast=()=>{}",ctx);
+  schoolDb.ref = () => ({update:async values=>{savedChanges={...values}}});
+  const originalQuery = document.querySelectorAll;
+  document.querySelectorAll = () => [
+    {value:'old',dataset:{ctCls:'1st',original:'old'}},
+    {value:'new',dataset:{ctCls:'2nd',original:'old'}},
+    {value:'',dataset:{ctCls:'3rd',original:'old'}}
+  ];
+  await ids.get('formClassTeachers').events.submit({preventDefault(){}});
+  assert.deepEqual(savedChanges,{'2nd':'new','3rd':null});
+  document.querySelectorAll = originalQuery;
+  schoolDb.ref = originalRef;
   for(const b of roles){
    const role=b.dataset.loginRole;
    b.events.click();
