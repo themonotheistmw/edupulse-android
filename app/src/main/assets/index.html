@@ -2245,9 +2245,58 @@
       document.getElementById('btnAccBack')?.addEventListener('click', () => { state.accountantSubView = 'hub'; renderAccountantHome(main); refreshIcons(); });
     }
 
-    function renderAdminLoginsModule(main, backBar) {
-      main.innerHTML = `${backBar}<section class="p-4 oxford-card rounded-xl"><h2>School logins</h2><p>Ask the registered Founder to open User Roles &amp; Access and select this school. For a parent login, provide the admission number.</p></section>`;
+    async function renderAdminLoginsModule(main, backBar) {
+      const schoolId = state.schoolId;
+      main.innerHTML = `${backBar}<section class="p-4 oxford-card rounded-xl space-y-3">
+        <h2 class="font-bold">School logins</h2>
+        <p class="text-sm">Change access for existing teachers and accountants. For new logins and passcodes, contact the Founder.</p>
+        <div data-staff-logins aria-live="polite">Loading school accounts…</div>
+      </section>`;
       bindBackCampus(main);
+      const list = main.querySelector('[data-staff-logins]');
+      try {
+        const snapshot = await db.ref('user_roles').orderByChild('schoolId').equalTo(schoolId).once('value');
+        if (!list.isConnected) return;
+        const staff = Object.entries(snapshot.val() || {}).filter(([, account]) =>
+          account.schoolId === schoolId && ['teacher', 'accountant'].includes(account.role));
+        list.innerHTML = staff.map(([uid, account]) => {
+          const nextRole = account.role === 'teacher' ? 'accountant' : 'teacher';
+          return `<div class="border-t py-3 space-y-1">
+            <p class="font-bold">${esc(account.displayName || 'Unnamed staff')}</p>
+            <p class="text-sm break-all">${esc(account.loginEmail || 'Username needs Founder verification')}</p>
+            <p class="text-sm">Current access: ${esc(account.role)}</p>
+            ${account.loginEmail ? `<button type="button" data-staff-uid="${esc(uid)}" class="oxford-btn px-4 py-3 rounded-xl">Change to ${nextRole}</button>` : ''}
+          </div>`;
+        }).join('') || 'No teacher or accountant logins are registered for this school.';
+        list.querySelectorAll('[data-staff-uid]').forEach(button => {
+          button.onclick = async () => {
+            const uid = button.dataset.staffUid;
+            const account = snapshot.child(uid).val();
+            const nextRole = account.role === 'teacher' ? 'accountant' : 'teacher';
+            if (!window.confirm(`Change ${account.loginEmail} from ${account.role} to ${nextRole}?`)) return;
+            button.disabled = true;
+            try {
+              const target = ref(db, 'user_roles/' + uid);
+              if (founderWorkspace) {
+                const result = await runTransaction(target, current =>
+                  current?.schoolId === schoolId && current.role === account.role && current.loginEmail === account.loginEmail
+                    ? {...current, role:nextRole} : undefined);
+                if (!result.committed) throw Error('Account changed.');
+              } else {
+                await set(target.child('role'), nextRole);
+              }
+              await writeAudit('CHANGE_STAFF_ROLE', uid, {role:nextRole});
+              showToast('Staff access updated.');
+              if (list.isConnected) renderAdminLoginsModule(main, backBar);
+            } catch (error) {
+              showToast('Could not change staff access. Reopen School logins and try again.', 'error');
+              button.disabled = false;
+            }
+          };
+        });
+      } catch (error) {
+        list.textContent = 'Could not load accounts. Open School logins again to retry.';
+      }
     }
 
     async function renderAdminHome(main) {
@@ -2296,7 +2345,7 @@
           { go: 'campus:ptm', title: 'PTM & Gate Pass', desc: 'Parent slots & early pickups', icon: 'door-open', badge: '' },
           { go: 'campus:ledger', title: 'Credit / Debit Ledger', desc: 'Daybook, vouchers & net cash', icon: 'book-text', badge: '' },
           { go: 'campus:expenses', title: 'Expenses & P&L', desc: 'Outflow & net balance', icon: 'trending-up', badge: '' },
-          { go: 'campus:logins', title: 'Staff & Parent Logins', desc: 'Issue passcodes & parent slips', icon: 'key-round', badge: '' },
+          { go: 'campus:logins', title: 'Staff & Parent Logins', desc: 'Staff usernames & role changes', icon: 'key-round', badge: '' },
           { go: 'modal:classTeachers', title: 'Class Teachers', desc: 'Lock attendance per class', icon: 'user-check', badge: '' },
           { go: 'modal:holidays', title: 'Holiday Calendar', desc: 'Manage school holidays', icon: 'calendar-off', badge: '' },
           { go: 'action:excel', title: 'Excel Report (.xlsx)', desc: 'Download full workbook', icon: 'file-spreadsheet', badge: '' },
