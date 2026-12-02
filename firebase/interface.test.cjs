@@ -42,6 +42,7 @@ async function test(file,school,workspace=false){
   assert.equal(ids.get('loginTeacherName').required, true);
   assert.equal(ids.get('loginAdmNo').required, false);
   const teacherRows = make(), teacherStatus = make();
+  teacherRows.querySelectorAll = () => [];
   ids.set('teacherListRows', teacherRows);
   ids.set('teacherListStatus', teacherStatus);
   const schoolDb = vm.runInContext('db',ctx);
@@ -60,6 +61,24 @@ async function test(file,school,workspace=false){
   await vm.runInContext('renderAdminHome(panel)',ctx);
   assert.match(teacherRows.innerHTML,/one@example.test/);
   assert.match(teacherRows.innerHTML,/two@example.test/);
+  vm.runInContext("state.school.timetable={Nursery:{Mon:{P1:{subject:'Math',teacher:'Example',teacherId:'a'},P2:{subject:'Ambiguous',teacher:'Example'}}}}",ctx);
+  await vm.runInContext('renderAdminHome(panel)',ctx);
+  assert.equal((teacherRows.innerHTML.match(/Subjects: Math/g)||[]).length,1);
+  assert.doesNotMatch(teacherRows.innerHTML,/Subjects: Ambiguous/);
+  const archive = {dataset:{archiveProfile:'a'}};
+  teacherRows.querySelectorAll = () => [archive];
+  let archived;
+  const queryRoles = schoolDb.ref;
+  schoolDb.ref = path => path === 'user_roles' ? queryRoles() : {
+    transaction:async fn=>{archived=fn({name:'Example',roleTitle:'Teacher',baseSalary:10});return {committed:true};}
+  };
+  ctx.confirm = () => true;
+  vm.runInContext("showToast=()=>{}",ctx);
+  await vm.runInContext('renderAdminHome(panel)',ctx);
+  await archive.onclick();
+  assert.equal(archived.status,'Archived');
+  assert.equal(archived.baseSalary,10);
+  schoolDb.ref = queryRoles;
   vm.runInContext('state.school.staff={}',ctx);
   staffRoles = null;
   await vm.runInContext('renderAdminHome(panel)',ctx);
