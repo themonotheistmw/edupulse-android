@@ -1457,6 +1457,10 @@
       const cls = state.ttClass || CLASSES[0];
       const day = state.ttDay || 'Mon';
       const dayGrid = state.school.timetable?.[cls]?.[day] || {};
+      const profiles = toArr(state.school.staff).filter(person => person.status !== 'Archived' && /teacher/i.test(person.roleTitle || ''));
+      const optionLabel = person => person.name + ' · ' + person._key;
+      const byLabel = new Map(profiles.map(person => [optionLabel(person), person]));
+
       const datesheet = toArr(state.school.examDatesheet).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
 
       main.innerHTML = `
@@ -1464,6 +1468,7 @@
           ${backBar}
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Weekly Class Timetable</h3>
+            <datalist id="timetableTeacherOptions">${profiles.map(person => `<option value="${esc(optionLabel(person))}"></option>`).join('')}</datalist>
             <div class="grid grid-cols-2 gap-2">
               <select id="ttSelCls" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${cls === c ? 'selected' : ''}>Class ${c}</option>`).join('')}</select>
               <select id="ttSelDay" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${days.map((d) => `<option value="${d}" ${day === d ? 'selected' : ''}>${d}</option>`).join('')}</select>
@@ -1471,11 +1476,12 @@
             <div class="space-y-2">
               ${periods.map((p) => {
                 const slot = dayGrid[`P${p}`] || {};
+                const linked = profiles.find(person => person._key === slot.teacherId);
                 return `
                   <div class="grid grid-cols-12 gap-1.5 items-center text-xs">
                     <span class="col-span-2 font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">P${p}</span>
                     <input type="text" data-tt-sub="P${p}" value="${esc(slot.subject || '')}" ${isAdmin ? '' : 'disabled'} placeholder="Subject" class="col-span-5 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-                    <input type="text" data-tt-tch="P${p}" value="${esc(slot.teacher || '')}" ${isAdmin ? '' : 'disabled'} placeholder="Teacher" class="col-span-5 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+                    <input type="text" list="timetableTeacherOptions" aria-label="Teacher for period ${p}" data-tt-tch="P${p}" value="${esc(isAdmin && linked ? optionLabel(linked) : slot.teacher || '')}" ${isAdmin ? '' : 'disabled'} placeholder="Teacher" class="col-span-5 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
                   </div>
                 `;
               }).join('')}
@@ -1514,7 +1520,14 @@
         periods.forEach((p) => {
           const s = main.querySelector(`[data-tt-sub="P${p}"]`)?.value.trim() || '';
           const t = main.querySelector(`[data-tt-tch="P${p}"]`)?.value.trim() || '';
-          if (s || t) payload[`P${p}`] = { subject: s, teacher: t };
+          const selected = byLabel.get(t);
+          const old = dayGrid[`P${p}`];
+          if (s || t) {
+            const entry = {subject:s, teacher:selected ? selected.name : t};
+            if (selected) entry.teacherId = selected._key;
+            else if (old?.teacherId && old.teacher === t) entry.teacherId = old.teacherId;
+            payload[`P${p}`] = entry;
+          }
         });
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/timetable/${cls}/${day}`), payload);
@@ -1673,7 +1686,7 @@
     }
 
     function renderHrPayrollModule(main, backBar) {
-      const staff = toArr(state.school.staff);
+      const staff = toArr(state.school.staff).filter(person => person.status !== 'Archived');
       const payroll = toArr(state.school.payroll).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
       main.innerHTML = `
         <div class="space-y-4">
@@ -1729,7 +1742,7 @@
       document.getElementById('formPaySalary')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const sid = document.getElementById('payStfId').value;
-        const s = state.school.staff?.[sid]; if (!s) return;
+        const s = state.school.staff?.[sid]; if (!s || s.status === 'Archived') return;
         const base = Number(s.baseSalary) || 0;
         const bonus = Number(document.getElementById('paySalBonus').value) || 0;
         const ded = Number(document.getElementById('paySalDed').value) || 0;
@@ -2476,7 +2489,7 @@
           const name = document.getElementById('principalTeacherName').value.trim();
           const phone = document.getElementById('principalTeacherPhone').value.trim();
           if (!name) return;
-          const already = toArr(state.school.staff).some(s => String(s.name || '').trim().toLowerCase() === name.toLowerCase() && /teacher/i.test(String(s.roleTitle || '')));
+          const already = toArr(state.school.staff).some(s => s.status !== 'Archived' && String(s.name || '').trim().toLowerCase() === name.toLowerCase() && /teacher/i.test(String(s.roleTitle || '')));
           if (already) { showToast('This teacher is already in the staff directory.', 'error'); return; }
           const button = event.target.querySelector('button[type=submit]');
           button.disabled = true;
@@ -2490,7 +2503,7 @@
         });
         const rows = document.getElementById('teacherListRows');
         const status = document.getElementById('teacherListStatus');
-        const profiles = toArr(state.school.staff).filter(x => /teacher/i.test(String(x.roleTitle || '')));
+        const profiles = toArr(state.school.staff).filter(x => x.status !== 'Archived' && /teacher/i.test(String(x.roleTitle || '')));
         const teacherRoles = [];
         let accountsLoaded = false;
         try {
@@ -2504,7 +2517,7 @@
           status.classList.add('text-rose-600');
         }
         const keyOf = name => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-        const teachers = profiles.map(profile => ({name:profile.name, designation:profile.roleTitle, login:null}));
+        const teachers = profiles.map(profile => ({name:profile.name, profileId:profile._key, designation:profile.roleTitle, login:null}));
         const profileRows = teachers.slice();
         for (const role of teacherRoles) {
           const name = keyOf(role.displayName);
@@ -2520,14 +2533,31 @@
         rows.innerHTML = teachers.length ? teachers.map(teacher => {
           const login = teacher.login;
           const classes = login?.uid ? CLASSES.filter(cls => state.school.classTeachers?.[cls] === login.uid) : [];
-          const subjects = periods.filter(t => keyOf(t.teacher) === keyOf(teacher.name));
+          const uniqueName = teachers.filter(row => keyOf(row.name) === keyOf(teacher.name)).length === 1;
+          const subjects = periods.filter(t => t.teacherId ? t.teacherId === teacher.profileId : uniqueName && keyOf(t.teacher) === keyOf(teacher.name));
           return `<div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1 text-xs">
             <p class="font-extrabold">${esc(teacher.name)}</p>
             <p class="text-slate-500">${esc(teacher.designation || 'Teacher')} • ${login ? 'Teacher login assigned' : (accountsLoaded ? 'No uniquely matched login' : 'Login status unavailable')}</p>
             ${login ? `<p class="font-mono text-[11px] break-all">Username: ${esc(login.loginEmail || '')}</p>` : ''}
             <p>Register: ${esc(classes.join(', ') || 'Not assigned')} • Subjects: ${esc([...new Set(subjects.map(t=>t.subject).filter(Boolean))].join(', ') || 'Not assigned')}</p>
+            ${teacher.profileId ? `<button type="button" data-archive-profile="${esc(teacher.profileId)}" class="border rounded px-3 py-2">Archive teacher profile</button>` : ''}
           </div>`;
         }).join('') : '<p class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 text-sm text-slate-500">' + (accountsLoaded ? 'No teachers added yet. Add a profile below.' : 'No teacher profiles to display. Login accounts are unavailable.') + '</p>';
+        rows.querySelectorAll('[data-archive-profile]').forEach(button => {
+          button.onclick = async () => {
+            const id = button.dataset.archiveProfile;
+            const profile = state.school.staff?.[id];
+            if (!profile || !window.confirm('Archive ' + profile.name + ' from the active directory? To end login access, also use Staff & Parent Logins.')) return;
+            button.disabled = true;
+            try {
+              const target = ref(db, 'schools_platform_v1/schools/' + state.schoolId + '/staff/' + id);
+              const result = await runTransaction(target, current => current && current.name === profile.name
+                ? {...current, status:'Archived'} : undefined);
+              if (!result.committed) throw Error('Profile changed. Reopen the teacher list.');
+              showToast('Teacher profile archived.');
+            } catch (error) { button.disabled = false; showToast(error.message, 'error'); }
+          };
+        });
       } else if (sub === 'cashbox') {
         main.innerHTML = `
           <div class="space-y-4">
