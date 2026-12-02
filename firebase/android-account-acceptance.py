@@ -44,7 +44,7 @@ request("http://127.0.0.1:9000/.json?ns=demo-edupulse", {
 # Serve the same exported HTTPS handler locally. Only the test APK points here.
 service = subprocess.Popen(["node","-e",
     "const express=require('express'); const app=express(); app.use(express.json()); "
-    "app.post('/resetSchoolPin',require('./index.cjs').resetSchoolPin); app.listen(9091,'127.0.0.1');"],
+    "app.all('/resetSchoolPin',require('./index.cjs').resetSchoolPin); app.listen(9091,'127.0.0.1');"],
     cwd=ROOT/"firebase/account-service",env={**os.environ,"GCLOUD_PROJECT":PROJECT})
 atexit.register(service.terminate)
 signals = Queue()
@@ -102,7 +102,11 @@ stage='reset forgotten PIN'; await signal(stage);
 const resetForm=await waitFor(()=>el('form[data-reset-login]'));
 resetForm.closest('details').open=true;
 resetForm.elements.own.value='763591'; resetForm.elements.nextPin.value='718392'; resetForm.querySelector('button').click();
-await waitFor(()=>document.querySelector('form[data-reset-login] [role=status]')?.textContent.includes('PIN changed') || resetForm.querySelector('[role=status]').textContent.includes('PIN changed'));
+await waitFor(()=>{
+  const result=resetForm.querySelector('[role=status]').textContent;
+  if(result.includes('could not be confirmed')) throw Error('School reset form reported failure');
+  return result.includes('PIN changed');
+});
 
 """,
     "Founder": """
