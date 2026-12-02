@@ -36,6 +36,7 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now})
       const student = await read('schools_platform_v1/schools/'+schoolId+'/students/'+target.studentId);
       if (!student || student.status === 'Left' || slug(student.admNo) !== identifier) throw rejected(403);
     }
+    return founder === true ? 'founder' : 'admin';
   };
   await check();
   const guard = db.ref('credential_reset_locks/'+uid);
@@ -43,7 +44,7 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now})
   const acquired = await guard.transaction(current => current && current.at > now-60000
     ? undefined : {at:now, by:caller.uid});
   if (!acquired.committed) throw rejected(429);
-  await check();
+  const operatorRole = await check();
   const audit = db.ref('schools_platform_v1/schools/'+schoolId+'/auditLogs').push();
   // Remove stale encrypted copies first. No passcode is retained in logs, locks or responses.
   const founders = await read('founders') || {};
@@ -52,7 +53,7 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now})
     if (active === true) changes['founder_credential_vault_v2/'+id+'/entries/'+uid] = null;
   }
   changes['schools_platform_v1/schools/'+schoolId+'/auditLogs/'+audit.key] =
-    {actorUid:caller.uid, action:'RESET_LOGIN_PIN_REQUESTED', target:uid, recordedAt:now};
+    {actorUid:caller.uid, role:operatorRole, action:'RESET_LOGIN_PIN_REQUESTED', target:uid, recordedAt:now};
   await db.ref().update(changes);
   await check();
   await auth.updateUser(uid, {password:pin});

@@ -30,10 +30,10 @@
     .tile-card:active { transform: scale(0.97); border-color: #D4AF37; }
     .hidden { display: none; }
     @media print {
-      .no-print, #loginScreen, #appHeader, #bottomNav, #toastContainer { display: none !important; }
+      body > :not(#modalDoc), .no-print, #modalDoc.hidden { display: none !important; }
       body { background: #ffffff !important; color: #0f172a !important; }
       #modalDoc { position: static !important; background: transparent !important; display: block !important; padding: 0 !important; }
-      #printCard { box-shadow: none !important; border: none !important; max-width: 100% !important; padding: 0 !important; }
+      #printCard { max-height: none !important; overflow: visible !important; box-shadow: none !important; border: none !important; max-width: 100% !important; padding: 0 !important; }
     }
   </style>
 </head>
@@ -80,22 +80,22 @@
 
         <div>
           <label for="loginSchoolCode" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">School Code</label>
-          <input id="loginSchoolCode" type="text" required placeholder="Enter school code" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm uppercase font-mono focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
+          <input id="loginSchoolCode" type="text" required aria-label="Enter school code" placeholder="Enter school code" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm uppercase font-mono focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
         <div id="loginTeacherGroup" class="hidden">
           <label id="loginStaffNameLabel" for="loginTeacherName" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Teacher Name</label>
-          <input id="loginTeacherName" type="text" placeholder="Enter your name" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
+          <input id="loginTeacherName" type="text" aria-label="Enter your name" placeholder="Enter your name" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
         <div id="loginAdmGroup" class="hidden">
           <label for="loginAdmNo" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Admission Number</label>
-          <input id="loginAdmNo" type="text" placeholder="Enter admission number" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
+          <input id="loginAdmNo" type="text" aria-label="Enter admission number" placeholder="Enter admission number" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
         <div>
           <label for="loginPasscode" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Passcode</label>
-          <input id="loginPasscode" type="password" inputmode="numeric" minlength="6" required placeholder="Enter 6+ digit passcode" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
+          <input id="loginPasscode" type="password" inputmode="numeric" minlength="6" required aria-label="Enter 6+ digit passcode" placeholder="Enter 6+ digit passcode" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
         <button id="btnSignIn" type="submit" class="w-full py-3.5 rounded-xl oxford-btn active:scale-[0.99] font-bold text-sm shadow-md flex items-center justify-center gap-2 transition">
@@ -165,7 +165,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="stuAdmNo" class="block text-xs font-semibold text-slate-500 mb-1">Admission No *</label>
-            <input id="stuAdmNo" type="text" placeholder="Admission number (if assigned)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuAdmNo" type="text" aria-label="Admission number (if assigned)" placeholder="Admission number (if assigned)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuClass" class="block text-xs font-semibold text-slate-500 mb-1">Class *</label>
@@ -174,16 +174,16 @@
         </div>
         <div>
           <label for="stuName" class="block text-xs font-semibold text-slate-500 mb-1">Student Full Name *</label>
-          <input id="stuName" type="text" required placeholder="Enter full name" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+          <input id="stuName" type="text" required aria-label="Enter full name" placeholder="Enter full name" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="stuGuardian" class="block text-xs font-semibold text-slate-500 mb-1">Guardian Name *</label>
-            <input id="stuGuardian" type="text" required placeholder="Guardian name" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuGuardian" type="text" required aria-label="Guardian name" placeholder="Guardian name" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuPhone" class="block text-xs font-semibold text-slate-500 mb-1">Phone</label>
-            <input id="stuPhone" type="tel" placeholder="Mobile number" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuPhone" type="tel" aria-label="Mobile number" placeholder="Mobile number" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
@@ -259,12 +259,12 @@
           </div>
           <div>
             <label for="payRupees" class="block text-xs font-semibold text-slate-500 mb-1">Amount (₹) *</label>
-            <input id="payRupees" type="number" min="1" step="1" required placeholder="Amount in whole rupees" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold" />
+            <input id="payRupees" type="number" min="1" step="1" required aria-label="Amount in whole rupees" placeholder="Amount in whole rupees" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold" />
           </div>
         </div>
         <div>
           <label for="payNote" class="block text-xs font-semibold text-slate-500 mb-1">Remarks / Waiver Reason</label>
-          <input id="payNote" type="text" placeholder="Optional note or sibling discount reason" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+          <input id="payNote" type="text" aria-label="Optional note or sibling discount reason" placeholder="Optional note or sibling discount reason" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" data-close="modalPay" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Cancel</button>
@@ -302,7 +302,7 @@
         </div>
         <div>
           <label for="bulkFeeAmt" class="block text-xs font-semibold text-slate-500 mb-1">Monthly Tuition Fee (₹)</label>
-          <input id="bulkFeeAmt" type="number" min="0" required placeholder="Enter monthly fee" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold" />
+          <input id="bulkFeeAmt" type="number" min="0" required aria-label="Enter monthly fee" placeholder="Enter monthly fee" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" data-close="modalBulkFee" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Cancel</button>
@@ -349,7 +349,7 @@
         <p id="voidSummary" class="text-xs text-slate-600 dark:text-slate-300"></p>
         <div>
           <label for="voidReason" class="block text-xs font-semibold text-slate-500 mb-1">Reason for Reversal *</label>
-          <input id="voidReason" type="text" required placeholder="e.g. Wrong amount entered" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+          <input id="voidReason" type="text" required aria-label="e.g. Wrong amount entered" placeholder="e.g. Wrong amount entered" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" data-close="modalVoid" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Cancel</button>
@@ -393,7 +393,7 @@
         </div>
         <div>
           <label class="text-xs font-semibold text-slate-500">Remarks / Reason (optional)</label>
-          <input id="certReason" type="text" placeholder="e.g. Parent transfer / Scholarship application" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+          <input id="certReason" type="text" aria-label="e.g. Parent transfer / Scholarship application" placeholder="e.g. Parent transfer / Scholarship application" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
         </div>
         <div class="flex justify-end gap-2 pt-1">
           <button type="button" data-close="modalCert" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Cancel</button>
@@ -413,7 +413,7 @@
       <form id="formAddHoliday" class="space-y-2.5">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <input id="holDate" type="date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold" />
-          <input id="holTitle" type="text" required placeholder="Holiday name (e.g. Eid-ul-Fitr)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+          <input id="holTitle" type="text" required aria-label="Holiday name (e.g. Eid-ul-Fitr)" placeholder="Holiday name (e.g. Eid-ul-Fitr)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
         </div>
         <button type="submit" class="w-full py-2.5 rounded-xl oxford-btn text-xs font-bold">Add Holiday</button>
         <p id="holErrMsg" class="hidden text-[11px] font-semibold text-rose-600"></p>
@@ -648,7 +648,7 @@
 
     // Android hardware back hook
     window.handleAndroidBack = function () {
-      for (const id of ['modalDoc', 'modalPay', 'modalStudent', 'modalBulkFee', 'modalBillMonth', 'modalVoid']) {
+      for (const id of ['modalDoc', 'modalCert', 'modalClassTeachers', 'modalPromote', 'modalHolidays', 'modalPay', 'modalStudent', 'modalBulkFee', 'modalBillMonth', 'modalVoid']) {
         const el = document.getElementById(id);
         if (el && !el.classList.contains('hidden')) { closeModal(id); return true; }
       }
@@ -663,7 +663,7 @@
       if (state.role !== 'admin' || !uid || !school || !cfg || !cfg.enabled || !cfg.webhookUrl || !cfg.secret) return;
       clearTimeout(appSheetTimer);
       appSheetTimer = setTimeout(async () => {
-        const stillCurrent = () => uid === state.user?.uid && school === state.schoolId && state.role === 'admin' && cfg === state.school.sheetsSyncConfig;
+        const stillCurrent = () => uid === state.user?.uid && school === state.schoolId && state.role === 'admin' && cfg.enabled === state.school.sheetsSyncConfig?.enabled && cfg.webhookUrl === state.school.sheetsSyncConfig?.webhookUrl && cfg.secret === state.school.sheetsSyncConfig?.secret;
         if (!stillCurrent()) return;
         const sheetStatus = document.getElementById('sheetStatus');
         const students = toArr(state.school.students);
@@ -693,9 +693,9 @@
         };
         try {
           await fetch(cfg.webhookUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
-          if (stillCurrent()) sheetStatus.textContent = 'Sheets delivery unconfirmed at ' + timeIST() + '. Check the destination sheet.';
+          if (sheetStatus && stillCurrent()) sheetStatus.textContent = 'Sheets delivery unconfirmed at ' + timeIST() + '. Check the destination sheet.';
         } catch {
-          if (stillCurrent()) sheetStatus.textContent = 'Sheets request failed. Check the connection and webhook.';
+          if (sheetStatus && stillCurrent()) sheetStatus.textContent = 'Sheets request failed. Check the connection and webhook.';
         }
       }, 2500);
     }
@@ -711,7 +711,9 @@
           details,
           recordedAt: serverTimestamp()
         });
-      } catch {}
+      } catch {
+        showToast('The change was saved, but its history entry failed. Do not repeat the change.', 'error');
+      }
       scheduleAutoSheetSync();
     }
 
@@ -1480,7 +1482,7 @@
                 return `
                   <div class="grid grid-cols-12 gap-1.5 items-center text-xs">
                     <span class="col-span-2 font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">P${p}</span>
-                    <input type="text" data-tt-sub="P${p}" value="${esc(slot.subject || '')}" ${isAdmin ? '' : 'disabled'} placeholder="Subject" class="col-span-5 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+                    <input type="text" data-tt-sub="P${p}" value="${esc(slot.subject || '')}" ${isAdmin ? '' : 'disabled'} aria-label="Subject" placeholder="Subject" class="col-span-5 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
                     <input type="text" list="timetableTeacherOptions" aria-label="Teacher for period ${p}" data-tt-tch="P${p}" value="${esc(isAdmin && linked ? optionLabel(linked) : slot.teacher || '')}" ${isAdmin ? '' : 'disabled'} placeholder="Teacher" class="col-span-5 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
                   </div>
                 `;
@@ -1497,7 +1499,7 @@
                 <select id="dsCls" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold">${CLASSES.map((c) => `<option value="${c}">${c}</option>`).join('')}</select>
                 <input id="dsDate" type="date" required class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
                 <select id="dsSub" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">${SUBJECTS.map((s) => `<option value="${s}">${s}</option>`).join('')}</select>
-                <input id="dsTime" type="text" value="10:00 AM - 01:00 PM" placeholder="Exam timing" class="col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+                <input id="dsTime" type="text" value="10:00 AM - 01:00 PM" aria-label="Exam timing" placeholder="Exam timing" class="col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
                 <button type="submit" class="col-span-2 py-2 rounded-xl oxford-btn font-bold">+ Add to Datesheet</button>
               </form>
             ` : ''}
@@ -1558,12 +1560,12 @@
           <form id="formAddLead" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">New Admission Enquiry</h3>
             <div class="grid grid-cols-2 gap-2">
-              <input id="leadStu" type="text" required placeholder="Child Name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="leadStu" type="text" required aria-label="Child Name" placeholder="Child Name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
               <select id="leadCls" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold">${CLASSES.map((c) => `<option value="${c}">${c}</option>`).join('')}</select>
-              <input id="leadPar" type="text" required placeholder="Parent / Guardian Name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <input id="leadPh" type="tel" required placeholder="Phone Number" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="leadPar" type="text" required aria-label="Parent / Guardian Name" placeholder="Parent / Guardian Name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="leadPh" type="tel" required aria-label="Phone Number" placeholder="Phone Number" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             </div>
-            <input id="leadNote" type="text" placeholder="Previous school / remarks" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            <input id="leadNote" type="text" aria-label="Previous school / remarks" placeholder="Previous school / remarks" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             <button type="submit" class="w-full py-2.5 rounded-xl oxford-btn font-bold">+ Save Enquiry Lead</button>
           </form>
 
@@ -1632,7 +1634,7 @@
                 <input id="slFrom" type="date" required value="${todayIST()}" class="px-2 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
                 <input id="slTo" type="date" required value="${todayIST()}" class="px-2 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
               </div>
-              <input id="slReason" type="text" required placeholder="Reason for leave..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="slReason" type="text" required aria-label="Reason for leave..." placeholder="Reason for leave..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
               <button type="submit" class="w-full py-2.5 rounded-xl oxford-btn font-bold">Submit Leave Request</button>
             </form>
           ` : ''}
@@ -1694,10 +1696,10 @@
           <form id="formAddStaff" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Add Staff / Teacher Profile</h3>
             <div class="grid grid-cols-2 gap-2">
-              <input id="stfName" type="text" required placeholder="Full Name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <input id="stfRole" type="text" required placeholder="Designation (e.g. Math Teacher)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <input id="stfPhone" type="tel" placeholder="Phone" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <input id="stfSal" type="number" min="0" required placeholder="Monthly Salary (INR)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="stfName" type="text" required aria-label="Full Name" placeholder="Full Name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="stfRole" type="text" required aria-label="Designation (e.g. Math Teacher)" placeholder="Designation (e.g. Math Teacher)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="stfPhone" type="tel" aria-label="Phone" placeholder="Phone" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="stfSal" type="number" min="0" required aria-label="Monthly Salary (INR)" placeholder="Monthly Salary (INR)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             </div>
             <button type="submit" class="w-full py-2.5 rounded-xl oxford-btn font-bold">+ Save Staff Member</button>
           </form>
@@ -1709,8 +1711,8 @@
                 ${staff.length ? staff.map((s) => `<option value="${esc(s._key)}">${esc(s.name)} (${formatINR(s.baseSalary)})</option>`).join('') : '<option value="">Add staff first</option>'}
               </select>
               <input id="paySalMonth" type="month" required value="${todayIST().slice(0, 7)}" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <input id="paySalBonus" type="number" min="0" value="0" placeholder="Bonus / Allowance" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <input id="paySalDed" type="number" min="0" value="0" placeholder="Deductions / Leave Cut" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="paySalBonus" type="number" min="0" value="0" aria-label="Bonus / Allowance" placeholder="Bonus / Allowance" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="paySalDed" type="number" min="0" value="0" aria-label="Deductions / Leave Cut" placeholder="Deductions / Leave Cut" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             </div>
             <select id="paySalMode" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"><option value="Bank">Bank Transfer</option><option value="UPI">UPI</option><option value="Cash">Cash</option></select>
             <button type="submit" class="w-full py-2.5 rounded-xl oxford-btn font-bold">Pay Salary &amp; Generate Slip</button>
@@ -1747,12 +1749,18 @@
         const bonus = Number(document.getElementById('paySalBonus').value) || 0;
         const ded = Number(document.getElementById('paySalDed').value) || 0;
         const netPaid = Math.max(0, base + bonus - ded);
-        const id = `sal_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        const month = document.getElementById('paySalMonth').value;
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
+        const id = `sal_${month}_${sid}`;
+        if (payroll.some(slip => slip.staffId === sid && slip.month === month)) {
+          showToast('A salary slip already exists for this month.', 'error'); return;
+        }
         try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/payroll/${id}`), {
-            id, staffId: sid, staffName: s.name, month: document.getElementById('paySalMonth').value,
+          const result = await runTransaction(ref(db, `schools_platform_v1/schools/${state.schoolId}/payroll/${id}`), current => current === null ? {
+            id, staffId: sid, staffName: s.name, month,
             baseSalary: base, bonus, deductions: ded, netPaid, mode: document.getElementById('paySalMode').value, paidDate: todayIST(), createdAt: Date.now()
-          });
+          } : undefined);
+          if (!result.committed) { showToast('A salary slip already exists for this month.', 'error'); return; }
           showToast(`Paid ${formatINR(netPaid)} to ${s.name}!`);
         } catch (err) { showToast(err.message, 'error'); }
       });
@@ -1770,12 +1778,12 @@
           <form id="formAddRoute" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Add Bus / Van Route</h3>
             <div class="grid grid-cols-2 gap-2">
-              <input id="rtName" type="text" required placeholder="Route Name (e.g. Route 1 - North)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <input id="rtVeh" type="text" required placeholder="Vehicle Registration No" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <input id="rtDrv" type="text" required placeholder="Driver Name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <input id="rtPh" type="tel" required placeholder="Driver Phone" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="rtName" type="text" required aria-label="Route Name (e.g. Route 1 - North)" placeholder="Route Name (e.g. Route 1 - North)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="rtVeh" type="text" required aria-label="Vehicle Registration No" placeholder="Vehicle Registration No" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="rtDrv" type="text" required aria-label="Driver Name" placeholder="Driver Name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="rtPh" type="tel" required aria-label="Driver Phone" placeholder="Driver Phone" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             </div>
-            <input id="rtStops" type="text" placeholder="Stops (comma separated)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            <input id="rtStops" type="text" aria-label="Stops (comma separated)" placeholder="Stops (comma separated)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             <button type="submit" class="w-full py-2.5 rounded-xl oxford-btn font-bold">+ Save Transport Route</button>
           </form>
 
@@ -1832,8 +1840,8 @@
           <form id="formAddBook" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-2.5 text-xs">
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Add Library Book</h3>
             <div class="grid grid-cols-2 gap-2">
-              <input id="bkTitle" type="text" required placeholder="Book Title" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <input id="bkAuth" type="text" placeholder="Author" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="bkTitle" type="text" required aria-label="Book Title" placeholder="Book Title" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="bkAuth" type="text" aria-label="Author" placeholder="Author" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             </div>
             <button type="submit" class="w-full py-2 rounded-xl oxford-btn font-bold">+ Add Book to Catalog</button>
           </form>
@@ -1898,9 +1906,9 @@
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Publish PTM (Parent-Teacher Meeting) Slot</h3>
             <div class="grid grid-cols-2 gap-2">
               <input id="ptmDate" type="date" required value="${todayIST()}" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <input id="ptmTime" type="text" required placeholder="10:00 AM - 10:20 AM" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="ptmTime" type="text" required aria-label="10:00 AM - 10:20 AM" placeholder="10:00 AM - 10:20 AM" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
               <select id="ptmCls" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold">${CLASSES.map((c) => `<option value="${c}">${c}</option>`).join('')}</select>
-              <input id="ptmTch" type="text" required value="${esc(state.displayName || 'Class Teacher')}" placeholder="Teacher Name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="ptmTch" type="text" required value="${esc(state.displayName || 'Class Teacher')}" aria-label="Teacher Name" placeholder="Teacher Name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             </div>
             <button type="submit" class="w-full py-2 rounded-xl oxford-btn font-bold">+ Add PTM Slot</button>
           </form>` : ''}
@@ -1920,10 +1928,10 @@
               <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Campus Gate Pass / Early Pickup Log</h3>
               <select id="gpStu" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold">${students.map((s) => `<option value="${esc(s._key)}">${esc(s.name)} (${esc(s.className)})</option>`).join('')}</select>
               <div class="grid grid-cols-2 gap-2">
-                <input id="gpBy" type="text" required placeholder="Picked Up By (Name)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-                <input id="gpRel" type="text" required placeholder="Relation (Father/Uncle)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+                <input id="gpBy" type="text" required aria-label="Picked Up By (Name)" placeholder="Picked Up By (Name)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+                <input id="gpRel" type="text" required aria-label="Relation (Father/Uncle)" placeholder="Relation (Father/Uncle)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
               </div>
-              <input id="gpReason" type="text" required placeholder="Reason (Medical / Family)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="gpReason" type="text" required aria-label="Reason (Medical / Family)" placeholder="Reason (Medical / Family)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
               <button type="submit" class="w-full py-2 rounded-xl oxford-btn font-bold">Issue Gate Pass</button>
               <div class="divide-y divide-slate-100 dark:divide-slate-800 pt-2">
                 ${passes.slice(0, 10).map((g) => `<div class="py-1.5 flex justify-between"><span><strong>${esc(g.studentName)}</strong> → ${esc(g.pickedBy)} (${esc(g.relation)})</span><span class="font-mono text-slate-400">${esc(g.date)} ${esc(g.time)}</span></div>`).join('')}
@@ -1987,9 +1995,9 @@
             <h3 class="text-sm font-extrabold text-[#0B1F3A] dark:text-[#F5D77F]">Record School Expense</h3>
             <div class="grid grid-cols-2 gap-2">
               <select id="expCat" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"><option>Maintenance</option><option>Electricity / Internet</option><option>Stationery / Printing</option><option>Transport Fuel</option><option>Events</option><option>Other</option></select>
-              <input id="expAmt" type="number" min="1" required placeholder="Amount (INR)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="expAmt" type="number" min="1" required aria-label="Amount (INR)" placeholder="Amount (INR)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             </div>
-            <input id="expTitle" type="text" required placeholder="Description (e.g. Diesel for Bus 1)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            <input id="expTitle" type="text" required aria-label="Description (e.g. Diesel for Bus 1)" placeholder="Description (e.g. Diesel for Bus 1)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             <button type="submit" class="w-full py-2.5 rounded-xl oxford-btn font-bold">+ Save Expense</button>
           </form>
 
@@ -2113,13 +2121,13 @@
               <select id="lgMode" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold">
                 <option value="Cash">Cash</option><option value="UPI">UPI</option><option value="Bank">Bank</option>
               </select>
-              <input id="lgAmt" type="number" min="1" required placeholder="Amount (INR)" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold" />
+              <input id="lgAmt" type="number" min="1" required aria-label="Amount (INR)" placeholder="Amount (INR)" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold" />
             </div>
             <div class="grid grid-cols-2 gap-2">
-              <input id="lgCat" type="text" required placeholder="Account Head (e.g. Grant / Deposit)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input id="lgCat" type="text" required aria-label="Account Head (e.g. Grant / Deposit)" placeholder="Account Head (e.g. Grant / Deposit)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
               <input id="lgDate" type="date" required value="${todayIST()}" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             </div>
-            <input id="lgTitle" type="text" required placeholder="Voucher narration / details..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            <input id="lgTitle" type="text" required aria-label="Voucher narration / details..." placeholder="Voucher narration / details..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
             <button type="submit" class="w-full py-2.5 rounded-xl oxford-btn font-bold">+ Post Ledger Entry</button>
           </form>
 
@@ -2507,8 +2515,8 @@
           <div id="teacherListRows" class="space-y-2"></div>
           <form id="principalAddTeacher" class="space-y-2 border-t border-slate-200 dark:border-slate-700 pt-3">
             <h4 class="font-bold text-sm">Add Teacher Profile</h4>
-            <input id="principalTeacherName" required maxlength="120" placeholder="Full teacher name" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
-            <input id="principalTeacherPhone" type="tel" maxlength="20" placeholder="Phone (optional)" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+            <input id="principalTeacherName" required maxlength="120" aria-label="Full teacher name" placeholder="Full teacher name" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+            <input id="principalTeacherPhone" type="tel" maxlength="20" aria-label="Phone (optional)" placeholder="Phone (optional)" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
             <button type="submit" class="oxford-btn rounded-xl px-4 py-3 font-bold">Save Teacher Profile</button>
             <p class="text-[11px] text-slate-500">This adds the teacher to the shared school directory. A login account and passcode must also be issued before they can sign in.</p>
           </form>
@@ -2668,7 +2676,7 @@
                       <p class="text-[10px] text-slate-400">${esc(m.date || '')} ${esc(m.time || '')}</p>
                       ${m.adminReply ? `<div class="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-[11px]"><strong>Principal Reply:</strong> ${esc(m.adminReply)}</div>` : `
                         <div class="flex gap-1.5 pt-1">
-                          <input type="text" data-reply-inp="${esc(m._key)}" placeholder="Write reply to parent..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
+                          <input type="text" data-reply-inp="${esc(m._key)}" aria-label="Write reply to parent..." placeholder="Write reply to parent..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
                           <button type="button" data-reply-btn="${esc(m._key)}" data-reply-stu="${esc(m.studentId || '')}" class="px-3 py-1.5 rounded-lg oxford-btn text-[11px] font-bold shrink-0">Reply</button>
                         </div>
                       `}
@@ -2711,7 +2719,7 @@
                   <option value="GENERAL">General Notice (All Parents &amp; Staff)</option>
                   ${students.map((s) => `<option value="${esc(s._key)}">Private: ${esc(s.name)} (${esc(s.className)})</option>`).join('')}
                 </select>
-                <input id="noticeTitle" type="text" required placeholder="Notice title" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+                <input id="noticeTitle" type="text" required aria-label="Notice title" placeholder="Notice title" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
                 <textarea id="noticeBody" rows="3" required placeholder="Write message for parents..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"></textarea>
                 <button type="submit" class="w-full py-2.5 rounded-xl oxford-btn text-xs font-bold">Publish Live</button>
               </form>
@@ -2995,7 +3003,7 @@
       main.innerHTML = `
         <div class="space-y-3">
           <div class="flex gap-2">
-            <input id="inpStuSearch" type="text" value="${esc(state.stuSearch)}" placeholder="Search student or adm no..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
+            <input id="inpStuSearch" type="text" value="${esc(state.stuSearch)}" aria-label="Search student or adm no..." placeholder="Search student or adm no..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
             <select id="selStuClass" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold">
               <option value="ALL">All</option>
               ${CLASSES.map((c) => `<option value="${c}" ${state.stuClass === c ? 'selected' : ''}>${c}</option>`).join('')}
@@ -3870,7 +3878,7 @@
                   <input id="pLvFrom" type="date" required value="${todayIST()}" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
                   <input id="pLvTo" type="date" required value="${todayIST()}" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
                 </div>
-                <input id="pLvReason" type="text" required placeholder="Reason for leave..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+                <input id="pLvReason" type="text" required aria-label="Reason for leave..." placeholder="Reason for leave..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
                 <button type="submit" class="w-full py-2.5 rounded-xl oxford-btn font-bold">Submit Leave Application</button>
               </form>
               ${lvs.map((lv) => `<div class="flex justify-between pt-2 border-t border-slate-100 dark:border-slate-800"><span>${esc(lv.fromDate)} → ${esc(lv.toDate)} (${esc(lv.reason)})</span><strong class="${lv.status === 'Approved' ? 'text-emerald-600' : lv.status === 'Rejected' ? 'text-rose-600' : 'text-amber-600'}">${esc(lv.status)}</strong></div>`).join('')}
@@ -4340,8 +4348,12 @@
         let heading = 'BONAFIDE STUDENT CERTIFICATE';
         let bodyText = `This is to certify that <strong>${esc(s.name)}</strong>, S/o / D/o <strong>${esc(s.guardian || '—')}</strong>, bearing Admission No. <strong>${esc(s.admNo || '—')}</strong>, is a bonafide student of Class <strong>${esc(s.className)}</strong> in this institution during the academic session <strong>${esc(session)}</strong>. To the best of our knowledge, their conduct and character are <strong>${esc(conduct)}</strong>.`;
         if (type === 'NO_DUES') {
+          if (typeof s.feeBalance !== 'number' || !Number.isFinite(s.feeBalance) || s.feeBalance > 0 || !state.connected) {
+            showToast('Connect and verify the student has no outstanding balance before issuing clearance.', 'error');
+            return;
+          }
           heading = 'FEE CLEARANCE / NO-DUES CERTIFICATE';
-          bodyText = `This is to certify that <strong>${esc(s.name)}</strong> (Adm No. <strong>${esc(s.admNo || '—')}</strong>, Class <strong>${esc(s.className)}</strong>, Guardian: <strong>${esc(s.guardian || '—')}</strong>) has a current fee balance of <strong>${formatINR(bal)}</strong> (${bal === 0 ? 'ALL DUES CLEARED' : 'BALANCE PENDING'}) as of <strong>${todayIST()}</strong> for academic session <strong>${esc(session)}</strong>.`;
+          bodyText = `This is to certify that <strong>${esc(s.name)}</strong> (Adm No. <strong>${esc(s.admNo || '—')}</strong>, Class <strong>${esc(s.className)}</strong>, Guardian: <strong>${esc(s.guardian || '—')}</strong>) has a current fee balance of <strong>${formatINR(bal)}</strong> (ALL DUES CLEARED) as of <strong>${todayIST()}</strong> for academic session <strong>${esc(session)}</strong>.`;
         } else if (type === 'TC') {
           heading = 'TRANSFER CERTIFICATE (TC)';
           bodyText = `This is to certify that <strong>${esc(s.name)}</strong>, S/o / D/o <strong>${esc(s.guardian || '—')}</strong>, Admission No. <strong>${esc(s.admNo || '—')}</strong>, was a regular student of Class <strong>${esc(s.className)}</strong> during academic session <strong>${esc(session)}</strong>. Conduct &amp; Character: <strong>${esc(conduct)}</strong>. Fee Status: <strong>${bal === 0 ? 'Cleared' : formatINR(bal) + ' Due'}</strong>.${reason ? ` Reason for leaving: <strong>${esc(reason)}</strong>.` : ''}`;
