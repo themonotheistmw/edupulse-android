@@ -91,7 +91,9 @@ const el = selector => document.querySelector(selector);
 """
 drivers = {
     "School": """
-stage='school sign-in'; await signal(stage); el('#loginSchoolCode').value='QA-01'; el('#loginTeacherName').value='Sample';
+stage='school sign-in'; await signal(stage);
+if (el('#btnSignIn').type === 'button') throw Error('School sign-in libraries unavailable');
+ el('#loginSchoolCode').value='QA-01'; el('#loginTeacherName').value='Sample';
 el('#loginPasscode').value='763591'; el('#btnSignIn').click();
 (await waitFor(()=>el('[data-admin-tile="campus:logins"]'))).click();
 stage='issue form'; await signal(stage); const form = await waitFor(()=>el('[data-issue-login]'));
@@ -105,7 +107,9 @@ await waitFor(()=>document.querySelector('form[data-reset-login] [role=status]')
 
 """,
     "Founder": """
-stage='founder sign-in'; await signal(stage); el('#founderEmail').value='founder@example.test'; el('#founderPassword').value='763591'; el('#btnLoginSubmit').click();
+stage='founder sign-in'; await signal(stage);
+if (el('#btnLoginSubmit').type === 'button') throw Error('Founder sign-in libraries unavailable');
+ el('#founderEmail').value='founder@example.test'; el('#founderPassword').value='763591'; el('#btnLoginSubmit').click();
 await waitFor(()=>state.userRoles && Object.values(state.userRoles).some(x=>x.loginEmail==='teacher.qa01.qateacher@edupulse.app'));
 el('[data-tab="roles"]').click();
 await waitFor(()=>Array.from(document.querySelectorAll('tbody tr')).some(row=>row.textContent.includes('teacher.qa01.qateacher@edupulse.app') && row.textContent.includes('QA-01')));
