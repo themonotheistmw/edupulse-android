@@ -1584,7 +1584,7 @@
         const passcode = document.getElementById('rolePasscode').value.trim();
         const btn = document.getElementById('btnCreateLogin');
 
-        if (!schoolId || !/^\\d{6,12}$/.test(passcode)) {
+        if (!schoolId || !/^[0-9]{6,12}$/.test(passcode)) {
           showToast('Enter a numeric PIN containing 6–12 digits.', 'error');
           return;
         }
