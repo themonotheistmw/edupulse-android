@@ -54,7 +54,9 @@ const sdk = {initializeApp:client, auth:firebase.auth, database:firebase.databas
     await assertFails(db.ref('user_roles/admin').remove());
     console.log('Auth + Database: issue, sign in, revoke, recover, protect scope and link family passed.');
   } finally {
+    signed.database().goOffline();
+    await signed.auth().signOut();
     await signed.delete();
     await env.cleanup();
   }
-})().catch(error=>{console.error(error);process.exitCode=1;});
+})().then(() => process.exit(0), error => { console.error(error); process.exit(1); });
