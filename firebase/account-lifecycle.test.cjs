@@ -52,6 +52,31 @@ const sdk = {initializeApp:client, auth:firebase.auth, database:firebase.databas
     await assert.rejects(issue({...family,email:'parent.a.other@edupulse.app',record:{...family.record,studentId:'absent'}}));
     await assert.rejects(issue({...args,email:'teacher.b.other@edupulse.app',schoolId:'B'}));
     await assertFails(db.ref('user_roles/admin').remove());
+    const adminApp = require('firebase-admin/app').initializeApp({projectId,databaseURL:config.databaseURL}, 'reset-test');
+    const adminAuth = require('firebase-admin/auth').getAuth(adminApp);
+    const adminDb = require('firebase-admin/database').getDatabase(adminApp);
+    try {
+      const operator = (await signed.auth().createUserWithEmailAndPassword('admin.a.office@edupulse.app','771488')).user;
+      await adminDb.ref('user_roles/'+operator.uid).set({schoolId:'A',role:'admin'});
+      const token = await operator.getIdToken();
+      const reset = require('./account-service/reset.cjs').resetPin;
+      const targetUid = target.split('/')[1];
+      const resetArgs = {auth:adminAuth,db:adminDb,token,uid:targetUid,pin:'719653',schoolId:'A'};
+      await assert.rejects(reset({...resetArgs, schoolId:'B'}));
+      await assert.rejects(reset({...resetArgs, uid:operator.uid}));
+      await assert.rejects(reset({...resetArgs, token:'invalid'}));
+      await assert.rejects(reset({...resetArgs, pin:'short'}));
+      await assert.rejects(reset({...resetArgs, clock:()=>Date.now()+600000}));
+      await adminDb.ref('schools_platform_v1/appConfig/pinResetEnabled').set(true);
+      await assert.rejects(reset({...resetArgs, schoolId:'B'}));
+      await reset(resetArgs);
+      await assert.rejects(reset(resetArgs));
+      await assert.rejects(signed.auth().signInWithEmailAndPassword(args.email,args.pin));
+      const restored = await signed.auth().signInWithEmailAndPassword(args.email,resetArgs.pin);
+      assert.equal(restored.user.uid,targetUid);
+      assert.equal((await read(owner,target)).schoolId,'A');
+      console.log('An authorized Admin reset a forgotten PIN; old PIN denied, new PIN works, UID retained.');
+    } finally { await require('firebase-admin/app').deleteApp(adminApp); }
     console.log('Auth + Database: issue, sign in, revoke, recover, protect scope and link family passed.');
   } finally {
     signed.database().goOffline();
