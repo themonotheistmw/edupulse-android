@@ -128,7 +128,9 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
     driver = "<script>(async()=>{" + common + drivers[edition] + """
       await signal('passed');
     })().catch(e=>fetch('http://127.0.0.1:9085/result',{method:'POST',body:'failed '+e.message}));</script>"""
-    path.write_text(html.replace('</body>',driver+'</body>'))
+    before, closing, after = html.rpartition('</body>')
+    assert closing
+    path.write_text(before + driver + closing + after)
     run("gradle", ":app:assembleDebug", "-PedupulseFounder="+str(edition=="Founder").lower())
     apk = ROOT/"app/build/outputs/apk/debug/app-debug.apk"
     run("adb","install","-r",str(apk))
