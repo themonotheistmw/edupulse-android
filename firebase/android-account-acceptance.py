@@ -107,16 +107,25 @@ await waitFor(()=>{
   if(result.includes('could not be confirmed')) throw Error('School reset form reported failure');
   return result.includes('PIN changed');
 });
-
+stage='teacher sign-in with new PIN'; await signal(stage);
+const issuedUid=resetForm.dataset.resetLogin;
+el('#btnSignOut').click();
+await waitFor(()=>!state.user && !el('#loginScreen').classList.contains('hidden'));
+el('[data-login-role="teacher"]').click();
+el('#loginSchoolCode').value='QA-01'; el('#loginTeacherName').value='QA Teacher';
+el('#loginPasscode').value='718392'; el('#btnSignIn').click();
+await waitFor(()=>state.user?.uid===issuedUid && state.role==='teacher' && el('[data-tch-tile]'));
+await signal('verified teacher '+issuedUid);
 """,
     "Founder": """
 stage='founder sign-in'; await signal(stage);
 if (el('#btnLoginSubmit').type === 'button') throw Error('Founder sign-in libraries unavailable');
  el('#founderEmail').value='founder@example.test'; el('#founderPassword').value='763591'; el('#btnLoginSubmit').click();
-await waitFor(()=>state.userRoles && Object.values(state.userRoles).some(x=>x.loginEmail==='teacher.qa01.qateacher@edupulse.app'));
+await waitFor(()=>state.userRoles?.[EXPECTED_TEACHER_UID]?.loginEmail==='teacher.qa01.qateacher@edupulse.app');
 el('[data-tab="roles"]').click();
 await waitFor(()=>Array.from(document.querySelectorAll('tbody tr')).some(row=>row.textContent.includes('teacher.qa01.qateacher@edupulse.app') && row.textContent.includes('QA-01')));
 """}
+teacher_uid = None
 for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"founder/web/index.html")):
     html = path.read_text()
     start = html.index('const firebaseConfig =')
@@ -128,6 +137,9 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
     anchor = 'const db = getDatabase(app);' 
     assert html.count(anchor) == 1
     html = html.replace(anchor, anchor + "\nauth.useEmulator('http://127.0.0.1:9099'); db.useEmulator('127.0.0.1',9000);")
+    if edition == "Founder":
+        assert teacher_uid, "School did not verify the issued account"
+        drivers[edition] = drivers[edition].replace("EXPECTED_TEACHER_UID", json.dumps(teacher_uid))
     driver = "<script>(async()=>{" + common + drivers[edition] + """
       await signal('passed');
     })().catch(e=>fetch('http://127.0.0.1:9085/result',{method:'POST',body:'failed '+e.message}));</script>"""
@@ -148,6 +160,9 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
             message = signals.get(timeout=max(1,deadline-time.monotonic()))
         except Empty:
             break
+        if edition == "School" and message.startswith("verified teacher "):
+            teacher_uid = message.split()[-1]
+            continue
         print(edition, message, flush=True)
         if message == 'passed':
             break
@@ -157,5 +172,5 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
         raise RuntimeError(edition+' did not complete its signed-in flow')
 identity=request('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo',
                  {'email':'teacher.qa01.qateacher@edupulse.app','password':'718392','returnSecureToken':True},'POST')
-assert identity.get('localId'), 'New PIN could not sign in'
+assert identity.get('localId') == teacher_uid, 'New PIN did not retain teacher identity'
 server.shutdown()
