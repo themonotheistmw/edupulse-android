@@ -4,7 +4,11 @@ const {initializeApp} = require('firebase-admin/app');
 const {getAuth} = require('firebase-admin/auth');
 const {getDatabase} = require('firebase-admin/database');
 const {resetPin} = require('./reset.cjs');
-initializeApp({databaseURL:'https://edupulse-mw-default-rtdb.asia-southeast1.firebasedatabase.app'});
+const localTest = process.env.GCLOUD_PROJECT === 'demo-edupulse' &&
+  process.env.FIREBASE_DATABASE_EMULATOR_HOST === '127.0.0.1:9000' &&
+  process.env.FIREBASE_AUTH_EMULATOR_HOST === '127.0.0.1:9099';
+initializeApp(localTest ? {projectId:'demo-edupulse',databaseURL:'https://demo-edupulse.firebaseio.com'} :
+  {databaseURL:'https://edupulse-mw-default-rtdb.asia-southeast1.firebasedatabase.app'});
 exports.resetSchoolPin = onRequest({region:'asia-south1',cors:true,timeoutSeconds:30,maxInstances:2}, async (req,res) => {
   res.set('Cache-Control','no-store');
   if (req.method !== 'POST') return res.sendStatus(405);
