@@ -53,3 +53,33 @@ test('Founder login issuance preflights role authorization', () => {
   assert.match(founder, /auth\.currentUser\?\.uid !== issuingUid/);
   assert.match(founder, /Enter a numeric PIN containing 6/);
 });
+
+test('Founder manual PIN and existing-account recovery', async () => {
+  const html = fs.readFileSync(path.join(__dirname,'..','founder','web','index.html'),'utf8');
+  const pinPattern = html.match(/if \(!schoolId \|\| !(\/[^\n]+?\/)\.test\(passcode\)\)/)[1];
+  const vm = require('node:vm');
+  const valid = vm.runInNewContext(pinPattern);
+  assert.ok(valid.test('123456') && valid.test('123456789012'));
+  assert.ok(!valid.test('12345') && !valid.test('abcdef'));
+  const email = 'teacher.a.sample@edupulse.app';
+  const record = {schoolId:'A',role:'teacher',displayName:'Sample',loginEmail:email};
+  let row = null, verified = false, allow = true, writes = 0;
+  const code = html.slice(html.indexOf('async function issueSchoolLogin('),html.indexOf('async function ensureFounderVault('));
+  const issue = vm.runInNewContext(code+';issueSchoolLogin', {
+    state:{user:{uid:'owner'}}, auth:{currentUser:{uid:'owner'}}, db:{}, firebaseConfig:{apiKey:'test'},
+    ref:(_,p)=>p, get:async p=>({val:()=>p==='founders/owner' ? true : row}),
+    window:{confirm:()=>allow},
+    runTransaction:async (_,fn)=>{const next=fn(row); if(next){row=next;writes++;} return {committed:!!next};},
+    fetch:async url=>url.includes('signUp') ? {ok:false,json:async()=>({error:{message:'EMAIL_EXISTS'}})}
+      : {ok:verified,json:async()=>({localId:'target',email})}
+  });
+  await assert.rejects(issue(email,'123456',record,true),/current PIN/);
+  verified=true;allow=false;
+  await assert.rejects(issue(email,'123456',record,true),/cancelled/);
+  allow=true;
+  assert.equal(await issue(email,'123456',record,true),'target');
+  assert.equal(await issue(email,'123456',record,true),'target');
+  assert.equal(writes,1);
+  row={...record,schoolId:'B'};
+  await assert.rejects(issue(email,'123456',record,true),/different assignment/);
+});
