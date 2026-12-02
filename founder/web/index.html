@@ -1345,9 +1345,26 @@
       const phrase=window.prompt('Founder Vault passphrase (10+ characters). Keep it private; required after reopening the app:');
       if (phrase === null) return false;
       try {
-        const vault=await FounderPasscodeVault.unlock(db,state.user.uid,phrase);
+        const owner=state.user?.uid;
+        if (!owner) return false;
+        const vault=await FounderPasscodeVault.unlock(db,owner,phrase);
+        const entries=await vault.list();
+        if (auth.currentUser?.uid !== owner || state.user?.uid !== owner) return false;
         state.credentialVault=vault;
-        state.issuedPasscodes=await vault.list();
+        state.issuedPasscodes=entries;
+        const changed=ref(db,'founder_credential_vault_v2/'+owner+'/entries');
+        const forget=snapshot=>{
+          if (state.credentialVault !== vault) return;
+          const removed=Object.keys(state.issuedPasscodes).filter(uid=>!snapshot.hasChild(uid));
+          if (!removed.length) return;
+          for (const uid of removed) {
+            delete state.issuedPasscodes[uid];
+            state.revealedUids.delete(uid);
+          }
+          if (state.activeTab === 'roles' && !state.isBulkGenerating) renderActiveView();
+        };
+        changed.on('value',forget);
+        state.unsubs.push(()=>changed.off('value',forget));
         return true;
       } catch(error) { showToast(error.message,'error'); return false; }
     }
@@ -1498,7 +1515,7 @@
             const authEmail = buildAuthEmail('parent', schoolId, String(s.admNo).trim());
             try {
               const newUid = await issueSchoolLogin(authEmail, passcode, { role:'parent', schoolId, studentId:s._key, admNo:String(s.admNo).trim(), assignedAt:serverTimestamp() });
-              if (state.user?.uid === issuingUid) { state.issuedPasscodes[newUid] = { passcode }; await state.credentialVault.save(newUid,passcode); }
+              if (state.user?.uid === issuingUid) { await state.credentialVault.save(newUid,passcode); if (state.user?.uid === issuingUid) state.issuedPasscodes[newUid] = { passcode }; }
               created++;
              } catch (error) {
               if (error.code === 'auth/email-already-in-use') skipped++;
@@ -1643,7 +1660,7 @@
           }
 
           const newUid = await issueSchoolLogin(authEmail, passcode, payload, true);
-          if (state.user?.uid === issuingUid) { state.issuedPasscodes[newUid] = { passcode }; await state.credentialVault.save(newUid,passcode); }
+          if (state.user?.uid === issuingUid) { await state.credentialVault.save(newUid,passcode); if (state.user?.uid === issuingUid) state.issuedPasscodes[newUid] = { passcode }; }
           await writeAudit(schoolId, 'CREATE_LOGIN', newUid, { role, identifier: identifier || 'admin' });
           e.target.reset();
           showToast(`Login created! Ready to sign in on the School App.`);
