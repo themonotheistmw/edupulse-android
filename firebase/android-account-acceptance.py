@@ -9,7 +9,6 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from queue import Queue, Empty
 import urllib.request
-import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = "demo-edupulse"
@@ -129,8 +128,10 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
       await signal('passed');
     })().catch(e=>fetch('http://127.0.0.1:9085/result',{method:'POST',body:'failed '+e.message}));</script>"""
     before, closing, after = html.rpartition('</body>')
-    assert closing
-    path.write_text(before + driver + closing + after)
+    assert closing and before.endswith('\n')
+    instrumented = before + driver + closing + after
+    assert instrumented.count(driver) == 1
+    path.write_text(instrumented)
     run("gradle", ":app:assembleDebug", "-PedupulseFounder="+str(edition=="Founder").lower())
     apk = ROOT/"app/build/outputs/apk/debug/app-debug.apk"
     run("adb","install","-r",str(apk))
