@@ -105,7 +105,7 @@ async function test(file,school,workspace=false){
   schoolDb.ref = path => path === 'user_roles' ? {
     orderByChild(){return this;}, equalTo(){return this;},
     async once(){return {val:()=>({staff:account}),child:()=>({val:()=>account})};}
-  } : {child:field=>({set:async value=>{changedRole={path,field,value};}})};
+  } : {once:async()=>({val:()=>false}),child:field=>({set:async value=>{changedRole={path,field,value};}})};
   ctx.staffPanel = {querySelector:()=>list};
   vm.runInContext("state.schoolId='TEST-01';",ctx);
   await vm.runInContext("renderAdminLoginsModule(staffPanel,'')",ctx);
