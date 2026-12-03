@@ -7,8 +7,19 @@ const {resetPin} = require('./reset.cjs');
 const localTest = process.env.GCLOUD_PROJECT === 'demo-edupulse' &&
   process.env.FIREBASE_DATABASE_EMULATOR_HOST === '127.0.0.1:9000' &&
   process.env.FIREBASE_AUTH_EMULATOR_HOST === '127.0.0.1:9099';
-initializeApp(localTest ? {projectId:'demo-edupulse',databaseURL:'https://demo-edupulse.firebaseio.com'} :
-  {databaseURL:'https://edupulse-mw-default-rtdb.asia-southeast1.firebasedatabase.app'});
+const qaProject = 'edupulse-pin-reset-qa';
+const projectId = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT;
+if (localTest) {
+  initializeApp({projectId:'demo-edupulse', databaseURL:'https://demo-edupulse.firebaseio.com'});
+} else {
+  if (process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.FIREBASE_DATABASE_EMULATOR_HOST ||
+      (projectId && ![qaProject, 'edupulse-mw'].includes(projectId)) ||
+      (process.env.RENDER_SERVICE_NAME === 'edupulse-pin-reset-qa' && projectId !== qaProject)) {
+    throw new Error('Unexpected Firebase project or emulator configuration.');
+  }
+  const target = projectId || 'edupulse-mw';
+  initializeApp({projectId:target, databaseURL:'https://' + target + '-default-rtdb.asia-southeast1.firebasedatabase.app'});
+}
 exports.resetSchoolPin = onRequest({region:'asia-south1',cors:true,timeoutSeconds:30,maxInstances:2}, async (req,res) => {
   res.set('Cache-Control','no-store');
   if (req.method !== 'POST') return res.sendStatus(405);
