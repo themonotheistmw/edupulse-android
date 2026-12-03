@@ -42,10 +42,8 @@ request("http://127.0.0.1:9000/.json?ns=demo-edupulse", {
     "schools_platform_v1": {"appConfig":{"pinResetEnabled":True},"schools": {"QA-01": {"name": "QA School", "status": "Active"}}}
 }, "PUT", {"Authorization": "Bearer owner"})
 # Serve the same exported HTTPS handler locally. Only the test APK points here.
-service = subprocess.Popen(["node","-e",
-    "const express=require('express'); const app=express(); app.use(express.json()); "
-    "app.all('/resetSchoolPin',require('./index.cjs').resetSchoolPin); app.listen(9091,'127.0.0.1');"],
-    cwd=ROOT/"firebase/account-service",env={**os.environ,"GCLOUD_PROJECT":PROJECT})
+service = subprocess.Popen(["node", "server.cjs"], cwd=ROOT/"firebase/account-service",
+    env={**os.environ, "GCLOUD_PROJECT":PROJECT, "HOST":"127.0.0.1", "PORT":"9091"})
 atexit.register(service.terminate)
 signals = Queue()
 class ResultReceiver(BaseHTTPRequestHandler):
