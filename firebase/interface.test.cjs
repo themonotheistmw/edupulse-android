@@ -7,8 +7,8 @@ async function test(file,school,workspace=false){
  for(const m of shell.matchAll(/\bid="([^"]+)"/g))ids.set(m[1],make());
  for(const m of shell.matchAll(/data-login-role="([^"]+)"/g)){const e=make();e.dataset.loginRole=m[1];roles.push(e);}
  const document={getElementById:k=>ids.get(k)||null,documentElement:make(),querySelectorAll:k=>k==='.login-role-pill'?roles:[]};
- let attempt,authChange,signOuts=0; const fixture=new Map();
- const auth={signOut:async()=>{signOuts++;await authChange(null);},onAuthStateChanged:fn=>{authChange=fn;return fn(null)},signInWithEmailAndPassword:async(e,p)=>{attempt=[e,p];throw Error('test login failure')}};
+ let attempt,authChange,signOuts=0,loginErrorCode; const fixture=new Map();
+ const auth={signOut:async()=>{signOuts++;await authChange(null);},onAuthStateChanged:fn=>{authChange=fn;return fn(null)},signInWithEmailAndPassword:async(e,p)=>{attempt=[e,p];throw Object.assign(Error('test login failure'),{code:loginErrorCode})}};
  const listeners = new Map(), reads = [];
  const firebase={apps:[],initializeApp:()=>({}),auth:()=>auth,database:()=>({ref:path=>({
    on:(event,fn)=>{listeners.set(path,fn);return fn;},off:()=>listeners.delete(path),
@@ -132,6 +132,27 @@ async function test(file,school,workspace=false){
   ids.get('loginTeacherName').value='teacher.test01.original@edupulse.app';
   await ids.get('formLogin').events.submit({preventDefault(){}});
   assert.deepEqual(attempt,['teacher.test01.original@edupulse.app','123456']);
+  // Exact named and legacy administrator logins must remain supported.
+  for (const email of ['admin.test01.named@edupulse.app','admin.test01@edupulse.app']) {
+   ids.get('loginTeacherName').value=email;
+   await ids.get('formLogin').events.submit({preventDefault(){}});
+   assert.deepEqual(attempt,[email,'123456']);
+  }
+  // A mistyped or foreign school email must never be silently rewritten.
+  for (const email of ['admin.other01.named@edupulse.app','admin.test01.named@example.test']) {
+   attempt=undefined;
+   ids.get('loginTeacherName').value=email;
+   await ids.get('formLogin').events.submit({preventDefault(){}});
+   assert.equal(attempt,undefined);
+   assert.match(ids.get('loginError').textContent,/assigned login email/);
+  }
+  ids.get('loginTeacherName').value='admin.test01.named@edupulse.app';
+  for (const [code,message] of [['auth/network-request-failed',/internet connection/],['auth/too-many-requests',/Too many sign-in attempts/]]) {
+   loginErrorCode=code;
+   await ids.get('formLogin').events.submit({preventDefault(){}});
+   assert.match(ids.get('loginError').textContent,message);
+  }
+  loginErrorCode=undefined;
   assert(ids.get('stuClass').innerHTML.includes('Nursery'));assert(ids.get('stuClass').innerHTML.includes('8th'));
   fixture.set('user_roles/test',{schoolId:'TEST-01',role:'parent'});await authChange({uid:'test'});
   assert.equal(signOuts,1);
