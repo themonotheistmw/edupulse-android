@@ -2352,7 +2352,7 @@
               const credential = firebase.auth.EmailAuthProvider.credential(user.email, form.elements.own.value);
               await user.reauthenticateWithCredential(credential);
               const token = await user.getIdToken(true);
-              const response = await fetch('https://asia-south1-edupulse-mw.cloudfunctions.net/resetSchoolPin', {
+              const response = await fetch('https://edupulse-pin-reset.onrender.com/resetSchoolPin', {
                 method:'POST', redirect:'error', headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
                 body:JSON.stringify({uid:form.dataset.resetLogin,schoolId,pin:form.elements.nextPin.value})
               });
