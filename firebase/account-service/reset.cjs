@@ -64,19 +64,21 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now})
   const operation = randomUUID();
   const audit = db.ref('schools_platform_v1/schools/'+schoolId+'/auditLogs').push();
   // Never expire a possibly in-flight Auth write. Fail closed until its outcome
-  // is established; only confirmed completed operations have a cooldown.
+  // is established. An expired pre-Auth reservation can be replaced: the
+  // original worker must still atomically prove ownership before Auth.
   const acquired = await guard.transaction(current => {
-    if (current?.phase && current.phase !== 'completed') return undefined;
+    if (current?.phase && !['reserved','completed'].includes(current.phase)) return undefined;
     if (current && current.at > now-60000) return undefined;
     return {at:now, by:caller.uid, operation, phase:'reserved', schoolId, auditKey:audit.key};
   });
   if (!acquired.committed) throw rejected(429);
   const transition = async phase => {
+    const previous = {auth_pending:'reserved',auth_committed:'auth_pending',completed:'auth_committed'}[phase];
     // RTDB can initially invoke a transaction with a null local cache even
     // when the server holds our reservation. Propose null in that case so
     // the server compares hashes and retries against the authoritative value.
     // A committed null is never treated as ownership.
-    const result = await guard.transaction(current => current == null ? null : current.operation === operation
+    const result = await guard.transaction(current => current == null ? null : current.operation === operation && current.phase === previous
       ? {...current, phase, at:clock()} : undefined);
     const confirmed = result.snapshot?.val();
     if (!result.committed || confirmed?.operation !== operation || confirmed.phase !== phase) throw rejected(409);
