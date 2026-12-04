@@ -79,6 +79,12 @@ async function test(file,school,workspace=false){
   assert.equal(archived.status,'Archived');
   assert.equal(archived.baseSalary,10);
   schoolDb.ref = queryRoles;
+  teacherRows.querySelectorAll = () => [];
+  staffRoles = {one:{displayName:'Example',role:'teacher',loginEmail:'one@example.test'}};
+  vm.runInContext("state.school.staff={a:{name:'Example',roleTitle:'Teacher',status:'Archived'},b:{name:'Example',roleTitle:'Teacher',status:'Active'}};state.school.timetable={Nursery:{Mon:{P1:{subject:'Archived math',teacher:'Example',teacherId:'a'},P2:{subject:'Ambiguous',teacher:'Example'}}}}",ctx);
+  await vm.runInContext('renderAdminHome(panel)',ctx);
+  assert.match(teacherRows.innerHTML,/No uniquely matched login/);
+  assert.doesNotMatch(teacherRows.innerHTML,/Subjects: Archived math|Subjects: Ambiguous/);
   vm.runInContext('state.school.staff={}',ctx);
   staffRoles = null;
   await vm.runInContext('renderAdminHome(panel)',ctx);

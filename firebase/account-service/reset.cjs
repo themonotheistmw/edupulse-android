@@ -50,6 +50,16 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now})
   };
   await check();
   const guard = db.ref('credential_reset_locks/'+uid);
+  // Reconcile a known completed Auth write without issuing another password.
+  const prior = (await guard.get()).val();
+  if (prior?.phase === 'auth_committed') {
+    if (prior.schoolId !== schoolId || !uidPattern.test(prior.auditKey || '')) throw rejected(409);
+    await db.ref('schools_platform_v1/schools/'+schoolId+'/auditLogs/'+prior.auditKey)
+      .update({action:'RESET_LOGIN_PIN',recordedAt:prior.at});
+    await guard.transaction(current => current?.operation === prior.operation && current.phase === 'auth_committed'
+      ? {...current,phase:'completed',at:clock()} : undefined);
+    throw rejected(429);
+  }
   const now = clock();
   const operation = randomUUID();
   const audit = db.ref('schools_platform_v1/schools/'+schoolId+'/auditLogs').push();

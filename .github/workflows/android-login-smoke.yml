@@ -1,5 +1,6 @@
 name: Android login screen checks
 on:
+  workflow_call:
   pull_request:
     branches: [fix/327-management-rebased, fix/327-management-audit-dec02]
 permissions:

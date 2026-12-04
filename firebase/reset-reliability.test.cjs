@@ -12,11 +12,11 @@ function fixture() {
     updateUser:async(uid,data)=>{updates++;password=data.password;}
   };
   const db = {ref(path='') {
-    if(path==='credential_reset_locks/teacher') return {transaction:async fn=>{const next=fn(lock);if(next===undefined)return {committed:false};lock=next;return {committed:true};}};
-    return {get:async()=>({val:()=>values[path]}),push:()=>({key:'audit',update:async()=>{if(failAudit)throw Error('audit unavailable');}}),update:async()=>{}};
+    if(path==='credential_reset_locks/teacher') return {get:async()=>({val:()=>lock}),transaction:async fn=>{const next=fn(lock);if(next===undefined)return {committed:false};lock=next;return {committed:true};}};
+    return {get:async()=>({val:()=>values[path]}),push:()=>({key:'audit',update:async()=>{if(failAudit)throw Error('audit unavailable');}}),update:async()=>{if(path?.includes('/auditLogs/') && failAudit)throw Error('audit unavailable');}};
   }};
   const args={auth,db,uid:'teacher',pin:'123456',schoolId:'A',token:'demo',clock:()=>now};
-  return {args,auth,values,advance:ms=>now+=ms,lock:()=>lock,password:()=>password,updates:()=>updates,failAudit:()=>failAudit=true};
+  return {args,auth,values,advance:ms=>now+=ms,lock:()=>lock,password:()=>password,updates:()=>updates,failAudit:value=>failAudit=value ?? true};
 }
 test('stalled reset cannot be overtaken after legacy lock expiry',async()=>{
   const x=fixture();
@@ -36,7 +36,9 @@ test('confirmed Auth update survives audit failure without retrying password',as
   assert.equal(x.password(),'123456');
   assert.equal(x.lock().phase,'auth_committed');
   x.advance(61000);
+  x.failAudit(false);
   await assert.rejects(resetPin(x.args),{status:429});
+  assert.equal(x.lock().phase,'completed');
   assert.equal(x.updates(),1);
 });
 test('uncertain Auth outcome retains a nonexpiring lock',async()=>{

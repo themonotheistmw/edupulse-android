@@ -2360,7 +2360,18 @@
                 output.textContent = 'The PIN reset service is not available. Contact your Founder; no successful PIN change was confirmed.';
                 return;
               }
-              if (response.status !== 204) throw Error('Reset could not be confirmed. Check access and try signing in with the new PIN before retrying.');
+              if (response.status === 429 || response.status === 409) {
+                output.textContent = 'A reset is pending, recently completed or requires recovery. Verify the current PIN before retrying. Contact the Founder if the result is unclear.';
+                return;
+              }
+              if (response.status === 401 || response.status === 403) {
+                output.textContent = 'Reset not authorized. Sign in again and verify the account and school access.';
+                return;
+              }
+              if (response.status !== 204) {
+                output.textContent = 'Reset could not be confirmed. Check the connection and try signing in with the new PIN before retrying.';
+                return;
+              }
               output.textContent = 'PIN changed. Give the new PIN privately to the account holder.';
             } catch (error) { output.textContent = 'PIN change could not be confirmed. Check your password and connection before retrying.'; }
             finally { form.reset(); button.disabled = false; }

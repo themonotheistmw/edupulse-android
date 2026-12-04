@@ -1,5 +1,6 @@
 name: Signed-in School and Founder acceptance
 on:
+  workflow_call:
   push:
     branches: [fix/327-management-audit-dec02]
   pull_request:
