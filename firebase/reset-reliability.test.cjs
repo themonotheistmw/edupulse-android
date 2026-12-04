@@ -12,7 +12,7 @@ function fixture() {
     updateUser:async(uid,data)=>{updates++;password=data.password;}
   };
   const db = {ref(path='') {
-    if(path==='credential_reset_locks/teacher') return {get:async()=>({val:()=>lock}),transaction:async fn=>{const next=fn(lock);if(next===undefined)return {committed:false};lock=next;return {committed:true};}};
+    if(path==='credential_reset_locks/teacher') return {get:async()=>({val:()=>lock}),transaction:async fn=>{const next=fn(lock);if(next===undefined)return {committed:false};lock=next;return {committed:true,snapshot:{val:()=>lock}};}};
     return {get:async()=>({val:()=>values[path]}),push:()=>({key:'audit',update:async()=>{if(failAudit)throw Error('audit unavailable');}}),update:async()=>{if(path?.includes('/auditLogs/') && failAudit)throw Error('audit unavailable');}};
   }};
   const args={auth,db,uid:'teacher',pin:'123456',schoolId:'A',token:'demo',clock:()=>now};

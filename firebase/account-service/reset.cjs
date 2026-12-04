@@ -56,7 +56,7 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now})
     if (prior.schoolId !== schoolId || !uidPattern.test(prior.auditKey || '')) throw rejected(409);
     await db.ref('schools_platform_v1/schools/'+schoolId+'/auditLogs/'+prior.auditKey)
       .update({action:'RESET_LOGIN_PIN',recordedAt:prior.at});
-    await guard.transaction(current => current?.operation === prior.operation && current.phase === 'auth_committed'
+    await guard.transaction(current => current == null ? null : current.operation === prior.operation && current.phase === 'auth_committed'
       ? {...current,phase:'completed',at:clock()} : undefined);
     throw rejected(429);
   }
@@ -72,11 +72,16 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now})
   });
   if (!acquired.committed) throw rejected(429);
   const transition = async phase => {
-    const result = await guard.transaction(current => current?.operation === operation
+    // RTDB can initially invoke a transaction with a null local cache even
+    // when the server holds our reservation. Propose null in that case so
+    // the server compares hashes and retries against the authoritative value.
+    // A committed null is never treated as ownership.
+    const result = await guard.transaction(current => current == null ? null : current.operation === operation
       ? {...current, phase, at:clock()} : undefined);
-    if (!result.committed) throw rejected(409);
+    const confirmed = result.snapshot?.val();
+    if (!result.committed || confirmed?.operation !== operation || confirmed.phase !== phase) throw rejected(409);
   };
-  const unlock = async () => guard.transaction(current => current?.operation === operation ? null : undefined);
+  const unlock = async () => guard.transaction(current => current == null || current.operation === operation ? null : undefined);
   let writing = false;
   try {
     const operatorRole = await check();
