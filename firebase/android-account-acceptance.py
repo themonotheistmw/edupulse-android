@@ -8,6 +8,7 @@ import time
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from queue import Queue, Empty
+import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -171,4 +172,14 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
 identity=request('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo',
                  {'email':'teacher.qa01.qateacher@edupulse.app','password':'718392','returnSecureToken':True},'POST')
 assert identity.get('localId') == teacher_uid, 'New PIN did not retain teacher identity'
+try:
+    request('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo',
+            {'email':'teacher.qa01.qateacher@edupulse.app','password':'764829','returnSecureToken':True},'POST')
+except urllib.error.HTTPError as exc:
+    assert exc.code == 400, 'Unexpected old PIN sign-in response'
+    error = json.load(exc).get('error', {}).get('message', '')
+    assert error.split(' : ')[0] in ('INVALID_PASSWORD', 'INVALID_LOGIN_CREDENTIALS'), 'Old PIN rejection was not a credential error'
+else:
+    raise AssertionError('Old PIN remained valid after reset')
+print('Old PIN rejected; new PIN retained teacher identity', flush=True)
 server.shutdown()
