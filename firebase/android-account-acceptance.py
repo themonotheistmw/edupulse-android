@@ -130,7 +130,7 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
     end = html.index('};', start) + 2
     html = html[:start] + """const firebaseConfig={apiKey:'demo',projectId:'demo-edupulse',
         authDomain:'demo-edupulse.firebaseapp.com',databaseURL:'https://demo-edupulse.firebaseio.com'};""" + html[end:]
-    html = html.replace('https://asia-south1-edupulse-mw.cloudfunctions.net/resetSchoolPin',
+    html = html.replace('https://edupulse-pin-reset.onrender.com/resetSchoolPin',
                         'http://127.0.0.1:9091/resetSchoolPin')
     anchor = 'const db = getDatabase(app);' 
     assert html.count(anchor) == 1
