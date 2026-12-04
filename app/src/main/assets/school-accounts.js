@@ -19,15 +19,22 @@ async function issueSchoolAccount({firebase, config, db, issuer, schoolId, email
       throw Error('This login already has different access. Review its existing role.');
     }
     const proof = secondary.database().ref('school_login_proofs/' + uid);
-    await proof.set({issuer, schoolId, email, time:firebase.database.ServerValue.TIMESTAMP});
     try {
+      await proof.set({issuer, schoolId, email, time:firebase.database.ServerValue.TIMESTAMP});
       await db.ref('user_roles/' + uid).set({...record, schoolId, loginEmail:email,
         assignedAt:firebase.database.ServerValue.TIMESTAMP});
+    } catch (_) {
+      // A role write may have committed despite a lost response. Do not delete
+      // the Auth identity or disclose credentials. Retry with the same PIN.
+      const recovered = await secondary.database().ref('user_roles/' + uid).once('value').then(s => s.val()).catch(() => null);
+      if (recovered?.schoolId === schoolId && recovered.role === record.role &&
+          (record.role !== 'parent' || recovered.studentId === record.studentId)) return 'Already active';
+      throw Error('Login setup could not be confirmed. Keep the original PIN and retry the same account. If the PIN is unavailable, contact the Founder for verified recovery.');
     } finally {
       await proof.remove().catch(() => {});
     }
     return 'Login ready';
   } finally {
-    await secondary.delete();
+    await secondary.delete().catch(() => {});
   }
 }

@@ -2544,7 +2544,8 @@
         });
         const rows = document.getElementById('teacherListRows');
         const status = document.getElementById('teacherListStatus');
-        const profiles = toArr(state.school.staff).filter(x => x.status !== 'Archived' && /teacher/i.test(String(x.roleTitle || '')));
+        const historicalProfiles = toArr(state.school.staff).filter(x => /teacher/i.test(String(x.roleTitle || '')));
+        const profiles = historicalProfiles.filter(x => x.status !== 'Archived');
         const teacherRoles = [];
         let accountsLoaded = false;
         try {
@@ -2564,7 +2565,7 @@
           const name = keyOf(role.displayName);
           const matches = profileRows.filter(row => name && keyOf(row.name) === name);
           const uniqueLogin = teacherRoles.filter(other => keyOf(other.displayName) === name).length === 1;
-          if (matches.length === 1 && uniqueLogin) matches[0].login = role;
+          if (matches.length === 1 && uniqueLogin && historicalProfiles.filter(p => keyOf(p.name) === name).length === 1) matches[0].login = role;
           else teachers.push({name:role.displayName || 'Unnamed teacher', designation:'Teacher', login:role});
         }
         const periods = Object.values(state.school.timetable || {}).flatMap(days =>
@@ -2574,7 +2575,7 @@
         rows.innerHTML = teachers.length ? teachers.map(teacher => {
           const login = teacher.login;
           const classes = login?.uid ? CLASSES.filter(cls => state.school.classTeachers?.[cls] === login.uid) : [];
-          const uniqueName = teachers.filter(row => keyOf(row.name) === keyOf(teacher.name)).length === 1;
+          const uniqueName = teachers.filter(row => keyOf(row.name) === keyOf(teacher.name)).length === 1 && historicalProfiles.filter(p => keyOf(p.name) === keyOf(teacher.name)).length <= 1 && !historicalProfiles.some(p => p.status === 'Archived' && keyOf(p.name) === keyOf(teacher.name));
           const subjects = periods.filter(t => t.teacherId ? t.teacherId === teacher.profileId : uniqueName && keyOf(t.teacher) === keyOf(teacher.name));
           return `<div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1 text-xs">
             <p class="font-extrabold">${esc(teacher.name)}</p>

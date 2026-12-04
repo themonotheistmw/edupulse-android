@@ -3,7 +3,7 @@ on:
   push:
     branches: [fix/327-management-audit-dec02]
   pull_request:
-    branches: [fix/327-management-rebased]
+    branches: [fix/327-management-rebased, fix/327-management-audit-dec02]
 permissions:
   contents: read
 jobs:

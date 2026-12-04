@@ -1168,8 +1168,9 @@
             <p class="text-xs font-bold">${teacherLogins.length} Teacher login(s) · ${names.length} teacher name(s)</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               ${CLASSES.map(cls => `<label class="text-xs font-semibold">Class ${esc(cls)}
-                <select data-founder-register="${esc(cls)}" data-initial="${esc(teacherLogins.some(([uid]) => uid === registerMap[cls]) ? registerMap[cls] : '')}" class="mt-1 w-full p-2 rounded-lg border bg-slate-50 dark:bg-slate-800">
+                <select data-founder-register="${esc(cls)}" data-initial="${esc(registerMap[cls] || '')}" class="mt-1 w-full p-2 rounded-lg border bg-slate-50 dark:bg-slate-800">
                   <option value="">Unassigned · Principal only</option>
+                  ${registerMap[cls] && !teacherLogins.some(([uid]) => uid === registerMap[cls]) ? `<option value="${esc(registerMap[cls])}" selected>Unavailable teacher · clear or reassign</option>` : ''}
                   ${teacherLogins.map(([uid,r]) => `<option value="${esc(uid)}" ${registerMap[cls] === uid ? 'selected' : ''}>${esc(r.displayName || r.loginEmail || 'Teacher')}</option>`).join('')}
                 </select>
               </label>`).join('')}
@@ -1547,8 +1548,12 @@
             const authEmail = buildAuthEmail('parent', schoolId, String(s.admNo).trim());
             try {
               const newUid = await issueSchoolLogin(authEmail, passcode, { role:'parent', schoolId, studentId:s._key, admNo:String(s.admNo).trim(), assignedAt:serverTimestamp() });
-              if (state.user?.uid === issuingUid) { await state.credentialVault.save(newUid,passcode); if (state.user?.uid === issuingUid) state.issuedPasscodes[newUid] = { passcode }; }
               created++;
+              if (state.user?.uid === issuingUid) {
+                state.issuedPasscodes[newUid] = { passcode };
+                try { await state.credentialVault.save(newUid,passcode); }
+                catch (_) { failures.push(s.name + ': encrypted vault save failed; print the slip before signing out.'); }
+              }
              } catch (error) {
               if (error.code === 'auth/email-already-in-use') skipped++;
               else failures.push(s.name + ': ' + error.message);
