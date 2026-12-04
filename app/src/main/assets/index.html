@@ -83,9 +83,9 @@
           <input id="loginSchoolCode" type="text" required aria-label="Enter school code" placeholder="Enter school code" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm uppercase font-mono focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
-        <div id="loginTeacherGroup" class="hidden">
-          <label id="loginStaffNameLabel" for="loginTeacherName" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Teacher Name</label>
-          <input id="loginTeacherName" type="text" aria-label="Enter your name" placeholder="Enter your name" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
+        <div id="loginTeacherGroup">
+          <label id="loginStaffNameLabel" for="loginTeacherName" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Administrator Name</label>
+          <input id="loginTeacherName" type="text" required aria-labelledby="loginStaffNameLabel" placeholder="Enter name or assigned login email" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
         <div id="loginAdmGroup" class="hidden">
