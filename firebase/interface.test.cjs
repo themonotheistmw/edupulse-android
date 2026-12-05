@@ -213,6 +213,12 @@ async function test(file,school,workspace=false){
   const verify=async()=>{reads=0;return {...await check('A',pins,same)}};
   assert.deepEqual(await verify(),pins);
   current.a='333333'; assert.deepEqual(await verify(),{b:pins.b});
+  reads=0;
+  assert.deepEqual({...await check('A',{a:['111111','333333','333333'],b:pins.b},same)},{a:'333333',b:pins.b});
+  reads=0;
+  const attemptsBefore=verified;
+  assert.deepEqual({...await check('A',{a:['111111','111111','111111']},same)},{});
+  assert.equal(verified-attemptsBefore,1);
   current={...pins}; versions={a:{operation:'operation 1',phase:'pending'}};
   assert.deepEqual(await verify(),{b:pins.b});
   versions.a.phase='settled'; assert.deepEqual(await verify(),pins);

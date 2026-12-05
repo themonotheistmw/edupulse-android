@@ -1345,20 +1345,32 @@
       };
       const before = await readVersions();
       const verified = {};
-      for (const [uid,pin] of Object.entries(candidates)) {
+      for (const [uid,options] of Object.entries(candidates)) {
         if (!sameSession()) return {};
         const role = roleFor(uid);
         if (!role || before[uid]?.phase === 'pending') continue;
         const email = role.loginEmail || buildAuthEmail('parent', schoolId, String(role.admNo).trim());
-        const response = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + encodeURIComponent(firebaseConfig.apiKey), {
-          method:'POST', headers:{'Content-Type':'application/json'}, cache:'no-store', redirect:'error',
-          body:JSON.stringify({email, password:pin, returnSecureToken:true})
-        });
-        const identity = await response.json();
-        if (!sameSession()) return {};
-        if (response.ok && identity.localId === uid) verified[uid] = {pin, studentId:role.studentId};
-        else if (response.status === 429 || response.status >= 500 || !['INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND','USER_DISABLED'].includes(identity.error?.message)) {
-          throw Error('PIN verification is temporarily unavailable.');
+        // At most the three locally held issuance/vault candidates; never guess a PIN.
+        const choices = [...new Set((Array.isArray(options) ? options : [options])
+          .filter(pin => typeof pin === 'string' && /^[0-9]{6,12}$/.test(pin)))].slice(0,3);
+        for (const pin of choices) {
+          if (!sameSession()) return {};
+          const response = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + encodeURIComponent(firebaseConfig.apiKey), {
+            method:'POST', headers:{'Content-Type':'application/json'}, cache:'no-store', redirect:'error',
+            body:JSON.stringify({email, password:pin, returnSecureToken:true})
+          });
+          const identity = await response.json();
+          if (!sameSession()) return {};
+          if (response.ok && identity.localId === uid) {
+            verified[uid] = {pin, studentId:role.studentId};
+            break;
+          }
+          const error = identity.error?.message;
+          if (response.status === 429 || response.status >= 500 || response.ok ||
+              !['INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND','USER_DISABLED'].includes(error)) {
+            throw Error('PIN verification is temporarily unavailable.');
+          }
+          if (error === 'EMAIL_NOT_FOUND' || error === 'USER_DISABLED') break;
         }
       }
       const after = await readVersions();
@@ -1691,8 +1703,9 @@
             if (role?.schoolId !== schoolId || role.role !== 'parent' || !student || student.status === 'Left' ||
                 (cls !== 'ALL' && student.className !== cls)) continue;
             const email = role.loginEmail || buildAuthEmail('parent', schoolId, String(role.admNo).trim());
-            const pin = state.issuedPasscodes?.[uid]?.passcode || state.sessionSlipPins?.[uid]?.passcode || pending[parentIssueKey(email)];
-            if (pin) candidates[uid] = pin;
+            const pins = [state.sessionSlipPins?.[uid]?.passcode, pending[parentIssueKey(email)],
+              state.issuedPasscodes?.[uid]?.passcode].filter(Boolean);
+            if (pins.length) candidates[uid] = pins;
           }
           printablePins = await currentSlipPins(schoolId, candidates, sameSession);
         } catch { showToast('Could not confirm current PINs. Reopen the slips when connected.', 'error'); return; }

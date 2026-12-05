@@ -34,6 +34,29 @@ if(!document.querySelector('[data-payment-key="p"]'))throw Error('Verified payme
 const reversal={type:'REVERSAL',receiptNo:'REV-TEST-1',originalId:'p',amountPaise:10000};
 serverRows={p:payment,r:reversal};
 if(await confirmOpenReceipt())throw Error('Reversed receipt passed output check');
+// Exercise the still-open, previously verified receipt, not just its helper.
+let outputs=0;
+const originalCopy=copyText, originalBridge=window.AndroidBridge, originalShare=shareReceiptPngWhatsApp;
+copyText=()=>{outputs++;};
+window.AndroidBridge={printPage:()=>{outputs++;}};
+shareReceiptPngWhatsApp=()=>{outputs++;};
+for(const id of ['btnCopyDoc','btnPrintDoc']){
+  const before=checks;
+  document.getElementById(id).click();
+  await new Promise(resolve=>setTimeout(resolve,10));
+  if(checks!==before+1 || outputs!==0)throw Error('Reversed receipt escaped '+id);
+}
+// Reopen from stale local history while the server already has the reversal.
+openReceiptsModal('s');
+for(const selector of ['[data-wa-rcp]','[data-print-rcp]']){
+  const before=checks;
+  const action=document.querySelector(selector);
+  if(!action)throw Error('Missing stale-history action fixture');
+  action.click();
+  await new Promise(resolve=>setTimeout(resolve,10));
+  if(checks!==before+1 || outputs!==0 || document.querySelector('[data-payment-key="p"]'))throw Error('Reversed receipt escaped '+selector);
+}
+copyText=originalCopy; window.AndroidBridge=originalBridge; shareReceiptPngWhatsApp=originalShare;
 state.school.payments.s=serverRows;
 openReceiptsModal('s');
 if(document.querySelector('[data-wa-rcp], [data-print-rcp], [data-void-rcp]') || !document.getElementById('docBody').textContent.includes('VOIDED'))throw Error('Voided receipt actions visible');
