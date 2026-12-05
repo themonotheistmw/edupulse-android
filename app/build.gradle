@@ -21,8 +21,8 @@ android {
         ]
         minSdk 24
         targetSdk playEdition ? 36 : 34
-        versionCode 21
-        versionName "3.2.9"
+        versionCode 22
+        versionName "3.2.10"
 
     }
 

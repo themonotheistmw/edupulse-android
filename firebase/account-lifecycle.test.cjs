@@ -85,6 +85,20 @@ const sdk = {initializeApp:client, auth:firebase.auth, database:firebase.databas
       assert.equal(sent,false);
       assert.deepEqual((await vault.get()).val(),newer);
       assert.equal((await lock.get()).val(),null);
+      const resetSwitch = adminDb.ref('schools_platform_v1/appConfig/pinResetEnabled');
+      await assert.rejects(reset({...resetArgs,
+        prepareWrite:async () => async () => {sent=true;},
+        commitBatch:async (...params) => {
+          if (Object.keys(params.at(-1)).some(path => path === 'credential_reset_locks/' + targetUid + '/phase')) {
+            await resetSwitch.set(false);
+          }
+          return guardedBatch(...params);
+        }
+      }));
+      assert.equal(sent,false);
+      assert.deepEqual((await vault.get()).val(),newer);
+      assert.equal((await lock.get()).val(),null);
+      await resetSwitch.set(true);
       const refused = Object.assign(Error('fixture: Auth refused update'),{noPasswordWrite:true,status:503});
       await assert.rejects(reset({...resetArgs,prepareWrite:async () => async () => {throw refused;}}), e=>e===refused);
       assert.equal((await lock.get()).val(),null);

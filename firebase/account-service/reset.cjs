@@ -8,6 +8,7 @@ const {guardedBatch} = require('./reset-batch.cjs');
 const heldTime = Date.UTC(9999, 0, 1);
 const {lookupResetReceipt} = require('./reset-receipt.cjs');
 const cooldown = 60000;
+const serverTimestamp = {'.sv':'timestamp'};
 const credentialErrors = new Set(['auth/argument-error','auth/invalid-id-token','auth/id-token-expired','auth/id-token-revoked','auth/user-disabled','auth/user-not-found']);
 function authFailure(error, status) {
   if (credentialErrors.has(error?.code)) throw rejected(status);
@@ -67,12 +68,13 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
   let prior = (await guard.get()).val();
 
   async function transition(lock, from, to) {
-    const at = clock();
     const result = await guard.transaction(current => {
       // The SDK may call back with a cold local cache before the server retries.
       if (current == null) return null;
       if (current.operation !== lock.operation || current.phase !== from) return undefined;
-      const next = {...current, phase:to, phaseAt:at, at:to === 'completed' ? at : heldTime};
+      const completed = to === 'completed';
+      const next = {...current, phase:to, phaseAt:completed ? serverTimestamp : clock(),
+        at:completed ? serverTimestamp : heldTime};
       if (to === 'auth_committed') delete next.backups;
       return next;
     });
@@ -107,6 +109,22 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
     // The rules atomically check the original operation and all restore slots.
     // A concurrent vault save or a finished recovery cannot be overwritten.
     await batch(lock.operation, changes);
+  }
+
+  async function recordUnsubmitted(operation) {
+    // This invocation knows the writer was never called. Commit that fact
+    // even when the acknowledgment or a separate read was unavailable.
+    const result = await guard.transaction(current => {
+      if (current == null) return null;
+      if (current.operation !== operation) return undefined;
+      if (current.phase === 'reserved') return null;
+      if (!['prepared','auth_pending','auth_rejected'].includes(current.phase)) return undefined;
+      return {...current, phase:'auth_rejected', phaseAt:clock()};
+    });
+    const lock = result.snapshot?.val();
+    if (result.committed && lock?.operation === operation && lock.phase === 'auth_rejected') {
+      await finishRejected(lock);
+    }
   }
 
   // A terminal, correlated provider receipt can settle a lost response. Age
@@ -174,23 +192,18 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
     // and audit. A stopped preparer cannot remove a successor's saved PIN.
     await batch(operation, changes);
     await check();
-    await transition(reserved, 'prepared', 'auth_pending');
+    await batch(operation, {[guardPath + '/phase']:'auth_pending'});
     submitted = true;
     await writePassword(uid, pin, operation);
   } catch (error) {
     if (!submitted || error.noPasswordWrite === true) {
-      // A lost database acknowledgment can leave either a reservation or our
-      // prepared batch. Inspect the authoritative state before cleanup.
-      try {
-        const current = (await guard.get()).val();
-        if (current?.operation === operation && ['prepared','auth_pending'].includes(current.phase)) {
-          const refused = await transition(current, current.phase, 'auth_rejected');
-          await finishRejected(refused);
-        } else {
-          await guard.transaction(value => value == null ? null :
-            value.operation === operation && value.phase === 'reserved' ? null : undefined);
-        }
-      } catch { /* A durable rejected operation can be reconciled by a later caller. */ }
+      for (const delay of [0, 100, 400]) {
+        if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+        try {
+          await recordUnsubmitted(operation);
+          break;
+        } catch { /* A later caller can finish a persisted refusal. */ }
+      }
     }
     throw error;
   }

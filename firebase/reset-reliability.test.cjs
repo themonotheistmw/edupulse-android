@@ -7,6 +7,7 @@ const {sendPassword} = require('./account-service/password-write.cjs');
 const http = require('node:http');
 
 const guard = 'credential_reset_locks/teacher';
+const dispatch = guard + '/phase';
 const vault = 'founder_credential_vault_v2/owner/entries/teacher';
 const cipher = {iv:'test iv', data:'test ciphertext'};
 const enabled = 'schools_platform_v1/appConfig/pinResetEnabled';
@@ -28,17 +29,23 @@ function fixture() {
     update:async changes => values.set(path, {...values.get(path), ...changes}),
     transaction:async fn => {
       const current = values.get(path) ?? null;
-      const next = fn(current);
-      if (next === undefined) return {committed:false};
+      const proposed = fn(current);
+      if (proposed === undefined) return {committed:false};
+      const next = JSON.parse(JSON.stringify(proposed), (_key,value) => value?.['.sv'] === 'timestamp' ? now : value);
       values.set(path,next);
       return {committed:true, snapshot:{val:() => next}};
     }
   });
   const args = {auth, db:{ref}, token:'fixture', uid:'teacher', schoolId:'A', pin:'123456', clock:() => now,
-    prepareWrite:async () => async () => { assert.equal(values.get(guard).phase,'auth_pending'); writes++; },
+    prepareWrite:async () => async () => { writes++; assert.equal(values.get(guard).phase,'auth_pending'); },
     commitBatch:async (_auth, _actor, _uid, operation, changes) => {
       const lock = values.get(guard);
-      assert.equal(lock.operation,operation);
+      if (lock?.operation !== operation) throw Object.assign(Error('Stale reset'), {status:409});
+      if (changes[dispatch]) {
+        if (lock.phase !== 'prepared' || !values.get(enabled)) throw Object.assign(Error('Dispatch denied'), {status:403});
+        values.set(guard, {...lock, phase:changes[dispatch]});
+        return;
+      }
       if (changes[guard] !== null) {
         assert.equal(lock.phase,'reserved');
         assert.equal(values.get(enabled),true);
@@ -56,14 +63,18 @@ const deferred = () => Promise.withResolvers();
 
 test('a slow preparer can be replaced without touching its successor', async () => {
   const x=fixture(), ready=deferred(), resume=deferred();
-  const first=resetPin({...x.args, prepareWrite:async () => {ready.resolve(); await resume.promise; return () => assert.fail();}});
+  let retiredInvocations = 0;
+  const first=resetPin({...x.args, prepareWrite:async () => {
+    ready.resolve(); await resume.promise; return () => { retiredInvocations++; };
+  }});
   await ready.promise;
   assert.deepEqual(x.values.get(vault),cipher);
   x.advance(61000);
   await resetPin(x.args);
   const finished=x.values.get(guard);
   resume.resolve();
-  await assert.rejects(first);
+  await assert.rejects(first,{status:409});
+  assert.equal(retiredInvocations,0);
   assert.equal(x.values.get(guard),finished);
   assert.equal(x.writes(),1);
 });
@@ -118,6 +129,56 @@ test('a lost preparation acknowledgment restores the original copy without sendi
   assert.deepEqual(x.values.get(vault),cipher);
   assert.equal(x.values.get(guard),null);
   assert.equal(x.writes(),0);
+});
+
+test('a committed dispatch with a lost reply recovers without a separate lock read', async () => {
+  const x = fixture(), batch = x.args.commitBatch, ref = x.args.db.ref;
+  let readUnavailable = false;
+  x.args.db.ref = path => {
+    const value = ref(path);
+    if (path === guard && readUnavailable) value.get = async () => {throw Error('read offline');};
+    return value;
+  };
+  x.args.commitBatch = async (...args) => {
+    await batch(...args);
+    if (args.at(-1)[dispatch]) {
+      readUnavailable = true;
+      throw Error('claim response lost');
+    }
+  };
+  await assert.rejects(resetPin(x.args), /claim response lost/);
+  assert.equal(x.values.get(guard), null);
+  assert.deepEqual(x.values.get(vault), cipher);
+  assert.equal(x.writes(), 0);
+});
+
+test('the dispatch boundary refuses a reset disabled after eligibility was checked', async () => {
+  const x = fixture(), batch = x.args.commitBatch;
+  x.args.commitBatch = async (...args) => {
+    if (args.at(-1)[dispatch]) x.values.set(enabled, false);
+    await batch(...args);
+  };
+  await assert.rejects(resetPin(x.args), {status:403});
+  assert.equal(x.values.get(guard), null);
+  assert.deepEqual(x.values.get(vault), cipher);
+  assert.equal(x.writes(), 0);
+});
+
+test('cooldown starts when the completion transaction commits', async () => {
+  const x = fixture(), ref = x.args.db.ref;
+  x.args.db.ref = path => {
+    const value = ref(path), transaction = value.transaction;
+    if (path === guard) value.transaction = fn => transaction(current => {
+      const next = fn(current);
+      if (next?.phase === 'completed') x.advance(120000);
+      return next;
+    });
+    return value;
+  };
+  await resetPin(x.args);
+  assert.equal(x.values.get(guard).phaseAt, x.args.clock());
+  await assert.rejects(resetPin(x.args), {status:429});
+  assert.equal(x.writes(), 1);
 });
 
 test('an unknown provider result remains locked even after cooldown', async () => {
@@ -266,7 +327,7 @@ test('expired preparation restores saved credentials and fences its former worke
   assert.deepEqual(x.values.get(vault), cipher);
   assert.equal(x.values.get('credential_reset_versions/A/teacher').phase, 'settled');
   resume.resolve();
-  await assert.rejects(first);
+  await assert.rejects(first, {status:409});
   assert.equal(x.writes(), 0);
   await resetPin(x.args);
   assert.equal(x.writes(), 1);

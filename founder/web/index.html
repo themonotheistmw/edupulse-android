@@ -45,7 +45,7 @@
             <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center font-extrabold text-lg">EP</div>
             <div>
               <h1 class="text-lg font-extrabold tracking-tight">EduPulse Founder</h1>
-              <p class="text-xs text-[#F5D77F]">Private Multi-School Control • v3.2.9</p>
+              <p class="text-xs text-[#F5D77F]">Private Multi-School Control • v3.2.10</p>
             </div>
           </div>
           <button id="btnLoginTheme" type="button" aria-label="Toggle theme" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition">
@@ -1352,7 +1352,7 @@
         const email = role.loginEmail || buildAuthEmail('parent', schoolId, String(role.admNo).trim());
         // At most the three locally held issuance/vault candidates; never guess a PIN.
         const choices = [...new Set((Array.isArray(options) ? options : [options])
-          .filter(pin => typeof pin === 'string' && /^[0-9]{6,12}$/.test(pin)))].slice(0,3);
+          .filter(pin => typeof pin === 'string' && pin.length >= 6 && pin.length <= 4096))].slice(0,3);
         for (const pin of choices) {
           if (!sameSession()) return {};
           const response = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + encodeURIComponent(firebaseConfig.apiKey), {
@@ -1682,21 +1682,32 @@
         }
       });
 
+      const slipSchool = document.getElementById('bulkSchool');
+      const slipClass = document.getElementById('bulkClass');
+      const preview = document.getElementById('bulkSlipsPreview');
+      let slipRequest = 0;
+      function clearSlipPreview() {
+        slipRequest++;
+        preview?.replaceChildren();
+      }
+      slipSchool?.addEventListener('change', clearSlipPreview);
+      slipClass?.addEventListener('change', clearSlipPreview);
       document.getElementById('btnPrintSlips')?.addEventListener('click', async () => {
-        const schoolId = document.getElementById('bulkSchool')?.value;
-        const cls = document.getElementById('bulkClass')?.value || 'ALL';
-        const preview = document.getElementById('bulkSlipsPreview');
+        const schoolId = slipSchool?.value;
+        const cls = slipClass?.value || 'ALL';
         if (!schoolId || !preview) return;
-        preview.replaceChildren();
+        clearSlipPreview();
+        const request = slipRequest;
         const sc = state.schools[schoolId];
         const stuByKey = sc?.students || {};
         const owner = state.user?.uid;
         if (!owner || auth.currentUser?.uid !== owner) return;
         const sameSession = founderSession();
+        const currentRequest = () => request === slipRequest && preview.isConnected && sameSession();
         let printablePins;
         const candidates = {};
         try {
-          if (!await ensureFounderVault() || !sameSession()) return;
+          if (!await ensureFounderVault() || !currentRequest()) return;
           const pending = await state.credentialVault.pendingParents();
           for (const [uid,role] of Object.entries(state.userRoles || {})) {
             const student = stuByKey[role?.studentId];
@@ -1707,9 +1718,12 @@
               state.issuedPasscodes?.[uid]?.passcode].filter(Boolean);
             if (pins.length) candidates[uid] = pins;
           }
-          printablePins = await currentSlipPins(schoolId, candidates, sameSession);
-        } catch { showToast('Could not confirm current PINs. Reopen the slips when connected.', 'error'); return; }
-        if (!sameSession() || !preview.isConnected) return;
+          printablePins = await currentSlipPins(schoolId, candidates, currentRequest);
+        } catch {
+          if (currentRequest()) showToast('Could not confirm current PINs. Reopen the slips when connected.', 'error');
+          return;
+        }
+        if (!currentRequest()) return;
         const slips = Object.entries(state.userRoles || {})
           .map(([uid, r]) => ({ uid, ...(r || {}), pin: printablePins[uid] || '' }))
           .filter((r) => r.schoolId === schoolId && r.role === 'parent' && r.pin)
@@ -1751,22 +1765,36 @@
         `;
         const selected = Object.fromEntries(slips.map(r => [r.uid,r.pin]));
         const readyToExport = async () => {
-          if (!sameSession() || !preview.isConnected) return false;
+          if (!currentRequest()) return false;
           try {
-            const current = await currentSlipPins(schoolId, selected, sameSession);
-            if (sameSession() && preview.isConnected && slips.every(r =>
+            const current = await currentSlipPins(schoolId, selected, currentRequest);
+            if (currentRequest() && slips.every(r =>
               state.userRoles[r.uid]?.schoolId === schoolId && state.userRoles[r.uid]?.studentId === r.studentId &&
               current[r.uid] === r.pin)) return true;
           } catch { /* Keep stale or unverifiable credentials out of exports. */ }
-          if (sameSession()) {
+          if (currentRequest()) {
             preview.replaceChildren();
             showToast('The login details changed or could not be checked. Open the slips again.', 'error');
           }
           return false;
         };
         document.getElementById('btnCopyAllSlips')?.addEventListener('click', async () => {
-          if (!await readyToExport()) return;
-          navigator.clipboard?.writeText(plainSlips).then(() => showToast(`Copied all ${slips.length} parent login slips!`)).catch(() => showToast('Copy failed', 'error'));
+          try {
+            if (navigator.clipboard?.write && typeof ClipboardItem === 'function') {
+              const text = readyToExport().then(ready => {
+                if (!ready) throw Error('Login details could not be verified.');
+                return new Blob([plainSlips], {type:'text/plain'});
+              });
+              text.catch(() => {});
+              await navigator.clipboard.write([new ClipboardItem({'text/plain':text})]);
+            } else {
+              if (!await readyToExport()) return;
+              await navigator.clipboard.writeText(plainSlips);
+            }
+            if (currentRequest()) showToast(`Copied all ${slips.length} parent login slips!`);
+          } catch {
+            if (currentRequest()) showToast('Copy failed. You can download or print the slips.', 'error');
+          }
         });
         document.getElementById('btnDownloadSlipsHtml')?.addEventListener('click', async () => {
           if (!await readyToExport()) return;

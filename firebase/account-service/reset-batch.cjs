@@ -9,9 +9,13 @@ async function guardedBatch(auth, actor, uid, operation, changes) {
   const app = initializeApp({...auth.app.options, databaseAuthVariableOverride:{
     uid:actor, token:{edupulseResetTarget:uid, edupulseResetOperation:operation}
   }}, 'pin-batch-' + randomUUID());
+  let deadline;
   try {
-    await getDatabase(app).ref().update(changes);
+    await Promise.race([getDatabase(app).ref().update(changes), new Promise((_, reject) => {
+      deadline = setTimeout(() => reject(Error('Reset database write outcome unavailable.')), 10000);
+    })]);
   } finally {
+    clearTimeout(deadline);
     await deleteApp(app).catch(() => {});
   }
 }
