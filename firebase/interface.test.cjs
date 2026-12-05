@@ -189,6 +189,31 @@ async function test(file,school,workspace=false){
   await ids.get('formFounderLogin').events.submit({preventDefault(){}});
   assert.deepEqual(attempt,['founder@example.test','testonly']);
   await authChange({uid:'test'});assert.equal(signOuts,1);assert.match(ids.get('loginErrorBox').textContent,/Access denied/);
+  ctx.URL=URL;
+  vm.runInContext("state.user=auth.currentUser={uid:'founder',getIdToken:async()=>'fixture'};state.sessionSlipPins={a:{passcode:'111111'},b:{passcode:'222222'}}",ctx);
+  const same=vm.runInContext('founderSession()',ctx);
+  const check=vm.runInContext('currentSlipPins',ctx);
+  let auditRows={};
+  ctx.fetch=async (url,options)=>{
+    assert.equal(options.cache,'no-store'); assert.equal(options.redirect,'error');
+    assert.equal(url.searchParams.get('orderBy'),'"action"');
+    return {ok:true,json:async()=>auditRows};
+  };
+  const first={a:'111111',b:'222222'};
+  assert.deepEqual({...await check('A',first,same)},first);
+  auditRows={pending:{action:'RESET_LOGIN_PIN_REQUESTED',target:'a'}};
+  assert.deepEqual({...await check('A',first,same)},{b:'222222'});
+  auditRows={done:{action:'RESET_LOGIN_PIN',target:'a'},refused:{action:'RESET_LOGIN_PIN_REFUSED',target:'b'}};
+  assert.deepEqual({...await check('A',first,same)},{b:'222222'});
+  let started,finish;
+  const waiting=new Promise(resolve=>{started=resolve;});
+  ctx.fetch=async()=>{started();await new Promise(resolve=>{finish=resolve;});return {ok:true,json:async()=>({})};};
+  const late=check('A',first,same);
+  await waiting; vm.runInContext('state.credentialSession++',ctx); finish();
+  assert.deepEqual({...await late},{});
+  ctx.fetch=async()=>({ok:false});
+  await assert.rejects(check('A',first,vm.runInContext('founderSession()',ctx)));
+
  }
  console.log(file+': startup and sign-in handlers passed');
 }

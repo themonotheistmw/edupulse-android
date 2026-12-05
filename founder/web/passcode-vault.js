@@ -35,17 +35,25 @@ const FounderPasscodeVault = (() => {
       if(!tx.committed) throw Error('Vault setup changed. Unlock again.');
     }
     return {
-      async list() {
-        const data=(await root.child('entries').get()).val()||{};
+      async list(snapshot) {
+        const data=(snapshot || await root.child('entries').get()).val()||{};
         const result={};
         for (const [uid,item] of Object.entries(data)) {
           result[uid]={passcode:await open(key,item)};
         }
         return result;
       },
-      async save(uid,passcode) {
+      async save(uid,passcode,{onlyIfEmpty=false,sameSession=()=>true}={}) {
         if (!/^[A-Za-z0-9_-]+$/.test(uid)) throw Error('Invalid login identity.');
-        await root.child('entries/'+uid).set(await seal(key,passcode));
+        const value=await seal(key,passcode);
+        if (!sameSession()) return false;
+        const entry=root.child('entries/'+uid);
+        if (onlyIfEmpty) {
+          const result=await entry.transaction(current=>current === null && sameSession() ? value : undefined,undefined,false);
+          return result.committed;
+        }
+        await entry.set(value);
+        return true;
       },
       async remove(uid) { await root.child('entries/'+uid).remove(); }
     };

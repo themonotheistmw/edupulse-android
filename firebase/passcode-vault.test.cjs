@@ -24,7 +24,8 @@ function ref(path='') {
       const current=(await this.get()).val();
       const next=fn(current);
       if(next===undefined)return {committed:false};
-      if(path==='founder_credential_vault_v2/founder1')data={founder_credential_vault_v2:{founder1:next}};
+      if(path==='founder_credential_vault_v2/founder1') data={founder_credential_vault_v2:{founder1:next}};
+      else await this.set(next);
       return {committed:true};
     }
   };
@@ -43,6 +44,12 @@ vm.runInContext(fs.readFileSync('founder/web/passcode-vault.js','utf8')+';global
   const b=await context.vaultApi.unlock(db,'founder1','long private phrase');
   assert.equal((await b.list()).staff1.passcode,'12345678');
   await assert.rejects(context.vaultApi.unlock(db,'founder1','wrong long phrase'),/Wrong vault passphrase/);
+  assert.equal(await a.save('staff1','654321',{onlyIfEmpty:true}),false);
+  assert.equal((await b.list()).staff1.passcode,'12345678');
+  assert.equal(await a.save('new','654321',{onlyIfEmpty:true}),true);
+  assert.equal(await a.save('new','111111',{sameSession:()=>false}),false);
+  assert.equal((await b.list()).new.passcode,'654321');
+  await b.remove('new');
   await b.remove('staff1');
   assert.equal(Object.keys(await b.list()).length,0);
   console.log('Founder encrypted vault roundtrip and wrong-passphrase checks passed.');

@@ -1317,16 +1317,45 @@
       }));
     }
 
+    function founderSession() {
+      const uid = state.user?.uid, session = state.credentialSession;
+      return () => Boolean(uid && state.credentialSession === session && state.user?.uid === uid && auth.currentUser?.uid === uid);
+    }
+
+    async function currentSlipPins(schoolId, candidates, sameSession) {
+      const pins = {};
+      if (!Object.keys(candidates).length) return pins;
+      // A session-only PIN belongs to a newly created UID. A pending or
+      // completed reset for that UID invalidates that original slip.
+      const url = new URL('schools_platform_v1/schools/' + encodeURIComponent(schoolId) + '/auditLogs.json',
+        firebaseConfig.databaseURL.replace(/\/?$/, '/'));
+      const token = await auth.currentUser.getIdToken();
+      if (!sameSession()) return pins;
+      url.search = new URLSearchParams({auth:token, orderBy:JSON.stringify('action'),
+        startAt:JSON.stringify('RESET_LOGIN_PIN'), endAt:JSON.stringify('RESET_LOGIN_PIN\uf8ff')});
+      const response = await fetch(url, {cache:'no-store', redirect:'error', referrerPolicy:'no-referrer'});
+      if (!response.ok) throw Error('Could not check recent PIN resets.');
+      const records = await response.json();
+      if (!sameSession()) return pins;
+      const reset = new Set(Object.values(records || {}).filter(row =>
+        row.action === 'RESET_LOGIN_PIN' || row.action === 'RESET_LOGIN_PIN_REQUESTED').map(row => row.target));
+      for (const [uid,pin] of Object.entries(candidates)) {
+        if (!reset.has(uid) && state.sessionSlipPins[uid]?.passcode === pin) pins[uid] = pin;
+      }
+      return pins;
+    }
+
     async function issueSchoolLogin(email, password, roleRecord, recoverExisting = false) {
       const issuingUid = state.user?.uid;
-      if (!issuingUid || auth.currentUser?.uid !== issuingUid) {
+      const sameSession = founderSession();
+      if (!sameSession()) {
         throw Error('Founder session changed. Sign in again before creating a school login.');
       }
       if (!roleRecord?.schoolId || !['admin', 'teacher', 'accountant', 'parent'].includes(roleRecord.role)) {
         throw Error('Choose a valid school and role before creating an account.');
       }
       const founderAccess = await get(ref(db, 'founders/' + issuingUid));
-      if (founderAccess.val() !== true) {
+      if (!sameSession() || founderAccess.val() !== true) {
         throw Error('Founder verification failed. No Authentication account was created.');
       }
       const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:';
@@ -1336,15 +1365,17 @@
       });
       const response = await request('signUp', { email, password, returnSecureToken:true });
       const account = await response.json();
+      if (!sameSession()) throw Error('Founder session changed. Review the login before retrying.');
       if (account.error?.message === 'EMAIL_EXISTS' && recoverExisting) {
         const verified = await request('signInWithPassword', {email, password, returnSecureToken:true});
         const identity = await verified.json();
         if (!verified.ok || !identity.localId || identity.email?.toLowerCase() !== email.toLowerCase()) {
           throw Error('Username already exists. Enter its current PIN to recover access.');
         }
-        if (identity.localId === issuingUid || auth.currentUser?.uid !== issuingUid) throw Error('Account changed. Sign in again.');
+        if (identity.localId === issuingUid || !sameSession()) throw Error('Account changed. Sign in again.');
         const target = ref(db, 'user_roles/' + identity.localId);
         const current = (await get(target)).val();
+        if (!sameSession()) throw Error('Founder session changed. Sign in again.');
         if (current) {
           if (current.schoolId === roleRecord.schoolId && current.role === roleRecord.role &&
               (current.role !== 'parent' || current.studentId === roleRecord.studentId)) return identity.localId;
@@ -1376,6 +1407,8 @@
     }
 
     async function ensureFounderVault() {
+      const sameSession = founderSession();
+      if (!sameSession()) return false;
       if (state.credentialVault) return true;
       const phrase=window.prompt('Founder Vault passphrase (10+ characters). Keep it private; required after reopening the app:');
       if (phrase === null) return false;
@@ -1384,17 +1417,28 @@
         if (!owner) return false;
         const vault=await FounderPasscodeVault.unlock(db,owner,phrase);
         const entries=await vault.list();
-        if (auth.currentUser?.uid !== owner || state.user?.uid !== owner) return false;
+        if (!sameSession()) return false;
         state.credentialVault=vault;
         state.issuedPasscodes=entries;
         const changed=ref(db,'founder_credential_vault_v2/'+owner+'/entries');
-        const forget=snapshot=>{
-          if (state.credentialVault !== vault) return;
-          const removed=Object.keys(state.issuedPasscodes).filter(uid=>!snapshot.hasChild(uid));
-          if (!removed.length) return;
-          for (const uid of removed) {
-            delete state.issuedPasscodes[uid];
-            state.revealedUids.delete(uid);
+        let revision = 0;
+        const forget = async snapshot => {
+          if (!sameSession() || state.credentialVault !== vault) return;
+          const version = ++revision;
+          for (const uid of Object.keys(state.issuedPasscodes)) {
+            if (!snapshot.hasChild(uid)) {
+              delete state.issuedPasscodes[uid];
+              state.revealedUids.delete(uid);
+            }
+          }
+          try {
+            const latest = await vault.list(snapshot);
+            if (!sameSession() || state.credentialVault !== vault || revision !== version) return;
+            state.issuedPasscodes = latest;
+          } catch {
+            if (!sameSession() || state.credentialVault !== vault || revision !== version) return;
+            state.issuedPasscodes = {};
+            showToast('Saved passcodes could not be read. Unlock the vault again.', 'error');
           }
           if (state.activeTab === 'roles' && !state.isBulkGenerating) renderActiveView();
         };
@@ -1541,9 +1585,7 @@
         statusEl.classList.remove('hidden');
         let created = 0, skipped = 0;
         const failures = [];
-        const issuingUid = state.user.uid;
-        const issuingSession = state.credentialSession;
-        const sameSession = () => state.credentialSession === issuingSession && state.user?.uid === issuingUid && auth.currentUser?.uid === issuingUid;
+        const sameSession = founderSession();
         try {
           for (let i = 0; i < targets.length && sameSession(); i++) {
             const s = targets[i];
@@ -1556,9 +1598,9 @@
               if (sameSession()) {
                 state.sessionSlipPins[newUid] = {passcode};
                 try {
-                  await state.credentialVault.save(newUid,passcode);
+                  const inserted = await state.credentialVault.save(newUid,passcode,{onlyIfEmpty:true, sameSession});
                   if (sameSession() && state.sessionSlipPins[newUid]?.passcode === passcode) {
-                    state.issuedPasscodes[newUid] = {passcode};
+                    if (inserted) state.issuedPasscodes[newUid] = {passcode};
                     delete state.sessionSlipPins[newUid];
                   }
                 } catch (_) { failures.push(s.name + ': encrypted vault save failed; print the slip before signing out.'); }
@@ -1568,9 +1610,11 @@
               else failures.push(s.name + ': ' + error.message);
             }
           }
+          if (!sameSession()) return;
           await writeAudit(schoolId, 'BULK_CREATE_PARENTS', cls, { created, skipped, failed:failures.length });
           showToast(`Created ${created} parent logins. ${failures.length} need review.`);
         } finally {
+          if (!sameSession()) return;
           state.isBulkGenerating = false;
           renderActiveView();
           const refreshedStatus = document.getElementById('bulkStatusLine');
@@ -1590,7 +1634,7 @@
         const stuByKey = sc?.students || {};
         const owner = state.user?.uid;
         if (!owner || auth.currentUser?.uid !== owner) return;
-        const printingSession = state.credentialSession;
+        const sameSession = founderSession();
         const verifiedSessionPins = {};
         // Unsaved PINs are session-only and may have changed elsewhere. Verify
         // each before printing; never persist the returned authentication token.
@@ -1604,14 +1648,18 @@
               method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:entry.passcode,returnSecureToken:true})
             });
             const identity = await response.json();
-            if (state.credentialSession !== printingSession || state.user?.uid !== owner || auth.currentUser?.uid !== owner) return;
+            if (!sameSession()) return;
             if (response.ok && identity.localId === uid) verifiedSessionPins[uid] = entry.passcode;
             else showToast('An unsaved PIN could not be verified; it was omitted from the slips. Review or reset that login.','error');
           } catch (_) { showToast('Unsaved PIN verification unavailable. Retry when connected.','error'); }
         }
-        if (state.credentialSession !== printingSession || state.user?.uid !== owner || auth.currentUser?.uid !== owner) return;
+        if (!sameSession() || !preview.isConnected) return;
+        let printablePins;
+        try { printablePins = await currentSlipPins(schoolId, verifiedSessionPins, sameSession); }
+        catch { showToast('Could not confirm current PINs. Reopen the slips when connected.', 'error'); return; }
+        if (!sameSession() || !preview.isConnected) return;
         const slips = Object.entries(state.userRoles || {})
-          .map(([uid, r]) => ({ uid, ...(r || {}), pin: state.issuedPasscodes?.[uid]?.passcode || verifiedSessionPins[uid] || '' }))
+          .map(([uid, r]) => ({ uid, ...(r || {}), pin: state.issuedPasscodes?.[uid]?.passcode || printablePins[uid] || '' }))
           .filter((r) => r.schoolId === schoolId && r.role === 'parent' && r.pin)
           .map((r) => ({ ...r, stu: stuByKey[r.studentId] || null }))
           .filter((r) => cls === 'ALL' || r.stu?.className === cls)
@@ -1647,18 +1695,36 @@
             `).join('')}
           </div>
         `;
-        document.getElementById('btnCopyAllSlips')?.addEventListener('click', () => {
+        const unsaved = Object.fromEntries(slips.filter(r => printablePins[r.uid] === r.pin).map(r => [r.uid,r.pin]));
+        const readyToExport = async () => {
+          if (!sameSession() || !preview.isConnected) return false;
+          try {
+            const current = await currentSlipPins(schoolId, unsaved, sameSession);
+            if (sameSession() && preview.isConnected && slips.every(r =>
+              state.userRoles[r.uid]?.schoolId === schoolId && state.userRoles[r.uid]?.studentId === r.studentId &&
+              (unsaved[r.uid] ? current[r.uid] : state.issuedPasscodes[r.uid]?.passcode) === r.pin)) return true;
+          } catch { /* Keep stale or unverifiable credentials out of exports. */ }
+          if (sameSession()) {
+            preview.replaceChildren();
+            showToast('The login details changed or could not be checked. Open the slips again.', 'error');
+          }
+          return false;
+        };
+        document.getElementById('btnCopyAllSlips')?.addEventListener('click', async () => {
+          if (!await readyToExport()) return;
           navigator.clipboard?.writeText(plainSlips).then(() => showToast(`Copied all ${slips.length} parent login slips!`)).catch(() => showToast('Copy failed', 'error'));
         });
-        document.getElementById('btnDownloadSlipsHtml')?.addEventListener('click', () => {
+        document.getElementById('btnDownloadSlipsHtml')?.addEventListener('click', async () => {
+          if (!await readyToExport()) return;
           const blob = new Blob([printableHtml], { type: 'text/html;charset=utf-8' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a'); a.href = url; a.download = `Parent_Slips_${schoolId}_${cls}.html`; a.click();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
           showToast(`Downloaded printable HTML with all ${slips.length} slips!`);
         });
-        document.getElementById('btnPrintAllSlips')?.addEventListener('click', () => {
+        document.getElementById('btnPrintAllSlips')?.addEventListener('click', async () => {
           const w = window.open('', '_blank', 'width=850,height=900');
+          if (!await readyToExport()) { w?.close(); return; }
           if (w) { w.document.open(); w.document.write(printableHtml); w.document.close(); return; }
           const blob = new Blob([printableHtml], { type: 'text/html;charset=utf-8' });
           const url = URL.createObjectURL(blob);
@@ -1686,7 +1752,7 @@
         const schoolId = document.getElementById('roleSchool').value;
         const role = document.getElementById('roleType').value;
         const identifier = document.getElementById('roleIdentifier').value.trim();
-        const issuingUid = state.user.uid;
+        const sameSession = founderSession();
         const passcode = document.getElementById('rolePasscode').value.trim();
         const btn = document.getElementById('btnCreateLogin');
 
@@ -1728,7 +1794,10 @@
           }
 
           const newUid = await issueSchoolLogin(authEmail, passcode, payload, true);
-          if (state.user?.uid === issuingUid) { await state.credentialVault.save(newUid,passcode); if (state.user?.uid === issuingUid) state.issuedPasscodes[newUid] = { passcode }; }
+          if (!sameSession()) return;
+          const inserted = await state.credentialVault.save(newUid,passcode,{onlyIfEmpty:true,sameSession});
+          if (!sameSession()) return;
+          if (inserted) state.issuedPasscodes[newUid] = { passcode };
           await writeAudit(schoolId, 'CREATE_LOGIN', newUid, { role, identifier: identifier || 'admin' });
           e.target.reset();
           showToast(`Login created! Ready to sign in on the School App.`);
@@ -1821,7 +1890,8 @@
       }));
 
       root.querySelectorAll('[data-save-pin]').forEach(b => b.addEventListener('click', async () => {
-        if (!await ensureFounderVault()) return;
+        const sameSession = founderSession();
+        if (!await ensureFounderVault() || !sameSession()) return;
         const uid=b.dataset.savePin;
         const row=state.userRoles?.[uid];
         if (!row) { showToast('Account is no longer active.','error'); return; }
@@ -1829,7 +1899,8 @@
         if (pin===null) return;
         if (pin.trim().length < 6) { showToast('Enter at least 6 characters.','error'); return; }
         try {
-          await state.credentialVault.save(uid,pin.trim());
+          await state.credentialVault.save(uid,pin.trim(),{sameSession});
+          if (!sameSession()) return;
           state.issuedPasscodes[uid]={passcode:pin.trim()};
           delete state.sessionSlipPins[uid];
           renderRoles(root);
@@ -2131,6 +2202,7 @@
     onAuthStateChanged(auth, async (user) => {
       if (user?.uid !== state.user?.uid || !user) {
         state.credentialSession++;
+        state.isBulkGenerating = false;
         state.issuedPasscodes = {};
         state.sessionSlipPins = {};
         state.credentialVault = null;
@@ -2146,8 +2218,10 @@
         return;
       }
 
+      const signingSession = state.credentialSession;
       try {
         const founderSnap = await get(ref(db, `founders/${user.uid}`));
+        if (signingSession !== state.credentialSession) return;
         if (founderSnap.val() !== true) {
           await signOut(auth);
           const errBox = document.getElementById('loginErrorBox');

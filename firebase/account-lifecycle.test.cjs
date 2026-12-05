@@ -69,7 +69,28 @@ const sdk = {initializeApp:client, auth:firebase.auth, database:firebase.databas
       await assert.rejects(reset({...resetArgs, clock:()=>Date.now()+600000}));
       await adminDb.ref('schools_platform_v1/appConfig/pinResetEnabled').set(true);
       await assert.rejects(reset({...resetArgs, schoolId:'B'}));
+      const vault = adminDb.ref('founder_credential_vault_v2/founder/entries/' + targetUid);
+      const lock = adminDb.ref('credential_reset_locks/' + targetUid);
+      const original = {iv:'first IV',data:'first encrypted value'};
+      const newer = {iv:'replacement IV',data:'replacement encrypted value'};
+      await vault.set(original);
+      const {guardedBatch} = require('./account-service/reset-batch.cjs');
+      let sent = false;
+      // The server compares the captured ciphertext when it commits the batch.
+      // A fresh vault save wins, even against the worker's privileged connection.
+      await assert.rejects(reset({...resetArgs,
+        prepareWrite:async () => async () => {sent=true;},
+        commitBatch:async (...params) => { await vault.set(newer); return guardedBatch(...params); }
+      }));
+      assert.equal(sent,false);
+      assert.deepEqual((await vault.get()).val(),newer);
+      assert.equal((await lock.get()).val(),null);
+      const refused = Object.assign(Error('fixture: Auth refused update'),{noPasswordWrite:true,status:503});
+      await assert.rejects(reset({...resetArgs,prepareWrite:async () => async () => {throw refused;}}), e=>e===refused);
+      assert.equal((await lock.get()).val(),null);
+      assert.deepEqual((await vault.get()).val(),newer);
       await reset(resetArgs);
+      assert.equal((await vault.get()).val(),null);
       await assert.rejects(reset(resetArgs));
       await assert.rejects(signed.auth().signInWithEmailAndPassword(args.email,args.pin));
       const restored = await signed.auth().signInWithEmailAndPassword(args.email,resetArgs.pin);

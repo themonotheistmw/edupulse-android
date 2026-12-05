@@ -50,7 +50,6 @@ test('staff check-in rules enforce ownership but preserve same-user updates', ()
 test('Founder login issuance preflights role authorization', () => {
   const founder = fs.readFileSync(path.join(__dirname, '..', 'founder', 'web', 'index.html'), 'utf8');
   assert.match(founder, /Founder verification failed\. No Authentication account was created/);
-  assert.match(founder, /auth\.currentUser\?\.uid !== issuingUid/);
   assert.match(founder, /Enter a numeric PIN containing 6/);
 });
 
@@ -64,15 +63,19 @@ test('Founder manual PIN and existing-account recovery', async () => {
   const email = 'teacher.a.sample@edupulse.app';
   const record = {schoolId:'A',role:'teacher',displayName:'Sample',loginEmail:email};
   let row = null, verified = false, allow = true, writes = 0;
-  const code = html.slice(html.indexOf('async function issueSchoolLogin('),html.indexOf('async function ensureFounderVault('));
+  const code = html.slice(html.indexOf('function founderSession('),html.indexOf('async function ensureFounderVault('));
+  const auth = {currentUser:{uid:'other'}};
   const issue = vm.runInNewContext(code+';issueSchoolLogin', {
-    state:{user:{uid:'owner'}}, auth:{currentUser:{uid:'owner'}}, db:{}, firebaseConfig:{apiKey:'test'},
+    state:{user:{uid:'owner'},credentialSession:1}, auth, db:{}, firebaseConfig:{apiKey:'test'},
     ref:(_,p)=>p, get:async p=>({val:()=>p==='founders/owner' ? true : row}),
     window:{confirm:()=>allow},
     runTransaction:async (_,fn)=>{const next=fn(row); if(next){row=next;writes++;} return {committed:!!next};},
     fetch:async url=>url.includes('signUp') ? {ok:false,json:async()=>({error:{message:'EMAIL_EXISTS'}})}
       : {ok:verified,json:async()=>({localId:'target',email})}
   });
+  await assert.rejects(issue(email,'123456',record,true),/session changed/);
+  assert.equal(writes,0);
+  auth.currentUser={uid:'owner'};
   await assert.rejects(issue(email,'123456',record,true),/current PIN/);
   verified=true;allow=false;
   await assert.rejects(issue(email,'123456',record,true),/cancelled/);
