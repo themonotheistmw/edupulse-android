@@ -121,7 +121,8 @@ jobs:
           bundle=app/build/outputs/bundle/release/app-release.aab
           test -s "$bundle"
           unzip -p "$bundle" base/assets/index.html | cmp - app/src/main/assets/index.html
-          if unzip -Z1 "$bundle" | grep -q '^base/assets/workspace/'; then
+          unzip -Z1 "$bundle" > "$RUNNER_TEMP/edupulse-school-bundle-entries.txt"
+          if grep '^base/assets/workspace/' "$RUNNER_TEMP/edupulse-school-bundle-entries.txt" > /dev/null; then
             echo 'Unexpected Founder workspace in School bundle' >&2
             exit 1
           fi

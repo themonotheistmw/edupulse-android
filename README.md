@@ -17,4 +17,4 @@ The apps load their interfaces inside Android WebView and require internet acces
 
 The school interface lives in `app/src/main/assets/`. The Founder web interface in `founder/web/index.html` also serves as the Founder APK's bundled entry point. The release download and privacy page sources live in `website/`.
 
-Use Gradle 8.7, JDK 17 and Android SDK 34. Run `gradle :app:assembleRelease` for School or `gradle :app:assembleRelease -PedupulseFounder=true` for Founder. Both commands use the same output directory, so copy the first APK before building the second. GitHub Actions builds each edition separately, checks the packaged entry page and package identity, signs the APKs, and verifies the signing certificate.
+Use Gradle 8.13, JDK 17 and Android SDK 36 (including build-tools 36.0.0). Run `gradle :app:assembleRelease` for School or `gradle :app:assembleRelease -PedupulseFounder=true` for Founder. Both commands use the same output directory, so copy the first APK before building the second. GitHub Actions builds each edition separately, checks the packaged entry page and package identity, signs the APKs, and verifies the signing certificate.
