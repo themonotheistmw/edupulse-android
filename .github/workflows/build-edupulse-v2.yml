@@ -3,7 +3,7 @@ name: Build and sign EduPulse
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, release/3.2.10-verification]
   workflow_dispatch:
 
 permissions:
@@ -128,17 +128,17 @@ jobs:
           fi
 
   release-account-acceptance:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.10]'))
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/release/3.2.10-verification' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.10]'))
     uses: ./.github/workflows/android-account-acceptance.yml
   release-login-smoke:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.10]'))
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/release/3.2.10-verification' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.10]'))
     uses: ./.github/workflows/android-login-smoke.yml
   release-role-guardrails:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.10]'))
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/release/3.2.10-verification' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.10]'))
     uses: ./.github/workflows/staff-role-guardrails.yml
   release:
     needs: [build, firebase-tests, release-account-acceptance, release-login-smoke, release-role-guardrails]
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.10]')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release v3.2.10]')
     runs-on: ubuntu-latest
     permissions:
       contents: write
