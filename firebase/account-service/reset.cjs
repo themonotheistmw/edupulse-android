@@ -95,9 +95,12 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now})
     changes['schools_platform_v1/schools/'+schoolId+'/auditLogs/'+audit.key] =
       {actorUid:caller.uid, role:operatorRole, action:'RESET_LOGIN_PIN_REQUESTED', target:uid, recordedAt:now};
     // Invalidate stale copies before a password can change; never log a PIN.
-    await db.ref().update(changes);
+    // Fence vault and audit mutations as well as the Auth write. Once this
+    // transition succeeds, no other reset may reclaim the reservation.
     await check();
     await transition('auth_pending');
+    await check();
+    await db.ref().update(changes);
     await check();
     writing = true;
     await auth.updateUser(uid, {password:pin});

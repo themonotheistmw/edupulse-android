@@ -1554,7 +1554,7 @@
                 state.sessionSlipPins[newUid] = {passcode};
                 try {
                   await state.credentialVault.save(newUid,passcode);
-                  if (state.user?.uid === issuingUid) {
+                  if (state.user?.uid === issuingUid && state.sessionSlipPins[newUid]?.passcode === passcode) {
                     state.issuedPasscodes[newUid] = {passcode};
                     delete state.sessionSlipPins[newUid];
                   }

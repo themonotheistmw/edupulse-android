@@ -69,7 +69,13 @@ for(const mode of ['null','foreign']) test('rejects '+mode+' committed ownership
 test('expired pre-Auth reservation can be reclaimed',async()=>{
   const x=fixture();x.seed({phase:'reserved',operation:'abandoned',at:x.args.clock()-61000});await resetPin(x.args);assert.equal(x.updates(),1);assert.equal(x.lock().phase,'completed');
 });
-test('superseded reservation cannot perform Auth or clear successor lock',async()=>{
-  const x=fixture();const original=x.args.db.ref.bind(x.args.db);x.args.db.ref=(path)=>path===undefined?{update:async()=>{x.seed({phase:'reserved',operation:'successor',at:x.args.clock()});}}:original(path);
-  await assert.rejects(resetPin(x.args),{status:409});assert.equal(x.updates(),0);assert.equal(x.lock().operation,'successor');
+test('superseded reservation cannot mutate vault or perform Auth or clear successor lock',async()=>{
+  const x=fixture();const original=x.args.db.ref.bind(x.args.db);let vaultWrites=0;
+  x.args.db.ref=(path)=>path==='founders'?{get:async()=>{x.seed({phase:'reserved',operation:'successor',at:x.args.clock()});return {val:()=>({})};}}:path===undefined?{update:async()=>{vaultWrites++;}}:original(path);
+  await assert.rejects(resetPin(x.args),{status:409});assert.equal(x.updates(),0);assert.equal(vaultWrites,0);assert.equal(x.lock().operation,'successor');
+});
+test('vault invalidation runs only under nonexpiring owned lock',async()=>{
+  const x=fixture();const original=x.args.db.ref.bind(x.args.db);
+  x.args.db.ref=(path)=>path===undefined?{update:async()=>{assert.equal(x.lock().phase,'auth_pending');x.advance(61000);await assert.rejects(resetPin(x.args),{status:429});}}:original(path);
+  await resetPin(x.args);assert.equal(x.updates(),1);
 });
