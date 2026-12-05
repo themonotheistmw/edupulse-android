@@ -3391,7 +3391,9 @@
       }));
       main.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => { draft.marks[b.dataset.att] = b.dataset.val; renderAttendance(main); }));
       document.getElementById('btnAllP')?.addEventListener('click', () => { students.forEach((s) => { draft.marks[s._key] = 'P'; }); renderAttendance(main); });
-      document.getElementById('btnSaveAtt')?.addEventListener('click', async () => {
+      const attendanceSave = main.querySelector('#btnSaveAtt');
+      if (attendanceSave) attendanceSave.dataset.attendanceDraftKey = draftKey;
+      attendanceSave?.addEventListener('click', async () => {
         if (!access.allowed) { showToast(`Only ${access.assignedTo} or Principal can save Class ${state.attClass} attendance.`, 'error'); return; }
         if (unmarked || !students.length || draft.pending || !Object.keys(draft.marks).length) return;
         const eligible = new Set(students.map(student => student._key));
@@ -3407,8 +3409,7 @@
         multiPatch['auditLogs/' + auditKey] = {actorUid:actor, role:founderWorkspace ? 'founder' : state.role,
           action:'SAVE_ATTENDANCE', target:registerKey + '_' + selectedClass, details:{count:edits.length}, recordedAt:serverTimestamp()};
         draft.pending = true;
-        const button = document.getElementById('btnSaveAtt');
-        button.disabled = true;
+        attendanceSave.disabled = true;
         setSyncPill('syncing');
         try {
           await update(schoolRef, multiPatch);
@@ -3421,7 +3422,8 @@
           if (state.schoolId === schoolId && state.user?.uid === actor) showToast('Attendance could not be confirmed. Your selections are still here.', 'error');
         } finally {
           draft.pending = false;
-          if (button.isConnected && state.schoolId === schoolId && state.user?.uid === actor) renderAttendance(main);
+          if (main.isConnected && main.querySelector('#btnSaveAtt')?.dataset.attendanceDraftKey === draftKey &&
+              state.schoolId === schoolId && state.user?.uid === actor) renderAttendance(main);
         }
       });
       document.getElementById('btnCopyAbs')?.addEventListener('click', () => {

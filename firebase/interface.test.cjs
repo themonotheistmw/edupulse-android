@@ -233,6 +233,9 @@ async function test(file,school,workspace=false){
 }
 (async()=>{await test('app/src/main/assets/index.html',true); await test('founder/web/index.html',false); await test('app/src/main/assets/index.html',true,true);})().catch(e=>{console.error(e);process.exitCode=1});
 
+// A session change while staging must stop issuance before the Auth request.
+assert.match(fs.readFileSync(require('node:path').join(__dirname,'../founder/web/index.html'),'utf8'), /const ticket = await vault\.stageParent\(key, generated, sameSession\);\s*if \(!sameSession\(\)\) break;\s*const passcode = ticket\.pin;/);
+
 // The recovery error must survive the School UI boundary.
 assert.match(fs.readFileSync(require('node:path').join(__dirname,'../app/src/main/assets/school-accounts.js'),'utf8'), /code:'school\/setup-unconfirmed'/);
 assert.match(fs.readFileSync(require('node:path').join(__dirname,'../app/src/main/assets/index.html'),'utf8'), /error\?\.code === 'school\/setup-unconfirmed' \? error\.message/);

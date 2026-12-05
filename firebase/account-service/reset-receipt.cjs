@@ -32,7 +32,7 @@ async function lookupResetReceipt(auth, uid, lock) {
     const response = await fetch('https://logging.googleapis.com/v2/entries:list', {
       method:'POST', redirect:'error', signal,
       headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'},
-      body:JSON.stringify({resourceNames:['projects/' + project], filter:filter.join(' AND '), pageSize:2, pageToken})
+      body:JSON.stringify({resourceNames:['projects/' + project], filter:filter.join(' AND '), orderBy:'timestamp desc', pageSize:2, pageToken})
     });
     if (!response.ok) return null;
     const result = await response.json();

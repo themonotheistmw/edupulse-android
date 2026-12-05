@@ -1633,6 +1633,7 @@
             try {
               const key = parentIssueKey(authEmail);
               const ticket = await vault.stageParent(key, generated, sameSession);
+              if (!sameSession()) break;
               const passcode = ticket.pin;
               const newUid = await issueSchoolLogin(authEmail, passcode, {role:'parent', schoolId, studentId:s._key, admNo:String(s.admNo).trim(), assignedAt:serverTimestamp()}, Boolean(pending[key]) || generated !== passcode);
               created++;

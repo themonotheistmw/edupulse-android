@@ -179,9 +179,15 @@ test('password transport sends one POST and classifies only explicit provider re
   let status, body, count=0;
   const server=http.createServer((req,res) => {
     count++; assert.equal(req.method,'POST'); assert.equal(req.headers['x-goog-request-reason'],'EduPulse reset operation');
-    req.resume();
-    if (status===0) {req.socket.destroy(); return;}
-    res.writeHead(status,{Location:'/unexpected'}); res.end(body);
+    const chunks=[];
+    req.on('data',chunk=>chunks.push(chunk));
+    req.on('end',()=>{
+      const requestBody=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      assert.equal(requestBody.localId,'teacher');
+      assert.equal(requestBody.password,'123456');
+      if (status===0) {req.socket.destroy(); return;}
+      res.writeHead(status,{Location:'/unexpected'}); res.end(body);
+    });
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   try {
@@ -311,6 +317,7 @@ test('Cloud receipt search follows empty pages and checks legacy and current req
     pages=[{nextPageToken:'next'},{entries:[entry]}]; calls=[];
     assert.equal(await lookupResetReceipt(auth,uid,{operation,protocol}),'auth_committed');
     assert.equal(calls[1].pageToken,'next'); assert(calls[0].filter.includes(reason));
+    assert(calls.every(call=>call.orderBy==='timestamp desc'));
     pages=[{entries:[entry],nextPageToken:'again'},{entries:[entry]}]; calls=[];
     assert.equal(await lookupResetReceipt(auth,uid,{operation,protocol}),null);
     pages=[{nextPageToken:'cycle'},{nextPageToken:'cycle'}]; calls=[];
