@@ -60,7 +60,12 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.13'
+      - name: Install API 36 build platform
+        run: |
+          sdk_manager=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)
+          test -x "$sdk_manager"
+          "$sdk_manager" --install 'platforms;android-36' 'build-tools;36.0.0'
       - name: Build release APK
         run: gradle :app:assembleRelease -PedupulseFounder=${{ matrix.founder }}
       - name: Verify Founder rollover asset
@@ -107,6 +112,19 @@ jobs:
           name: EduPulse-${{ matrix.edition }}-3.2.9
           path: EduPulse-${{ matrix.edition }}-3.2.9.apk
           if-no-files-found: error
+
+      - name: Build unsigned School Play candidate for verification
+        if: github.event_name == 'pull_request' && matrix.edition == 'School'
+        run: |
+          set -euo pipefail
+          gradle :app:bundleRelease -PedupulseFounder=false -PedupulsePlay=true
+          bundle=app/build/outputs/bundle/release/app-release.aab
+          test -s "$bundle"
+          unzip -p "$bundle" base/assets/index.html | cmp - app/src/main/assets/index.html
+          if unzip -Z1 "$bundle" | grep -q '^base/assets/workspace/'; then
+            echo 'Unexpected Founder workspace in School bundle' >&2
+            exit 1
+          fi
 
   release-account-acceptance:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.9]')
