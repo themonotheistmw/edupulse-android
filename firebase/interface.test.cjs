@@ -190,29 +190,43 @@ async function test(file,school,workspace=false){
   assert.deepEqual(attempt,['founder@example.test','testonly']);
   await authChange({uid:'test'});assert.equal(signOuts,1);assert.match(ids.get('loginErrorBox').textContent,/Access denied/);
   ctx.URL=URL;
-  vm.runInContext("state.user=auth.currentUser={uid:'founder',getIdToken:async()=>'fixture'};state.sessionSlipPins={a:{passcode:'111111'},b:{passcode:'222222'}}",ctx);
+  vm.runInContext(`state.user=auth.currentUser={uid:'founder',getIdToken:async()=>'fixture'};
+    state.schools={A:{students:{s1:{},s2:{}}}};
+    state.userRoles={a:{schoolId:'A',role:'parent',studentId:'s1',loginEmail:'a@example.test'},
+                     b:{schoolId:'A',role:'parent',studentId:'s2',loginEmail:'b@example.test'}};`,ctx);
   const same=vm.runInContext('founderSession()',ctx);
   const check=vm.runInContext('currentSlipPins',ctx);
-  let auditRows={};
+  const pins={a:'111111',b:'222222'};
+  let current={...pins}, versions={}, reads=0, changeAfterFirst=null, verified=0;
   ctx.fetch=async (url,options)=>{
     assert.equal(options.cache,'no-store'); assert.equal(options.redirect,'error');
-    assert.equal(url.searchParams.get('orderBy'),'"action"');
-    return {ok:true,json:async()=>auditRows};
+    if (typeof url !== 'string') {
+      assert.match(url.pathname,/credential_reset_versions\/A\.json$/);
+      reads++;
+      return {ok:true,json:async()=>structuredClone(reads===2 && changeAfterFirst ? changeAfterFirst : versions)};
+    }
+    const {email,password}=JSON.parse(options.body), uid=email.split('@')[0];
+    verified++;
+    return current[uid]===password ? {ok:true,status:200,json:async()=>({localId:uid})} :
+      {ok:false,status:400,json:async()=>({error:{message:'INVALID_LOGIN_CREDENTIALS'}})};
   };
-  const first={a:'111111',b:'222222'};
-  assert.deepEqual({...await check('A',first,same)},first);
-  auditRows={pending:{action:'RESET_LOGIN_PIN_REQUESTED',target:'a'}};
-  assert.deepEqual({...await check('A',first,same)},{b:'222222'});
-  auditRows={done:{action:'RESET_LOGIN_PIN',target:'a'},refused:{action:'RESET_LOGIN_PIN_REFUSED',target:'b'}};
-  assert.deepEqual({...await check('A',first,same)},{b:'222222'});
+  const verify=async()=>{reads=0;return {...await check('A',pins,same)}};
+  assert.deepEqual(await verify(),pins);
+  current.a='333333'; assert.deepEqual(await verify(),{b:pins.b});
+  current={...pins}; versions={a:{operation:'operation 1',phase:'pending'}};
+  assert.deepEqual(await verify(),{b:pins.b});
+  versions.a.phase='settled'; assert.deepEqual(await verify(),pins);
+  changeAfterFirst={a:{operation:'operation 2',phase:'settled'}};
+  assert.deepEqual(await verify(),{b:pins.b});
+  assert(verified>0);
   let started,finish;
   const waiting=new Promise(resolve=>{started=resolve;});
   ctx.fetch=async()=>{started();await new Promise(resolve=>{finish=resolve;});return {ok:true,json:async()=>({})};};
-  const late=check('A',first,same);
+  const late=check('A',pins,same);
   await waiting; vm.runInContext('state.credentialSession++',ctx); finish();
   assert.deepEqual({...await late},{});
   ctx.fetch=async()=>({ok:false});
-  await assert.rejects(check('A',first,vm.runInContext('founderSession()',ctx)));
+  await assert.rejects(check('A',pins,vm.runInContext('founderSession()',ctx)));
 
  }
  console.log(file+': startup and sign-in handlers passed');

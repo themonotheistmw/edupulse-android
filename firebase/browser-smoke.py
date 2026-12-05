@@ -1,11 +1,12 @@
 from pathlib import Path
 import re
+import shutil
 s=Path('app/src/main/assets/index.html').read_text()
 s=re.sub(r'<script\b[^>]*\bsrc="[^"]*"[^>]*>\s*</script>','',s)
 mock="""<script>window.addEventListener('error',e=>{window.fixtureError=e.message});window.tailwind={};window.firebase={apps:[],initializeApp(){return{}},database(){return{}},auth(){return {setPersistence:async()=>{},onAuthStateChanged(fn){fn(null)}}}};firebase.auth.Auth={Persistence:{NONE:"none"}};</script>"""
 s=s.replace('<head>','<head>'+mock,1)
 test="""<script>
-try {
+(async () => {try {
 if(window.fixtureError)throw Error(window.fixtureError);
 state.user={uid:'fixture'};state.schoolId='TEST';state.studentId='s';state.role='parent';
 state.school.students={s:{name:'Test pupil',className:'8th'}};
@@ -15,8 +16,48 @@ if(main.querySelectorAll('p[lang=ur]').length!==10)throw Error('Missing Urdu par
 state.role='teacher';state.diaryClass='8th';renderDiary(main);
 const input=main.querySelector('#dCw');input.value='Fractions exercise';input.dispatchEvent(new Event('input'));renderDiary(main);
 if(main.querySelector('#dCw').value!=='Fractions exercise')throw Error('Diary draft lost on refresh');
+state.role='accountant';
+const payment={type:'PAYMENT',receiptNo:'TEST-1',amountPaise:10000,paidDate:'2026-12-01'};
+state.school.payments={s:{p:payment}};
+let serverRows={p:payment}, checks=0;
+auth.currentUser={uid:'fixture',getIdToken:async()=> 'fixture'};
+window.fetch=async (url,options)=>{
+  if (url.pathname!='/schools_platform_v1/schools/TEST/payments/s.json' || options.cache!=='no-store') throw Error('Unexpected receipt lookup');
+  checks++; return {ok:true,json:async()=>serverRows};
+};
+openReceiptsModal('s');
+const print=document.querySelector('[data-print-rcp]');
+if(!print || !document.querySelector('[data-wa-rcp]'))throw Error('Active receipt actions missing');
+print.click();
+await new Promise(resolve=>setTimeout(resolve,10));
+if(!document.querySelector('[data-payment-key="p"]'))throw Error('Verified payment did not open');
+const reversal={type:'REVERSAL',receiptNo:'REV-TEST-1',originalId:'p',amountPaise:10000};
+serverRows={p:payment,r:reversal};
+if(await confirmOpenReceipt())throw Error('Reversed receipt passed output check');
+state.school.payments.s=serverRows;
+openReceiptsModal('s');
+if(document.querySelector('[data-wa-rcp], [data-print-rcp], [data-void-rcp]') || !document.getElementById('docBody').textContent.includes('VOIDED'))throw Error('Voided receipt actions visible');
+if(checks<2)throw Error('Receipt was not rechecked at export');
+closeModal('modalDoc');
+state.role='parent'; renderParentFees(main);
+if(!main.textContent.includes('VOIDED') || !main.textContent.includes('REVERSAL'))throw Error('Parent fee history omits the reversal');
+state.role='admin';state.attClass='8th';state.attDate='2026-12-01';
+state.school.students.t={name:'Second pupil',className:'8th'};
+const writes=[];firebase.database.ServerValue={TIMESTAMP:1};
+db.ref=()=>({child:()=>({push:()=>({key:'audit'})}),update:async fields=>{writes.push(fields)}});
+for(const meeting of ['Morning','Afternoon']){
+  state.attMeeting=meeting;
+  renderAttendance(main);main.querySelector('#btnAllP').click();
+  if(meeting==='Afternoon')main.querySelector('[data-att="t"][data-val="A"]').click();
+  main.querySelector('#btnSaveAtt').click(); await Promise.resolve(); await Promise.resolve();
+}
+if(writes.length!==2 || writes[0]['attendance/2026-12-01 Morning/t']!=='P' || writes[1]['attendance/2026-12-01 Afternoon/t']!=='A')throw Error('Two-meeting register failed');
+state.school.attendance={'2026-12-01 Afternoon':{s:'P',t:'A'}};
+renderAttendance(main);main.querySelector('[data-att="s"][data-val="A"]').click();main.querySelector('#btnSaveAtt').click();
+await Promise.resolve();await Promise.resolve();
+if(writes.length!==3 || 'attendance/2026-12-01 Afternoon/t' in writes[2])throw Error('Single correction rewrote another pupil');
 document.body.dataset.fixture='passed';
-} catch(e){document.body.dataset.fixture=e.message;}
+} catch(e){document.body.dataset.fixture=e.message;}})();
 </script>"""
 prefix, suffix = s.rsplit('</body>',1)
 s = prefix + test + '</body>' + suffix
@@ -25,10 +66,13 @@ import tempfile
 with tempfile.TemporaryDirectory() as folder:
     fixture = Path(folder) / 'school.html'
     fixture.write_text(s)
-    result = subprocess.run(['google-chrome', '--headless', '--no-sandbox', '--disable-gpu',
-        '--disable-background-networking', '--user-data-dir=' + folder + '/profile', '--dump-dom',
+    browser = shutil.which('google-chrome') or shutil.which('chromium')
+    if not browser:
+        raise RuntimeError('Chrome or Chromium is required')
+    result = subprocess.run([browser, '--headless', '--no-sandbox', '--disable-gpu',
+        '--disable-background-networking', '--virtual-time-budget=2000', '--user-data-dir=' + folder + '/profile', '--dump-dom',
         fixture.as_uri()], timeout=30, capture_output=True, text=True, check=True)
     match = re.search(r'<body[^>]*data-fixture="([^"]*)"', result.stdout)
     if not match or match.group(1) != 'passed':
         raise RuntimeError(match.group(1) if match else 'Fixture did not complete')
-    print('Parent Urdu navigation and diary refresh passed in Chrome.')
+    print('Four-role browser checks passed, including both attendance meetings, fee reversals, parent navigation and diary drafts.')

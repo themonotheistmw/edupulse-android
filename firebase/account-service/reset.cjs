@@ -54,7 +54,11 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
     }
     return founder === true ? 'founder' : 'admin';
   };
-  await check();
+  // A freshly authenticated Founder may finish an existing operation for its
+  // original school even after the account moves. A new write still needs all
+  // current eligibility checks.
+  const recoveryFounder = await read('founders/' + caller.uid) === true;
+  if (!recoveryFounder) await check();
   const guardPath = 'credential_reset_locks/' + uid;
   const guard = db.ref(guardPath);
   const auditPath = 'schools_platform_v1/schools/' + schoolId + '/auditLogs/';
@@ -77,19 +81,29 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
     return confirmed;
   }
 
+  const originalAudit = lock => db.ref('schools_platform_v1/schools/' + lock.schoolId + '/auditLogs/' + lock.auditKey);
+  const versionPath = school => 'credential_reset_versions/' + school + '/' + uid;
   async function finishCommitted(lock) {
-    await db.ref(auditPath + lock.auditKey).update({action:'RESET_LOGIN_PIN', recordedAt:lock.phaseAt ?? lock.at});
+    await originalAudit(lock).update({action:'RESET_LOGIN_PIN', recordedAt:lock.phaseAt ?? lock.at});
+    if (lock.protocol >= 3) {
+      const marked = await db.ref(versionPath(lock.schoolId)).transaction(current => {
+        if (current == null) return null;
+        if (current.operation === lock.operation) return {operation:lock.operation, phase:'settled'};
+      });
+      if (!marked.committed || marked.snapshot?.val()?.operation !== lock.operation) throw rejected(409);
+    }
     await transition(lock, 'auth_committed', 'completed');
   }
 
   async function finishRejected(lock) {
     const changes = {[guardPath]:null};
+    if (lock.protocol >= 3) changes[versionPath(lock.schoolId)] = {operation:lock.operation, phase:'settled'};
     await Promise.all(Object.entries(lock.backups || {}).map(async ([founder, entry]) => {
       if (entry.empty || await read('founders/' + founder) !== true) return;
       const path = vaultPath(founder);
       if (await read(path) == null) changes[path] = entry;
     }));
-    await db.ref(auditPath + lock.auditKey).update({action:'RESET_LOGIN_PIN_REFUSED', recordedAt:lock.phaseAt});
+    await originalAudit(lock).update({action:'RESET_LOGIN_PIN_REFUSED', recordedAt:lock.phaseAt});
     // The rules atomically check the original operation and all restore slots.
     // A concurrent vault save or a finished recovery cannot be overwritten.
     await batch(lock.operation, changes);
@@ -97,19 +111,27 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
 
   // A terminal, correlated provider receipt can settle a lost response. Age
   // alone only determines when to look, never whether the PIN was changed.
-  if (prior?.phase === 'auth_pending' && prior.protocol === 2 && prior.schoolId === schoolId &&
-      clock() - prior.phaseAt >= cooldown && uidPattern.test(prior.auditKey || '')) {
+  const maySettle = prior && (prior.schoolId === schoolId || recoveryFounder) &&
+    /^[A-Za-z0-9_-]{1,80}$/.test(prior.schoolId || '') && uidPattern.test(prior.auditKey || '');
+  if (maySettle && prior.phase === 'prepared' && clock() - prior.phaseAt >= cooldown) {
+    // Only the winner of prepared -> auth_pending may dispatch. Reclaiming
+    // an abandoned preparation atomically prevents its old worker from sending.
+    prior = await transition(prior, 'prepared', 'auth_rejected');
+  }
+  if (maySettle && prior.phase === 'auth_pending' && [2,3].includes(prior.protocol) &&
+      clock() - prior.phaseAt >= cooldown) {
     const outcome = await lookupReceipt(auth, uid, prior).catch(() => null);
     if (outcome === 'auth_committed' || outcome === 'auth_rejected') {
       prior = await transition(prior, 'auth_pending', outcome);
     }
   }
   if (prior && ['auth_committed','auth_rejected'].includes(prior.phase)) {
-    if (prior.schoolId !== schoolId || !uidPattern.test(prior.auditKey || '')) throw rejected(409);
+    if (!maySettle) throw rejected(409);
     if (prior.phase === 'auth_committed') await finishCommitted(prior);
     else await finishRejected(prior);
     throw rejected(429);
   }
+  if (recoveryFounder) await check();
   // Old timestamp-only records cannot distinguish a delayed worker from one
   // that finished. Only a recorded retirement of that generation admits them.
   const drainedThrough = prior && !prior.phase ? await read('credential_reset_control/legacyDrainedThrough') : null;
@@ -118,7 +140,7 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
   const auditKey = db.ref(auditPath.slice(0,-1)).push().key;
   // Legacy workers only inspect 'at'. Keep it in the future until any possible
   // password mutation is settled. Current workers age reservations by phaseAt.
-  const reserved = {protocol:2, at:heldTime, phaseAt:now, by:caller.uid, operation, phase:'reserved', schoolId, auditKey};
+  const reserved = {protocol:3, at:heldTime, phaseAt:now, by:caller.uid, operation, phase:'reserved', schoolId, auditKey};
   const acquired = await guard.transaction(current => {
     if (current && !current.phase && !(Number.isFinite(drainedThrough) && drainedThrough <= now &&
         Number.isFinite(current.at) && current.at <= drainedThrough)) return undefined;
@@ -146,10 +168,13 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
     const operatorRole = await check();
     changes[auditPath + auditKey] = {actorUid:caller.uid, role:operatorRole, action:'RESET_LOGIN_PIN_REQUESTED',
       target:uid, recordedAt:now};
-    changes[guardPath] = {...reserved, phase:'auth_pending', phaseAt:clock(), backups};
+    changes[versionPath(schoolId)] = {operation, phase:'pending'};
+    changes[guardPath] = {...reserved, phase:'prepared', phaseAt:clock(), backups};
     // One conditional database commit covers the reservation, encrypted copies
     // and audit. A stopped preparer cannot remove a successor's saved PIN.
     await batch(operation, changes);
+    await check();
+    await transition(reserved, 'prepared', 'auth_pending');
     submitted = true;
     await writePassword(uid, pin, operation);
   } catch (error) {
@@ -158,8 +183,8 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
       // prepared batch. Inspect the authoritative state before cleanup.
       try {
         const current = (await guard.get()).val();
-        if (current?.operation === operation && current.phase === 'auth_pending') {
-          const refused = await transition(current, 'auth_pending', 'auth_rejected');
+        if (current?.operation === operation && ['prepared','auth_pending'].includes(current.phase)) {
+          const refused = await transition(current, current.phase, 'auth_rejected');
           await finishRejected(refused);
         } else {
           await guard.transaction(value => value == null ? null :

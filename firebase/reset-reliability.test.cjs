@@ -178,7 +178,7 @@ test('reservation and completion verify server-confirmed ownership including a c
 test('password transport sends one POST and classifies only explicit provider responses', async () => {
   let status, body, count=0;
   const server=http.createServer((req,res) => {
-    count++; assert.equal(req.method,'POST'); assert.equal(req.headers['x-goog-request-reason'],'edupulse-reset/operation');
+    count++; assert.equal(req.method,'POST'); assert.equal(req.headers['x-goog-request-reason'],'EduPulse reset operation');
     req.resume();
     if (status===0) {req.socket.destroy(); return;}
     res.writeHead(status,{Location:'/unexpected'}); res.end(body);
@@ -230,10 +230,10 @@ test('a terminal receipt reconciles only its operation without a second password
 
 test('redacted, ambiguous and unrelated audit entries cannot reconcile a password', () => {
   const {receiptOutcome}=require('./account-service/reset-receipt.cjs');
-  const expected={logName:'project audit log',principal:'worker@example.test',reason:'edupulse-reset/operation',uid:'teacher'};
+  const expected={logName:'project audit log',principal:'worker@example.test',reasons:['EduPulse reset operation'],uid:'teacher'};
   const payload={'@type':'type.googleapis.com/google.cloud.audit.AuditLog',serviceName:'identitytoolkit.googleapis.com',
     methodName:'google.cloud.identitytoolkit.v1.AccountManagementService.SetAccountInfo',
-    authenticationInfo:{principalEmail:expected.principal},requestMetadata:{requestAttributes:{reason:expected.reason}},
+    authenticationInfo:{principalEmail:expected.principal},requestMetadata:{requestAttributes:{reason:expected.reasons[0]}},
     request:{localId:'teacher'},response:{localId:'teacher'}};
   const record={logName:expected.logName,protoPayload:payload};
   const outcome=(...entries)=>receiptOutcome({entries},expected);
@@ -245,4 +245,75 @@ test('redacted, ambiguous and unrelated audit entries cannot reconcile a passwor
   }
   assert.equal(outcome(record,record),null);
   assert.equal(receiptOutcome({entries:[record],nextPageToken:'more'},expected),null);
+});
+
+test('expired preparation restores saved credentials and fences its former worker', async () => {
+  const x = fixture(), staged = deferred(), resume = deferred(), batch = x.args.commitBatch;
+  const first = resetPin({...x.args, commitBatch:async (...params) => {
+    await batch(...params);
+    if (params.at(-1)[guard]?.phase === 'prepared') { staged.resolve(); await resume.promise; }
+  }});
+  await staged.promise;
+  assert.equal(x.values.get(guard).phase, 'prepared');
+  x.advance(61000);
+  await assert.rejects(resetPin(x.args), {status:429});
+  assert.deepEqual(x.values.get(vault), cipher);
+  assert.equal(x.values.get('credential_reset_versions/A/teacher').phase, 'settled');
+  resume.resolve();
+  await assert.rejects(first);
+  assert.equal(x.writes(), 0);
+  await resetPin(x.args);
+  assert.equal(x.writes(), 1);
+});
+
+test('Founder can finish the original audit after a school transfer without a password write', async () => {
+  const x = fixture(), ref = x.args.db.ref;
+  let offline = true;
+  x.args.db.ref = path => {
+    const value = ref(path);
+    if (offline && path?.includes('/auditLogs/')) value.update = async () => {throw Error('offline');};
+    return value;
+  };
+  await resetPin(x.args);
+  x.values.set('user_roles/teacher', {schoolId:'B', role:'teacher'});
+  x.args.auth.verifyIdToken = async () => ({uid:'owner',auth_time:Math.floor(x.args.clock()/1000)});
+  offline = false;
+  await assert.rejects(resetPin({...x.args,schoolId:'B'}), {status:429});
+  assert.equal(x.values.get(guard).phase,'completed');
+  assert.equal(x.values.get('schools_platform_v1/schools/A/auditLogs/audit-1').action,'RESET_LOGIN_PIN');
+  assert.equal(x.writes(),1);
+});
+
+test('Cloud receipt search follows empty pages and checks legacy and current request reasons', async t => {
+  const {lookupResetReceipt,requestReason} = require('./account-service/reset-receipt.cjs');
+  const operation='cccccccc-dddd-eeee-ffff-000000000001', uid='teacher';
+  const project='edupulse-pin-reset-qa', principal='fixture@example.test';
+  const auth={app:{options:{projectId:project,credential:{getAccessToken:async()=>({access_token:'fixture'})}}}};
+  const saved=process.env.EDUPULSE_RESET_AUDIT_PRINCIPAL, emulator=process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  process.env.EDUPULSE_RESET_AUDIT_PRINCIPAL=principal;
+  delete process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  t.after(()=>{
+    if(saved===undefined) delete process.env.EDUPULSE_RESET_AUDIT_PRINCIPAL; else process.env.EDUPULSE_RESET_AUDIT_PRINCIPAL=saved;
+    if(emulator!==undefined) process.env.FIREBASE_AUTH_EMULATOR_HOST=emulator;
+  });
+  let pages, calls;
+  t.mock.method(globalThis,'fetch',async (_url,opts)=>{
+    const body=JSON.parse(opts.body); calls.push(body);
+    return {ok:true,json:async()=>pages.shift()};
+  });
+  const makeEntry=reason=>({logName:'projects/'+project+'/logs/cloudaudit.googleapis.com%2Fdata_access',
+    protoPayload:{'@type':'type.googleapis.com/google.cloud.audit.AuditLog',
+      serviceName:'identitytoolkit.googleapis.com',methodName:'google.cloud.identitytoolkit.v1.AccountManagementService.SetAccountInfo',
+      authenticationInfo:{principalEmail:principal},requestMetadata:{requestAttributes:{reason}},request:{localId:uid},response:{localId:uid}}});
+  for(const protocol of [2,3]) {
+    const reason=protocol===2 ? Buffer.from('edupulse-reset/'+operation).toString('base64') : requestReason(operation);
+    const entry=makeEntry(reason);
+    pages=[{nextPageToken:'next'},{entries:[entry]}]; calls=[];
+    assert.equal(await lookupResetReceipt(auth,uid,{operation,protocol}),'auth_committed');
+    assert.equal(calls[1].pageToken,'next'); assert(calls[0].filter.includes(reason));
+    pages=[{entries:[entry],nextPageToken:'again'},{entries:[entry]}]; calls=[];
+    assert.equal(await lookupResetReceipt(auth,uid,{operation,protocol}),null);
+    pages=[{nextPageToken:'cycle'},{nextPageToken:'cycle'}]; calls=[];
+    assert.equal(await lookupResetReceipt(auth,uid,{operation,protocol}),null);
+  }
 });

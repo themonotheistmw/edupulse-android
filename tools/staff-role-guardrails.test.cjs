@@ -86,3 +86,21 @@ test('Founder manual PIN and existing-account recovery', async () => {
   row={...record,schoolId:'B'};
   await assert.rejects(issue(email,'123456',record,true),/different assignment/);
 });
+
+test('Founder sign-out during signup cleans up only the newly issued identity',async () => {
+  const html=fs.readFileSync(path.join(__dirname,'..','founder','web','index.html'),'utf8');
+  const code=html.slice(html.indexOf('function founderSession('),html.indexOf('async function ensureFounderVault('));
+  const state={user:{uid:'owner'},credentialSession:1}, auth={currentUser:state.user};
+  const operations=[];
+  const issue=require('node:vm').runInNewContext(code+';issueSchoolLogin',{
+    state,auth,db:{},firebaseConfig:{apiKey:'fixture'},ref:(_,p)=>p,get:async()=>({val:()=>true}),
+    fetch:async(url,options)=>{
+      const method=url.split('accounts:')[1].split('?')[0]; operations.push(method);
+      if(method==='signUp') {state.credentialSession++; return {ok:true,json:async()=>({localId:'new',idToken:'new-account-only'})};}
+      assert.equal(method,'delete');assert.deepEqual(JSON.parse(options.body),{idToken:'new-account-only'});
+      return {ok:true};
+    }
+  });
+  await assert.rejects(issue('parent.a.test@edupulse.app','123456',{schoolId:'A',role:'parent'}),/session changed/i);
+  assert.deepEqual(operations,['signUp','delete']);
+});

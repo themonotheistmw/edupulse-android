@@ -26,7 +26,7 @@ function ref(path='') {
       if(next===undefined)return {committed:false};
       if(path==='founder_credential_vault_v2/founder1') data={founder_credential_vault_v2:{founder1:next}};
       else await this.set(next);
-      return {committed:true};
+      return {committed:true,snapshot:{val:()=>next}};
     }
   };
 }
@@ -49,6 +49,13 @@ vm.runInContext(fs.readFileSync('founder/web/passcode-vault.js','utf8')+';global
   assert.equal(await a.save('new','654321',{onlyIfEmpty:true}),true);
   assert.equal(await a.save('new','111111',{sameSession:()=>false}),false);
   assert.equal((await b.list()).new.passcode,'654321');
+  const ticket = await a.stageParent('example', '312658', ()=>true);
+  assert.deepEqual((await a.pendingParents()).example,'312658');
+  assert.equal(JSON.stringify(data).includes('312658'),false);
+  const reopened = await b.stageParent('example','987654',()=>true);
+  assert.equal(reopened.pin,ticket.pin);
+  await b.finishParent('example',ticket.cipher,()=>true);
+  assert.equal((await a.pendingParents()).example,undefined);
   await b.remove('new');
   await b.remove('staff1');
   assert.equal(Object.keys(await b.list()).length,0);

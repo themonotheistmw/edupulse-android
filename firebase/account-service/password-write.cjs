@@ -2,6 +2,7 @@
 
 const http = require('node:http');
 const https = require('node:https');
+const {requestReason} = require('./reset-receipt.cjs');
 
 // updateUser() also fetches the resulting profile. Only a response from the
 // password mutation itself can establish that this particular write was refused.
@@ -35,7 +36,7 @@ function sendPassword(url, token, uid, pin, operation) {
     const req = transport.request(url, {
       method:'POST', agent:false, signal:AbortSignal.timeout(10000),
       headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json',
-        'Content-Length':Buffer.byteLength(payload), 'X-Goog-Request-Reason':'edupulse-reset/' + operation}
+        'Content-Length':Buffer.byteLength(payload), 'X-Goog-Request-Reason':requestReason(operation)}
     }, res => {
       let body = '';
       res.setEncoding('utf8');

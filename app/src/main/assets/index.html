@@ -536,7 +536,6 @@
       attClass: '6th',
       attDate: todayIST(),
       attMeeting: 'Morning',
-      attDraft: {},
       diaryClass: '6th',
       diaryDate: todayIST(),
       parentDiaryDate: '',
@@ -3170,14 +3169,51 @@
       main.querySelectorAll('[data-hist]').forEach((b) => b.addEventListener('click', () => openReceiptsModal(b.dataset.hist)));
     }
 
+    function receiptIsVoided(payments, payment) {
+      return Object.values(payments || {}).some(entry => entry?.type === 'REVERSAL' &&
+        (entry.originalId === payment._key || (payment.receiptNo && entry.receiptNo === 'REV-' + payment.receiptNo)));
+    }
+
+    async function confirmPaymentReceipt(studentKey, payment, element) {
+      const user = auth.currentUser;
+      const school = state.schoolId;
+      if (!user || !school || payment?.type !== 'PAYMENT' || !element?.isConnected) return false;
+      try {
+        const path = ['schools_platform_v1', 'schools', school, 'payments', studentKey].map(encodeURIComponent).join('/');
+        const url = new URL(path + '.json', firebaseConfig.databaseURL.replace(/\/?$/, '/'));
+        url.searchParams.set('auth', await user.getIdToken());
+        const response = await fetch(url, {cache:'no-store', redirect:'error', referrerPolicy:'no-referrer'});
+        if (!response.ok) throw Error('unavailable');
+        const rows = await response.json();
+        if (auth.currentUser?.uid !== user.uid || state.schoolId !== school || !element.isConnected) return false;
+        const current = rows?.[payment._key];
+        if (current?.type === 'PAYMENT' && current.receiptNo === payment.receiptNo &&
+            current.amountPaise === payment.amountPaise && !receiptIsVoided(rows, payment)) return true;
+        showToast('This payment receipt is voided or unavailable. Reopen its history.', 'error');
+      } catch {
+        showToast('Connect to the internet to confirm this payment receipt before sharing or printing.', 'error');
+      }
+      return false;
+    }
+
+    async function confirmOpenReceipt() {
+      const item = document.querySelector('#docBody [data-payment-key]');
+      if (!item) return true;
+      const key = item.dataset.paymentKey, student = item.dataset.paymentStudent;
+      const payment = state.school.payments?.[student]?.[key];
+      return confirmPaymentReceipt(student, {...payment, _key:key}, item);
+    }
+
     function shareReceiptPngWhatsApp(stu, pay) {
+      if (!pay || pay.type !== 'PAYMENT') return showToast('This payment receipt has been voided or is not valid for sharing.', 'error');
       const canvas = document.getElementById('diaryCanvas');
       const ctx = canvas.getContext('2d');
       canvas.width = 900; canvas.height = 540;
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 900, 540);
-      ctx.fillStyle = '#047857'; ctx.fillRect(0, 0, 900, 125);
-      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px Inter, sans-serif'; ctx.fillText(state.school.name || 'School Fee Receipt', 40, 54);
-      ctx.fillStyle = '#d1fae5'; ctx.font = '16px Inter, sans-serif'; ctx.fillText('OFFICIAL FEE RECEIPT  •  ' + (pay.receiptNo || ''), 40, 90);
+      ctx.fillStyle = '#0B1F3A'; ctx.fillRect(0, 0, 900, 125);
+      ctx.fillStyle = '#D4AF37'; ctx.fillRect(0, 121, 900, 4);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px Inter, sans-serif'; ctx.fillText(state.school.name || 'School Fee Receipt', 40, 54, 820);
+      ctx.fillStyle = '#F5D77F'; ctx.font = '16px Inter, sans-serif'; ctx.fillText('OFFICIAL FEE RECEIPT  •  ' + (pay.receiptNo || ''), 40, 90);
       const amt = (Number(pay.amountPaise) || 0) / 100;
       const rows = [
         ['Receipt No', pay.receiptNo || '—'],
@@ -3186,22 +3222,22 @@
         ['Class', stu.className || '—'],
         ['Guardian', stu.guardian || '—'],
         ['Payment Mode / Notes', pay.notes || 'Fee Payment'],
-        ['Remaining Balance', formatINR(stu.feeBalance)]
+        ['Current Balance', `${formatINR(stu.feeBalance)} (as of ${todayIST()})`]
       ];
       let y = 170;
       rows.forEach(([k, v]) => {
         ctx.fillStyle = '#64748b'; ctx.font = '15px Inter, sans-serif'; ctx.fillText(k, 44, y);
-        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 16px Inter, sans-serif'; ctx.fillText(String(v), 300, y);
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 16px Inter, sans-serif'; ctx.fillText(String(v), 300, y, 550);
         y += 38;
       });
-      ctx.fillStyle = '#ecfdf5'; ctx.fillRect(36, 440, 828, 66);
-      ctx.strokeStyle = '#10b981'; ctx.strokeRect(36, 440, 828, 66);
-      ctx.fillStyle = '#065f46'; ctx.font = 'bold 22px Inter, sans-serif';
+      ctx.fillStyle = '#FFF9E8'; ctx.fillRect(36, 440, 828, 66);
+      ctx.strokeStyle = '#D4AF37'; ctx.strokeRect(36, 440, 828, 66);
+      ctx.fillStyle = '#0B1F3A'; ctx.font = 'bold 22px Inter, sans-serif';
       ctx.fillText('AMOUNT PAID: ' + formatINR(amt), 56, 482);
 
       const b64 = canvas.toDataURL('image/png').split(',')[1];
       const fname = `Receipt_${pay.receiptNo || stu.admNo || 'fee'}.png`;
-      const caption = `*${state.school.name} — Official Fee Receipt*\nReceipt: ${pay.receiptNo}\nStudent: ${stu.name} (Class ${stu.className})\nAmount Paid: ${formatINR(amt)}\nRemaining Balance: ${formatINR(stu.feeBalance)}\nDate: ${pay.paidDate || todayIST()}`;
+      const caption = `*${state.school.name} — Official Fee Receipt*\nReceipt: ${pay.receiptNo}\nStudent: ${stu.name} (Class ${stu.className})\nAmount Paid: ${formatINR(amt)}\nCurrent Balance (as of ${todayIST()}): ${formatINR(stu.feeBalance)}\nPayment Date: ${pay.paidDate || todayIST()}`;
       if (window.AndroidBridge?.shareImageToWhatsApp) {
         window.AndroidBridge.shareImageToWhatsApp(fname, b64, caption);
         return;
@@ -3213,32 +3249,72 @@
     function openReceiptsModal(stuKey) {
       const s = state.school.students?.[stuKey]; if (!s) return;
       const list = toArr(state.school.payments?.[stuKey]).reverse();
+      const isVoided = payment => receiptIsVoided(state.school.payments?.[stuKey], payment);
+      state.lastCertData = null;
       state.lastDocTitle = `Receipts_${s.admNo || stuKey}`;
-      state.lastDocText = `*${state.school.name} — Fee Receipts*\nStudent: ${s.name} (Class ${s.className})\n` + list.map((p) => `${p.receiptNo}: ${formatINR((p.amountPaise || 0) / 100)} (${p.paidDate})`).join('\n');
+      state.lastDocText = `*${state.school.name} — Fee Receipts*\nStudent: ${s.name} (Class ${s.className})\n` + list.map((p) => `${p.receiptNo} · ${isVoided(p) ? 'VOIDED' : p.type}: ${formatINR((p.type === 'REVERSAL' ? -1 : 1) * (p.amountPaise || 0) / 100)} (${p.paidDate})`).join('\n');
       document.getElementById('docBody').innerHTML = `
         <div class="text-center border-b border-slate-200 dark:border-slate-800 pb-3">
           <h3 class="text-base font-extrabold text-emerald-700 dark:text-emerald-400">${esc(state.school.name)}</h3>
           <p class="text-xs text-slate-500">Official Payment History • ${esc(s.name)} (Class ${esc(s.className)})</p>
         </div>
         <div class="divide-y divide-slate-100 dark:divide-slate-800 mt-3">
-          ${list.map((p, idx) => `
-            <div class="py-2.5 flex items-center justify-between gap-2 text-xs sm:text-sm">
-              <div><p class="font-mono font-bold">${esc(p.receiptNo)}</p><p class="text-slate-500 text-xs">${esc(p.paidDate)} ${p.notes ? '• ' + esc(p.notes) : ''}</p></div>
-              <div class="flex items-center gap-2 shrink-0">
+          ${list.map((p, idx) => {
+            const voided = p.type === 'PAYMENT' && isVoided(p);
+            return `
+            <div class="py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+              <div><p class="font-mono font-bold">${esc(p.receiptNo)}${voided ? ' · VOIDED' : ''}</p><p class="text-slate-500 text-xs">${esc(p.paidDate)} ${p.notes ? '• ' + esc(p.notes) : ''}</p></div>
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="font-extrabold ${p.type === 'REVERSAL' ? 'text-rose-600' : p.type === 'WAIVER' ? 'text-amber-600' : 'text-emerald-600'}">${p.type === 'REVERSAL' ? '-' : ''}${formatINR(Math.abs(p.amountPaise || 0) / 100)}</span>
-                ${p.type === 'PAYMENT' ? `<button type="button" data-wa-rcp="${idx}" class="px-2 py-1 rounded-lg oxford-btn text-[11px] font-bold">WA PNG</button>` : `<span class="text-[10px] font-bold uppercase text-slate-400">${esc(p.type)}</span>`}
-                ${(state.role === 'admin' || state.role === 'accountant') && p.type === 'PAYMENT' ? `<button type="button" data-void-rcp="${idx}" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600 text-[11px] font-bold">Void</button>` : ''}
+                ${p.type === 'PAYMENT' && !voided ? `<button type="button" data-print-rcp="${idx}" class="px-2 py-1 rounded-lg bg-[#D4AF37] text-[#0B1F3A] text-[11px] font-bold">Print</button><button type="button" data-wa-rcp="${idx}" class="px-2 py-1 rounded-lg oxford-btn text-[11px] font-bold">WA PNG</button>` : `<span class="text-[10px] font-bold uppercase text-slate-400">${voided ? 'Voided' : esc(p.type)}</span>`}
+                ${(state.role === 'admin' || state.role === 'accountant') && p.type === 'PAYMENT' && !voided ? `<button type="button" data-void-rcp="${idx}" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600 text-[11px] font-bold">Void</button>` : ''}
               </div>
             </div>
-          `).join('')}
+          `; }).join('')}
         </div>
       `;
+      document.getElementById('docBody').querySelectorAll('[data-print-rcp]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const pay = list[Number(b.dataset.printRcp)];
+          if (!await confirmPaymentReceipt(stuKey, pay, b)) return;
+          state.lastDocTitle = 'Receipt_' + String(pay.receiptNo || 'Fee').replace(/[^a-z0-9_-]/gi, '_');
+          const amount = formatINR(Math.abs(Number(pay.amountPaise) || 0) / 100);
+          state.lastDocText = [state.school.name, 'Fee receipt ' + pay.receiptNo, s.name, pay.paidDate, 'Amount paid: ' + amount].join('\n');
+          document.getElementById('docBody').innerHTML = `
+            <section data-payment-student="${esc(stuKey)}" data-payment-key="${esc(pay._key)}" class="bg-white text-slate-900 border-2 border-[#0B1F3A] rounded-xl p-5 space-y-4" style="border:2px solid #0B1F3A;border-radius:12px;padding:22px">
+              <header class="text-center border-b-2 border-[#D4AF37] pb-3">
+                <h2 class="font-extrabold text-lg text-[#0B1F3A]">${esc(state.school.name || 'EduPulse School')}</h2>
+                <p class="text-xs tracking-widest font-bold text-[#8B6914]">OFFICIAL FEE RECEIPT</p>
+              </header>
+              <div class="grid grid-cols-2 gap-3 text-xs">
+                <p><span class="block text-slate-500">Receipt Number</span><strong>${esc(pay.receiptNo || '—')}</strong></p>
+                <p><span class="block text-slate-500">Payment Date</span><strong>${esc(pay.paidDate || '—')}</strong></p>
+                <p><span class="block text-slate-500">Student</span><strong>${esc(s.name || '—')}</strong></p>
+                <p><span class="block text-slate-500">Class / Admission</span><strong>${esc(s.className || '—')} / ${esc(s.admNo || '—')}</strong></p>
+                <p class="col-span-2"><span class="block text-slate-500">Guardian</span><strong>${esc(s.guardian || '—')}</strong></p>
+                <p class="col-span-2"><span class="block text-slate-500">Payment Details</span>${esc(pay.notes || 'School fee payment')}</p>
+              </div>
+              <div class="rounded-xl bg-[#0B1F3A] text-[#F5D77F] p-4 flex justify-between items-center gap-3" style="background:#0B1F3A;color:#F5D77F;padding:16px;display:flex;justify-content:space-between;align-items:center;border-radius:10px;margin-top:18px">
+                <span class="text-sm font-bold">Amount Paid</span><strong class="text-lg">${esc(amount)}</strong>
+              </div>
+              <p class="text-[11px] text-slate-500 text-center">Issued by EduPulse • Keep this receipt for your records.</p>
+            </section>
+            <button id="btnBackReceipts" type="button" class="no-print mt-3 px-4 py-2.5 rounded-xl oxford-btn text-xs font-bold">Back to receipt history</button>
+          `;
+          document.getElementById('btnBackReceipts')?.addEventListener('click', () => openReceiptsModal(stuKey));
+        });
+      });
       document.getElementById('docBody').querySelectorAll('[data-wa-rcp]').forEach((b) => {
-        b.addEventListener('click', () => shareReceiptPngWhatsApp(s, list[Number(b.dataset.waRcp)]));
+        b.addEventListener('click', async () => {
+          const pay = list[Number(b.dataset.waRcp)];
+          if (!await confirmPaymentReceipt(stuKey, pay, b)) return;
+          shareReceiptPngWhatsApp(s, pay);
+        });
       });
       document.getElementById('docBody').querySelectorAll('[data-void-rcp]').forEach((b) => {
         b.addEventListener('click', () => {
           const pay = list[Number(b.dataset.voidRcp)];
+          if (!pay || isVoided(pay)) return showToast('This receipt is already voided.', 'error');
           document.getElementById('voidStuKey').value = stuKey;
           document.getElementById('voidReceiptNo').value = pay.receiptNo || '';
           document.getElementById('voidReceiptNo').dataset.originalId = pay._key;
@@ -3252,13 +3328,18 @@
       openModal('modalDoc');
     }
 
+    const attendanceDrafts = new Map();
     function renderAttendance(main) {
       if (!state._attClassInit && state.role === 'teacher') { state.attClass = getTeacherDefaultClass(state.attClass); state._attClassInit = true; }
       const access = canTeacherAccessClass(state.attClass);
       const students = toArr(state.school.students).filter((s) => s.className === state.attClass && s.status !== 'Left');
       const registerKey = state.attDate + ' ' + state.attMeeting;
+      const schoolId = state.schoolId, actor = state.user?.uid, selectedClass = state.attClass;
+      const draftKey = JSON.stringify([actor, schoolId, selectedClass, registerKey]);
+      const draft = attendanceDrafts.get(draftKey) || {marks:{}, pending:false};
+      attendanceDrafts.set(draftKey, draft);
       const savedDay = state.school.attendance?.[registerKey] || {};
-      const unmarked = students.filter(s => !state.attDraft[s._key] && !savedDay[s._key]).length;
+      const unmarked = students.filter(s => !draft.marks[s._key] && !savedDay[s._key]).length;
       const holidayToday = state.school.holidays?.[state.attDate];
       main.innerHTML = `
         <div class="space-y-3">
@@ -3273,12 +3354,12 @@
             <div class="flex gap-1.5">
               <button id="btnAllP" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Present All</button>
               <button id="btnCopyAbs" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300">Copy absentees</button>
-              <button id="btnSaveAtt" type="button" ${students.length && !unmarked && access.allowed ? '' : 'disabled'} class="px-3.5 py-2 rounded-xl text-xs font-bold ${access.allowed ? 'oxford-btn' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">Save</button>
+              <button id="btnSaveAtt" type="button" ${students.length && !unmarked && access.allowed && !draft.pending && Object.keys(draft.marks).length ? '' : 'disabled'} class="px-3.5 py-2 rounded-xl text-xs font-bold ${access.allowed ? 'oxford-btn' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">Save</button>
             </div>
           </div>
           <p role="status">${unmarked} unmarked of ${students.length} pupils</p><div class="space-y-2">
             ${students.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No active students in Class ${esc(state.attClass)}. Ask the school admin to check enrolment.</p>` : students.map((s) => {
-              const val = state.attDraft[s._key] || savedDay[s._key] || '';
+              const val = draft.marks[s._key] || savedDay[s._key] || '';
               const btn = (code, activeCls) => `<button type="button" data-att="${esc(s._key)}" data-val="${code}" class="w-9 h-9 rounded-xl text-xs font-extrabold transition ${val === code ? activeCls : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${code}</button>`;
               return `
                 <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
@@ -3297,9 +3378,9 @@
           </div>
         </div>
       `;
-      document.getElementById('attMeeting').onchange = e => { state.attMeeting = e.target.value; state.attDraft = {}; renderAttendance(main); };
-      document.getElementById('attCls')?.addEventListener('change', (e) => { state.attClass = e.target.value; state.attDraft = {}; renderAttendance(main); });
-      document.getElementById('attDt')?.addEventListener('change', (e) => { state.attDate = e.target.value || todayIST(); state.attDraft = {}; renderAttendance(main); });
+      document.getElementById('attMeeting').onchange = e => { state.attMeeting = e.target.value; renderAttendance(main); };
+      document.getElementById('attCls')?.addEventListener('change', (e) => { state.attClass = e.target.value; renderAttendance(main); });
+      document.getElementById('attDt')?.addEventListener('change', (e) => { state.attDate = e.target.value || todayIST(); renderAttendance(main); });
       main.querySelectorAll('[data-wa-abs]').forEach((b) => b.addEventListener('click', () => {
         const s = state.school.students?.[b.dataset.waAbs]; if (!s) return;
         const msg = `Dear ${s.guardian || 'Parent'}, ${s.name} (Class ${s.className}) is marked ABSENT on ${registerKey}. — ${state.school.name}`;
@@ -3308,26 +3389,43 @@
         if (phone) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
         else copyText(msg, 'No phone saved — absentee message copied for WhatsApp!');
       }));
-      main.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => { state.attDraft[b.dataset.att] = b.dataset.val; renderAttendance(main); }));
-      document.getElementById('btnAllP')?.addEventListener('click', () => { students.forEach((s) => { state.attDraft[s._key] = 'P'; }); renderAttendance(main); });
+      main.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => { draft.marks[b.dataset.att] = b.dataset.val; renderAttendance(main); }));
+      document.getElementById('btnAllP')?.addEventListener('click', () => { students.forEach((s) => { draft.marks[s._key] = 'P'; }); renderAttendance(main); });
       document.getElementById('btnSaveAtt')?.addEventListener('click', async () => {
         if (!access.allowed) { showToast(`Only ${access.assignedTo} or Principal can save Class ${state.attClass} attendance.`, 'error'); return; }
+        if (unmarked || !students.length || draft.pending || !Object.keys(draft.marks).length) return;
+        const eligible = new Set(students.map(student => student._key));
+        const edits = Object.entries(draft.marks).filter(([id]) => eligible.has(id));
+        if (!edits.length) return;
         const multiPatch = {};
-        if (unmarked || !students.length) return;
-        students.forEach((s) => {
-          const v = state.attDraft[s._key] || savedDay[s._key];
-          multiPatch[`attendance/${registerKey}/${s._key}`] = v;
-          multiPatch[`attendanceByStudent/${s._key}/${registerKey}`] = v;
-        });
+        for (const [id, mark] of edits) {
+          multiPatch[`attendance/${registerKey}/${id}`] = mark;
+          multiPatch[`attendanceByStudent/${id}/${registerKey}`] = mark;
+        }
+        const schoolRef = ref(db, `schools_platform_v1/schools/${schoolId}`);
+        const auditKey = schoolRef.child('auditLogs').push().key;
+        multiPatch['auditLogs/' + auditKey] = {actorUid:actor, role:founderWorkspace ? 'founder' : state.role,
+          action:'SAVE_ATTENDANCE', target:registerKey + '_' + selectedClass, details:{count:edits.length}, recordedAt:serverTimestamp()};
+        draft.pending = true;
+        const button = document.getElementById('btnSaveAtt');
+        button.disabled = true;
         setSyncPill('syncing');
         try {
-          await update(ref(db, `schools_platform_v1/schools/${state.schoolId}`), multiPatch);
-          await writeAudit('SAVE_ATTENDANCE', `${registerKey}_${state.attClass}`, { count: students.length });
-          showToast('Attendance synced live!');
-        } catch (err) { showToast(err.message, 'error'); }
+          await update(schoolRef, multiPatch);
+          for (const [id,mark] of edits) if (draft.marks[id] === mark) delete draft.marks[id];
+          if (state.schoolId === schoolId && state.user?.uid === actor) {
+            showToast('Attendance saved.');
+            scheduleAutoSheetSync();
+          }
+        } catch {
+          if (state.schoolId === schoolId && state.user?.uid === actor) showToast('Attendance could not be confirmed. Your selections are still here.', 'error');
+        } finally {
+          draft.pending = false;
+          if (button.isConnected && state.schoolId === schoolId && state.user?.uid === actor) renderAttendance(main);
+        }
       });
       document.getElementById('btnCopyAbs')?.addEventListener('click', () => {
-        const abs = students.filter((s) => (state.attDraft[s._key] || savedDay[s._key]) === 'A');
+        const abs = students.filter((s) => (draft.marks[s._key] || savedDay[s._key]) === 'A');
         if (!abs.length) { showToast('No absent students.', 'info'); return; }
         copyText(abs.map((s) => `Dear ${s.guardian || 'Parent'}, ${s.name} (Class ${s.className}) is ABSENT on ${registerKey}. — ${state.school.name}`).join('\n\n'), `Copied ${abs.length} WhatsApp alerts!`);
       });
@@ -4111,8 +4209,8 @@
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
             ${list.length === 0 ? `<p class="text-center text-xs text-slate-400 py-6">No payment receipts yet.</p>` : list.map((p) => `
               <div class="py-2.5 flex justify-between text-xs">
-                <div><p class="font-mono font-bold">${esc(p.receiptNo)}</p><p class="text-slate-400">${esc(p.paidDate)}</p></div>
-                <span class="font-extrabold text-emerald-600">${formatINR((p.amountPaise || 0) / 100)}</span>
+                <div><p class="font-mono font-bold">${esc(p.receiptNo)} · ${receiptIsVoided(state.school.payments?.[state.studentId], p) ? 'VOIDED' : esc(p.type || 'PAYMENT')}</p><p class="text-slate-400">${esc(p.paidDate)}</p></div>
+                <span class="font-extrabold text-emerald-600">${formatINR((p.type === 'REVERSAL' ? -1 : 1) * (p.amountPaise || 0) / 100)}</span>
               </div>
             `).join('')}
           </div>
@@ -4127,11 +4225,14 @@
       document.getElementById('btnLoginTheme').addEventListener('click', toggleTheme);
       document.getElementById('btnAppTheme').addEventListener('click', toggleTheme);
       document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.close)));
-      document.getElementById('btnCopyDoc').addEventListener('click', () => copyText(state.lastDocText, 'Copied for WhatsApp!'));
+      document.getElementById('btnCopyDoc').addEventListener('click', async () => {
+        if (await confirmOpenReceipt()) copyText(state.lastDocText, 'Copied for WhatsApp!');
+      });
       document.getElementById('btnSaveDocPng')?.addEventListener('click', () => {
         if (state.lastCertData) renderCertificatePng(state.lastCertData);
       });
-      document.getElementById('btnPrintDoc').addEventListener('click', () => {
+      document.getElementById('btnPrintDoc').addEventListener('click', async () => {
+        if (!await confirmOpenReceipt()) return;
         if (window.AndroidBridge?.printPage) { window.AndroidBridge.printPage(state.lastDocTitle); return; }
         const content = document.getElementById('docBody')?.innerHTML || '';
         const printable = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(state.lastDocTitle)}</title><style>body{font-family:Georgia,serif;padding:28px;color:#0f172a;background:#fff} table{width:100%;border-collapse:collapse} th,td{border:1px solid #cbd5e1;padding:6px;font-size:12px} .border-2{border:3px solid #0B1F3A;outline:2px solid #D4AF37;outline-offset:-8px;padding:28px;border-radius:12px}</style></head><body>${content}<script>window.onload=function(){window.print();};<\/script></body></html>`;
@@ -4460,7 +4561,7 @@
         state.user = null; clearUnsubs(); clearTimeout(appSheetTimer); diaryDrafts.clear();
         document.getElementById('sheetStatus').textContent = '';
         state.school = JSON.parse(emptySchoolState);
-        state.attDraft = {}; state._attClassInit = false; state._diaryClassInit = false;
+        attendanceDrafts.clear(); state._attClassInit = false; state._diaryClassInit = false;
         state.studentId = ''; state.schoolId = ''; state.role = null;
         document.getElementById('loginPasscode').value = '';
         document.getElementById('appShell').classList.add('hidden');
