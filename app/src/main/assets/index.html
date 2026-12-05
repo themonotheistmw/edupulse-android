@@ -2314,7 +2314,7 @@
           status.textContent = result + '. Username: ' + email;
           showToast(result + '. Username: ' + email);
         } catch (error) {
-          status.textContent = 'Could not issue this login. Verify the current PIN for an existing username, the school connection, and your account permissions.';
+          status.textContent = error?.code === 'school/setup-unconfirmed' ? error.message : 'Could not issue this login. Verify the current PIN for an existing username, the school connection, and your account permissions.';
         } finally { button.disabled = false; }
       };
       const list = main.querySelector('[data-staff-logins]');

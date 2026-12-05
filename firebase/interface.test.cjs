@@ -193,3 +193,7 @@ async function test(file,school,workspace=false){
  console.log(file+': startup and sign-in handlers passed');
 }
 (async()=>{await test('app/src/main/assets/index.html',true); await test('founder/web/index.html',false); await test('app/src/main/assets/index.html',true,true);})().catch(e=>{console.error(e);process.exitCode=1});
+
+// The recovery error must survive the School UI boundary.
+assert.match(fs.readFileSync(require('node:path').join(__dirname,'../app/src/main/assets/school-accounts.js'),'utf8'), /code:'school\/setup-unconfirmed'/);
+assert.match(fs.readFileSync(require('node:path').join(__dirname,'../app/src/main/assets/index.html'),'utf8'), /error\?\.code === 'school\/setup-unconfirmed' \? error\.message/);

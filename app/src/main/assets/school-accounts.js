@@ -29,7 +29,7 @@ async function issueSchoolAccount({firebase, config, db, issuer, schoolId, email
       const recovered = await secondary.database().ref('user_roles/' + uid).once('value').then(s => s.val()).catch(() => null);
       if (recovered?.schoolId === schoolId && recovered.role === record.role &&
           (record.role !== 'parent' || recovered.studentId === record.studentId)) return 'Already active';
-      throw Error('Login setup could not be confirmed. Keep the original PIN and retry the same account. If the PIN is unavailable, contact the Founder for verified recovery.');
+      throw Object.assign(Error('Login setup could not be confirmed. Keep the original PIN and retry the same account. If the PIN is unavailable, contact the Founder for verified recovery.'), {code:'school/setup-unconfirmed'});
     } finally {
       await proof.remove().catch(() => {});
     }

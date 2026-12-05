@@ -353,6 +353,7 @@
       userRoles: {},
       issuedPasscodes: {},
       sessionSlipPins: {},
+      credentialSession: 0,
       credentialVault: null,
       revealedUids: new Set(),
       isBulkGenerating: false,
@@ -1541,8 +1542,10 @@
         let created = 0, skipped = 0;
         const failures = [];
         const issuingUid = state.user.uid;
+        const issuingSession = state.credentialSession;
+        const sameSession = () => state.credentialSession === issuingSession && state.user?.uid === issuingUid && auth.currentUser?.uid === issuingUid;
         try {
-          for (let i = 0; i < targets.length && state.user?.uid === issuingUid; i++) {
+          for (let i = 0; i < targets.length && sameSession(); i++) {
             const s = targets[i];
             statusEl.textContent = `Creating login ${i + 1} of ${targets.length} (${s.name})...`;
             const passcode = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
@@ -1550,11 +1553,11 @@
             try {
               const newUid = await issueSchoolLogin(authEmail, passcode, { role:'parent', schoolId, studentId:s._key, admNo:String(s.admNo).trim(), assignedAt:serverTimestamp() });
               created++;
-              if (state.user?.uid === issuingUid) {
+              if (sameSession()) {
                 state.sessionSlipPins[newUid] = {passcode};
                 try {
                   await state.credentialVault.save(newUid,passcode);
-                  if (state.user?.uid === issuingUid && state.sessionSlipPins[newUid]?.passcode === passcode) {
+                  if (sameSession() && state.sessionSlipPins[newUid]?.passcode === passcode) {
                     state.issuedPasscodes[newUid] = {passcode};
                     delete state.sessionSlipPins[newUid];
                   }
@@ -1587,6 +1590,7 @@
         const stuByKey = sc?.students || {};
         const owner = state.user?.uid;
         if (!owner || auth.currentUser?.uid !== owner) return;
+        const printingSession = state.credentialSession;
         const verifiedSessionPins = {};
         // Unsaved PINs are session-only and may have changed elsewhere. Verify
         // each before printing; never persist the returned authentication token.
@@ -1600,12 +1604,12 @@
               method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:entry.passcode,returnSecureToken:true})
             });
             const identity = await response.json();
-            if (state.user?.uid !== owner || auth.currentUser?.uid !== owner) return;
+            if (state.credentialSession !== printingSession || state.user?.uid !== owner || auth.currentUser?.uid !== owner) return;
             if (response.ok && identity.localId === uid) verifiedSessionPins[uid] = entry.passcode;
             else showToast('An unsaved PIN could not be verified; it was omitted from the slips. Review or reset that login.','error');
           } catch (_) { showToast('Unsaved PIN verification unavailable. Retry when connected.','error'); }
         }
-        if (state.user?.uid !== owner || auth.currentUser?.uid !== owner) return;
+        if (state.credentialSession !== printingSession || state.user?.uid !== owner || auth.currentUser?.uid !== owner) return;
         const slips = Object.entries(state.userRoles || {})
           .map(([uid, r]) => ({ uid, ...(r || {}), pin: state.issuedPasscodes?.[uid]?.passcode || verifiedSessionPins[uid] || '' }))
           .filter((r) => r.schoolId === schoolId && r.role === 'parent' && r.pin)
@@ -2126,6 +2130,7 @@
     // Auth State Gate
     onAuthStateChanged(auth, async (user) => {
       if (user?.uid !== state.user?.uid || !user) {
+        state.credentialSession++;
         state.issuedPasscodes = {};
         state.sessionSlipPins = {};
         state.credentialVault = null;
