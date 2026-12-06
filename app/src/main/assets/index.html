@@ -4504,15 +4504,11 @@
           const payMode = document.getElementById('payMode').value || 'Cash';
           const payCat = document.getElementById('payCategory').value || 'Tuition';
           const notes = `[${payCat}${entryType === 'PAYMENT' ? ' • ' + payMode : ''}] ${document.getElementById('payNote').value.trim()}`.trim();
-          const request = feeRequest(e.target, db, { type: entryType, mode: payMode, category: payCat, amountPaise, notes });
-          const schoolId = state.schoolId, actor = state.user.uid;
-          if (!request.receiptNo) {
-            const latest = (await get(ref(db, 'schools_platform_v1/schools/' + schoolId + '/students/' + stuKey))).val();
-            if (!latest || !Number.isFinite(Number(latest.feeBalance ?? 0))) throw Error('Unable to verify the current balance.');
-            if (rupees > Number(latest.feeBalance ?? 0)) throw Error('Amount exceeds the current balance. Record only the balance due; advance credit is not yet supported.');
-          }
-          if (state.schoolId !== schoolId || state.user?.uid !== actor) return;
-          const receiptNo = await postSchoolFee(db, schoolId, stuKey, request, actor, todayIST());
+          const schoolId=state.schoolId,actor=state.user.uid;
+          const request=await feeRequest(e.target,db,{type:entryType,mode:payMode,category:payCat,amountPaise,notes},{school:schoolId,actor,student:stuKey});
+          if(state.schoolId!==schoolId||state.user?.uid!==actor)return;
+          const receiptNo=await postSchoolFee(db,schoolId,stuKey,request,actor,todayIST());
+          clearConfirmedFee(e.target,request);
           await writeAudit(entryType === 'WAIVER' ? 'RECORD_WAIVER' : 'RECORD_PAYMENT', stuKey, { receiptNo, rupees, payMode, payCat });
           closeModal('modalPay'); showToast(`${entryType === 'WAIVER' ? 'Waiver' : 'Receipt'} ${receiptNo} recorded!`);
         } catch (err) { showToast(err.message, 'error'); } finally { btn.disabled = false; }
@@ -4542,6 +4538,7 @@
 
       document.getElementById('formBillMonth').addEventListener('submit', async (e) => {
         e.preventDefault();
+        if(!state.connected){showToast('Reconnect before billing a month.','error');return;}
         const monthKey = document.getElementById('billMonthInput').value;
         if (!monthKey) return;
         if (state.school.billedMonths?.[monthKey]) {
@@ -4555,7 +4552,7 @@
           const canonical=state.school.moneySchemaVersion===2;
           const addPaise=canonical?(st.monthlyFeePaise+st.transportFeePaise):0;
           const addAmt = canonical?addPaise/100:(Number(st.monthlyFee) || 0) + (Number(st.transportFee) || 0);
-          if (addAmt <= 0) return;
+          if (!Number.isFinite(addAmt) || addAmt <= 0) return;
           const nextBal = firebase.database.ServerValue.increment(addAmt);
           patch[`students/${st._key}/feeBalance`] = nextBal;
           if(canonical){patch[`students/${st._key}/feeBalancePaise`]=firebase.database.ServerValue.increment(addPaise);patch[`students/${st._key}/lastBillingMonth`]=monthKey;}
