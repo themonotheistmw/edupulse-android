@@ -203,6 +203,14 @@ test('confirmed Auth update survives audit failure without reissuing a password'
   assert.equal(x.values.get(guard).phase,'completed'); assert.equal(x.writes(),1);
 });
 
+test('expired school entitlement denies new resets and does not change existing credentials', async () => {
+  const x=fixture();
+  x.values.set('schools_platform_v1/schools/A/licenseExpiresAt', x.args.clock()-1);
+  await assert.rejects(resetPin(x.args), {status:403});
+  assert.equal(x.writes(),0);
+  assert.deepEqual(x.values.get(vault),cipher);
+});
+
 test('authorization change before preparation preserves both the vault and password', async () => {
   const x=fixture();
   await assert.rejects(resetPin({...x.args,prepareWrite:async () => {x.values.set(enabled,false); return () => assert.fail();}}),{status:403});
