@@ -263,7 +263,12 @@ async function run() {
     const ca=env.authenticatedContext('ca').database(), cadmin=env.authenticatedContext('cadmin').database();
     const moneyPost=(details)=>ctx.postSchoolFee(ca,'C','s',details,'ca','2026-12-01');
     const firstPaise={id:'p1',type:'PAYMENT',amountPaise:10};
-    await moneyPost(firstPaise); await moneyPost({id:'p2',type:'PAYMENT',amountPaise:20});
+    const receipt=await moneyPost(firstPaise);
+    // A restarted process reconstructs the same intent without its allocated receipt number.
+    const counterBefore=(await owner.ref(cpath+'/receiptCounter').get()).val();
+    assert.equal(await moneyPost({id:'p1',type:'PAYMENT',amountPaise:10}),receipt);
+    assert.equal((await owner.ref(cpath+'/receiptCounter').get()).val(),counterBefore);
+    await moneyPost({id:'p2',type:'PAYMENT',amountPaise:20});
     const cs=()=>owner.ref(cpath+'/students/s').get().then(s=>s.val());
     assert.equal((await cs()).feeBalancePaise,0);assert.equal((await cs()).feeBalance,0);
     assert.equal((await cs()).totalPaidPaise,30);assert.equal((await cs()).totalPaid,0.3);
