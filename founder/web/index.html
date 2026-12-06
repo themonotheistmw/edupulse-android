@@ -247,7 +247,7 @@
         <input type="hidden" id="payStudentId" />
         <div>
           <label for="payAmount" class="block text-xs font-semibold text-slate-500 mb-1">Amount Received (₹) *</label>
-          <input id="payAmount" type="number" min="1" step="1" required aria-label="Amount in whole rupees" placeholder="Amount in whole rupees" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold" />
+          <input id="payAmount" type="number" min="0.01" step="0.01" required aria-label="Amount in whole rupees" placeholder="Amount in whole rupees" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold" />
         </div>
         <div>
           <label for="payNotes" class="block text-xs font-semibold text-slate-500 mb-1">Notes / Mode</label>
@@ -1208,12 +1208,12 @@
       body.querySelectorAll('[data-del-stu]').forEach((b) => b.addEventListener('click', () => {
         const key = b.dataset.delStu;
         const s = sc.students?.[key];
-        confirmAction('Remove Student', `Remove ${s?.name || key} from ${code}?`, async () => {
+        confirmAction('Mark Student as Left', `Mark ${s?.name || key} as left from ${code}? Historical receipts and records will be retained.`, async () => {
           setSyncState('syncing');
           try {
-            await remove(ref(db, `schools_platform_v1/schools/${code}/students/${key}`));
-            await writeAudit(code, 'DELETE_STUDENT', key, { name: s?.name || '' });
-            showToast('Student removed.', 'info');
+            await update(ref(db, `schools_platform_v1/schools/${code}/students/${key}`),{status:'Left',leavingReason:'Withdrawn'});
+            await writeAudit(code, 'WITHDRAW_STUDENT', key, { name: s?.name || '' });
+            showToast('Student marked as left; historical records retained.', 'info');
           } catch (err) {
             showSyncError(err.message);
           }
@@ -2433,13 +2433,13 @@
         const editKey = document.getElementById('stuEditId').value;
         const admNo = document.getElementById('stuAdmNo').value.trim();
         const duplicate = toArray(sc.students).some((s) => s._key !== editKey && String(s.admNo || '').trim().toLowerCase() === admNo.toLowerCase());
-        if (admNo && duplicate) {
+        if (!admNo || duplicate) {
           showToast('Admission number must be non-empty and unique in this school.', 'error');
           return;
         }
         const key = editKey || `stu_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         const existing = (editKey && sc.students?.[editKey]) || {};
-        const payload = {
+        let payload = {
           ...existing,
           id: key,
           admNo,
@@ -2454,10 +2454,11 @@
         setSyncState('syncing');
         try {
           const studentRef = ref(db, `schools_platform_v1/schools/${code}/students/${key}`);
+          if(sc.moneySchemaVersion===2)payload=studentMoneyFields(payload,existing,!editKey);
           if (editKey) {
             const patch = {};
             for (const [field, value] of Object.entries(payload)) {
-              if (field !== 'feeBalance' && field !== 'feeStatus' && value !== existing[field]) patch[field] = value;
+              if (!['feeBalance','feeStatus','feeBalancePaise','totalPaid','totalPaidPaise'].includes(field) && value !== existing[field]) patch[field] = value;
             }
             await update(studentRef, patch);
           } else {
@@ -2482,7 +2483,8 @@
 
         if (!state.connected) { showToast('Reconnect before collecting a fee. No payment was submitted.', 'error'); return; }
         const rupees = Number(document.getElementById('payAmount').value);
-        if (!Number.isSafeInteger(rupees * 100) || !Number.isInteger(rupees) || rupees <= 0) { showToast('Enter a positive whole-rupee amount.', 'error'); return; }
+        let amountPaise;
+        try{amountPaise=toExactPaise(rupees);if(amountPaise<=0)throw Error();}catch{showToast('Enter a positive amount with at most two decimal places.','error');return;}
         const notes = document.getElementById('payNotes').value.trim();
 
         const submit = e.currentTarget.querySelector('[type=submit]');
@@ -2490,7 +2492,7 @@
         submit.disabled = true;
         setSyncState('syncing');
         try {
-          const request = feeRequest(e.target, db, { type: 'PAYMENT', amountPaise: rupees * 100, notes });
+          const request = feeRequest(e.target, db, { type: 'PAYMENT', amountPaise, notes });
           const sameSession = founderSession(), actor = state.user.uid;
           if (!request.receiptNo) {
             const latest = (await get(ref(db, 'schools_platform_v1/schools/' + code + '/students/' + stuKey))).val();
