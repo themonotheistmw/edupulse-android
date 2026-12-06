@@ -15,7 +15,8 @@ async function test(file,school,workspace=false){
    once:async()=>{reads.push(path);return {val:()=>fixture.get(path),exists:()=>fixture.has(path)};}
  })})};
  let redirected, reloaded=false;
- const ctx=vm.createContext({document,firebase,URLSearchParams,clearTimeout,setTimeout,tailwind:{},location:{protocol:'https:',origin:'https://test.local',pathname:workspace?'/assets/workspace/index.html':'/assets/index.html',search:'?school=A',replace:url=>{redirected=url},reload:()=>{reloaded=true}},localStorage:{getItem(){}},console});ctx.window=ctx;
+ const localDrafts=new Map();
+ const ctx=vm.createContext({document,firebase,URLSearchParams,clearTimeout,setTimeout,tailwind:{},location:{protocol:'https:',origin:'https://test.local',pathname:workspace?'/assets/workspace/index.html':'/assets/index.html',search:'?school=A',replace:url=>{redirected=url},reload:()=>{reloaded=true}},localStorage:{getItem:k=>localDrafts.get(k),setItem:(k,v)=>localDrafts.set(k,v),removeItem:k=>localDrafts.delete(k),key:i=>[...localDrafts.keys()][i],get length(){return localDrafts.size;}},console});ctx.window=ctx;
  const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
  for(const js of scripts)vm.runInContext(js,ctx,{filename:file});
  assert.equal(vm.runInContext("ledgerCollection({type:'PAYMENT',amountPaise:50000})",ctx),500);
@@ -177,6 +178,8 @@ async function test(file,school,workspace=false){
   vm.runInContext("state.user={uid:'teacher'}; state.schoolId='TEST-01'; state.role='teacher'; renderDiary(testPanel)",ctx);
   ids.get('dCw').value = 'Subtract fractions'; ids.get('dCw').oninput();
   vm.runInContext("renderDiary(testPanel)",ctx);
+  assert.equal(ids.get('dCw').value,'Subtract fractions');
+  vm.runInContext('diaryDrafts.clear(); renderDiary(testPanel)',ctx);
   assert.equal(ids.get('dCw').value,'Subtract fractions');
   vm.runInContext("state.diaryClass='8th'; renderDiary(testPanel)",ctx);
   assert.equal(ids.get('dCw').value,'');
