@@ -148,6 +148,14 @@ jobs:
           test -s "$bundle"
           unzip -p "$bundle" base/assets/index.html | cmp - app/src/main/assets/index.html
           unzip -Z1 "$bundle" > "$RUNNER_TEMP/edupulse-school-bundle-entries.txt"
+          # This WebView-only app currently has no native .so files. If a future dependency adds one,
+          # require a real ELF and ZIP 16 KiB alignment audit before Play distribution.
+          if grep -E '^base/lib/.*\\.so$' "$RUNNER_TEMP/edupulse-school-bundle-entries.txt"; then
+            echo 'Native library present: 16 KiB alignment verification is required.' >&2
+            exit 1
+          fi
+          sdk=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -1)")
+          "$sdk/aapt2" dump badging app/build/outputs/apk/release/app-release-unsigned.apk | grep -F "targetSdkVersion:'34'"
           if grep '^base/assets/workspace/' "$RUNNER_TEMP/edupulse-school-bundle-entries.txt" > /dev/null; then
             echo 'Unexpected Founder workspace in School bundle' >&2
             exit 1
