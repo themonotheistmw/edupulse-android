@@ -35,6 +35,7 @@ jobs:
         run: |
           node firebase/migration-preview.test.cjs
           node --check firebase/account-service/founder-session.cjs
+          node --check firebase/account-service/founder-admin-deletion.cjs
           cmp founder/web/session-close.js firebase/account-service/session-close.js
       - name: Verify safe staff recovery tool syntax
         run: node --check tools/reconcile-school-staff.cjs
