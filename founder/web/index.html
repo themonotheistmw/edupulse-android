@@ -629,7 +629,11 @@
         if (state.activeTab === 'backups') renderActiveView();
       });
 
-      state.unsubs.push(u1, u2, u3, u4);
+      const u5 = onValue(ref(db, '.info/serverTimeOffset'), snap => {
+        licenseServerOffset = Number.isFinite(snap.val()) ? snap.val() : 0;
+        if (state.activeTab === 'schools' || state.activeTab === 'overview') renderActiveView();
+      });
+      state.unsubs.push(u1, u2, u3, u4, u5);
     }
 
     // ===================== COMPUTED STATS =====================
@@ -747,15 +751,18 @@
       if (!Number.isInteger(days) || days < 1 || days > 365) throw Error('Choose a license validity of 1–365 days.');
       return days;
     }
+    let licenseServerOffset = 0;
+    function licenseClock() { return Date.now() + licenseServerOffset; }
     async function licenseNow() {
       const snapshot = await get(ref(db, '.info/serverTimeOffset'));
       const offset = snapshot.val();
-      return Date.now() + (Number.isFinite(offset) ? offset : 0);
+      licenseServerOffset = Number.isFinite(offset) ? offset : 0;
+      return licenseClock();
     }
     function licenseLabel(school) {
       if (school.licenseExpiresAt == null) return 'Legacy — no expiry assigned';
       if (!Number.isFinite(school.licenseExpiresAt)) return 'Invalid entitlement — review required';
-      return (school.licenseExpiresAt <= Date.now() ? 'Expired ' : 'Valid until ') +
+      return (school.licenseExpiresAt <= licenseClock() ? 'Expired ' : 'Valid until ') +
         new Date(school.licenseExpiresAt).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'});
     }
     function renderSchools(root) {
