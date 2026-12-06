@@ -54,7 +54,15 @@ vm.runInContext(fs.readFileSync('founder/web/passcode-vault.js','utf8')+';global
   assert.equal(JSON.stringify(data).includes('312658'),false);
   const reopened = await b.stageParent('example','987654',()=>true);
   assert.equal(reopened.pin,ticket.pin);
-  await b.finishParent('example',ticket.cipher,()=>true);
+  const captured = await b.pendingParentCipher('example');
+  assert.equal(captured.iv,ticket.cipher.iv);
+  assert.equal(captured.data,ticket.cipher.data);
+  await b.finishParent('example',captured,()=>true);
+  assert.equal((await a.pendingParents()).example,undefined);
+  const replacement = await a.stageParent('example','987654',()=>true);
+  await b.finishParent('example',captured,()=>true);
+  assert.equal((await a.pendingParents()).example,'987654');
+  await b.finishParent('example',replacement.cipher,()=>true);
   assert.equal((await a.pendingParents()).example,undefined);
   await b.remove('new');
   await b.remove('staff1');
