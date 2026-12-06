@@ -3523,7 +3523,7 @@
             ${entries.length === 0 ? `<p class="text-xs text-slate-400 text-center py-6">No subjects logged yet.</p>` : `
               <div class="divide-y divide-slate-100 dark:divide-slate-800">
                 ${entries.map((d) => {
-                  const canDel = state.role === 'admin' || !d.postedBy || String(d.postedBy).trim().toLowerCase() === myName;
+                  const canDel = state.role === 'admin' || d.postedByUid === state.user?.uid;
                   return `
                     <div class="py-2.5 flex justify-between gap-2 text-xs">
                       <div>
@@ -3569,7 +3569,7 @@
         setSyncPill('syncing');
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${id}`), {
-            id, date: state.diaryDate, className: state.diaryClass, subject: document.getElementById('dSub').value, classwork: cw || '—', homework: hw || '—', postedBy: state.displayName || state.role
+            id, date: state.diaryDate, className: state.diaryClass, subject: document.getElementById('dSub').value, classwork: cw || '—', homework: hw || '—', postedBy: state.displayName || state.role, postedByUid: state.user.uid
           });
           diaryDrafts.delete(draftKey);
           showToast('Classwork & Homework saved live!');
