@@ -61,10 +61,10 @@ async function finishInstallation({auth,db,token,schoolId,publicKey,challenge,si
  return {installationId:k.id,customToken};
 }
 async function installationAllowed(db,caller,schoolId,clock=Date.now){
- const school=db.ref('schools_platform_v1/schools/'+schoolId);
- if((await school.child('installationEnforced').get()).val()!==true)return true;
+ const school='schools_platform_v1/schools/'+schoolId;
+ if((await db.ref(school+'/installationEnforced').get()).val()!==true)return true;
  const id=caller.edupulseInstallationId;
  if(typeof id!=='string'||!(/^[a-f0-9]{64}$/.test(id))||caller.edupulseInstallationSchool!==schoolId)return false;
- return approved((await school.child('licensedInstallations').child(id).get()).val(),clock());
+ return approved((await db.ref(school+'/licensedInstallations/'+id).get()).val(),clock());
 }
 module.exports={installationKey,approved,beginInstallation,finishInstallation,installationAllowed};
