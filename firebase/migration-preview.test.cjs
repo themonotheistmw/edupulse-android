@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {rupeesToPaise,teacherRoster,migrationPlan}=require('../founder/web/migration-preview.js');
+assert.equal(rupeesToPaise(0.29),29);
+assert.equal(rupeesToPaise(123.45),12345);
+for(const n of [NaN,-1,1.001,'12',Infinity,Number.MAX_SAFE_INTEGER])assert.throws(()=>rupeesToPaise(n));
+const school={students:{a:{name:'Fixture',admNo:'1',feeBalance:123.45,totalPaid:20,monthlyFee:10,secret:'never copy'}},payments:{a:{p:{amountPaise:2000,balanceApplied:20}}},archives:{old:{students:{a:{feeBalance:10}}}},expenses:{v:{amount:0.29}}};
+const before=JSON.stringify(school),p=migrationPlan(school);
+assert.equal(p.ready,true);assert.equal(p.patch['students/a/feeBalancePaise'],12345);assert.equal(p.patch['expenses/v/amountPaise'],29);
+assert.equal(p.patch['archives/old/students/a/feeBalancePaise'],1000);
+assert.deepEqual(p.teacherRoster.a,{admNo:'1',name:'Fixture'});
+assert.equal(JSON.stringify(school),before);
+assert.equal(migrationPlan({students:{a:{feeBalance:10,feeBalancePaise:999}}}).ready,false);
+assert.equal(migrationPlan({students:{a:{feeBalance:1.001}}}).ready,false);
+console.log('Read-only money migration and roster projection tests passed');
