@@ -28,7 +28,13 @@ function migrationPlan(school) {
   function walk(s,prefix) {
     for(const [id,row] of Object.entries(s.students||{})) {
       counts.students++;
-      for(const k of MONEY_FIELDS) convert(prefix+'students/'+id,row,k+'Paise',k);
+      for(const k of MONEY_FIELDS){
+        if(!Object.hasOwn(row,k)&&k!=='lastPaymentAmount'){
+          patch[prefix+'students/'+id+'/'+k]=0;
+          if(Object.hasOwn(row,k+'Paise')&&row[k+'Paise']!==0)errors.push({path:prefix+'students/'+id+'/'+k,reason:'missing rupee value conflicts with existing paise'});
+          else if(!Object.hasOwn(row,k+'Paise'))patch[prefix+'students/'+id+'/'+k+'Paise']=0;
+        }else convert(prefix+'students/'+id,row,k+'Paise',k);
+      }
     }
     for(const [id,bag] of Object.entries(s.payments||{}))for(const [key,row] of Object.entries(bag||{})){
       counts.payments++;
