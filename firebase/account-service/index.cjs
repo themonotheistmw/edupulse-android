@@ -6,6 +6,8 @@ const {getDatabase} = require('firebase-admin/database');
 const {resetPin} = require('./reset.cjs');
 const {closeSchoolSession} = require('./founder-session.cjs');
 const {deleteSchoolAdmin} = require('./founder-admin-deletion.cjs');
+const {onValueWritten} = require('firebase-functions/v2/database');
+const {syncTeacherRoster} = require('./teacher-roster.cjs');
 const localTest = process.env.GCLOUD_PROJECT === 'demo-edupulse' &&
   process.env.FIREBASE_DATABASE_EMULATOR_HOST === '127.0.0.1:9000' &&
   process.env.FIREBASE_AUTH_EMULATOR_HOST === '127.0.0.1:9099';
@@ -52,4 +54,10 @@ exports.deleteSchoolAdmin = onRequest({region:'asia-south1',cors:true,timeoutSec
  if(!authorization)return res.sendStatus(401);
  try{await deleteSchoolAdmin({auth:getAuth(),db:getDatabase(),token:authorization[1],requestId:req.body?.requestId});res.sendStatus(204);}
  catch(err){res.sendStatus(Number.isInteger(err.status)?err.status:503);}
+});
+
+// This database trigger must be deployed and verified before a Founder enables privacy mode.
+exports.syncTeacherRoster = onValueWritten({ref:'/schools_platform_v1/schools/{schoolId}/students/{studentId}',region:'asia-southeast1'},async event=>{
+  const schoolRef=event.data.after.ref.parent.parent;
+  await syncTeacherRoster(schoolRef,event.params.studentId);
 });
