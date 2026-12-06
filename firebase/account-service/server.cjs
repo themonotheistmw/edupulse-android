@@ -1,7 +1,7 @@
 'use strict';
 
 const express = require('express');
-const {resetSchoolPin,closeSchoolSession,deleteSchoolAdmin,beginInstallation,finishInstallation} = require('./index.cjs');
+const {resetSchoolPin,closeSchoolSession,deleteSchoolAdmin,beginInstallation,finishInstallation,migrateSchool} = require('./index.cjs');
 
 const app = express();
 app.disable('x-powered-by');
@@ -12,4 +12,5 @@ app.all('/closeSchoolSession', express.json({limit:'256kb'}), closeSchoolSession
 app.all('/deleteSchoolAdmin', express.json({limit:'4kb'}), deleteSchoolAdmin);
 app.all('/beginInstallation', express.json({limit:'4kb'}), beginInstallation);
 app.all('/finishInstallation', express.json({limit:'4kb'}), finishInstallation);
+app.all('/migrateSchool', express.json({limit:'4kb'}), migrateSchool);
 app.listen(Number(process.env.PORT || 8080), process.env.HOST || '0.0.0.0');
