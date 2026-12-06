@@ -1858,7 +1858,12 @@
           if (!sameSession()) return;
           const inserted = await state.credentialVault.save(newUid,passcode,{onlyIfEmpty:true,sameSession});
           if (!sameSession()) return;
-          if (inserted) state.issuedPasscodes[newUid] = { passcode };
+          if (!inserted) {
+            const saved = await state.credentialVault.list();
+            if (!sameSession()) return;
+            if (saved[newUid]?.passcode !== passcode) throw Error('This login has a different saved PIN. Review its vault entry before printing slips.');
+          }
+          state.issuedPasscodes[newUid] = { passcode };
           await writeAudit(schoolId, 'CREATE_LOGIN', newUid, { role, identifier: identifier || 'admin' });
           e.target.reset();
           showToast(`Login created! Ready to sign in on the School App.`);
