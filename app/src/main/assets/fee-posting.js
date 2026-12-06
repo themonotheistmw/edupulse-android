@@ -7,16 +7,6 @@ async function postSchoolFee(db, school, student, request, actor, day) {
   const reversing = request.type === 'REVERSAL';
   const entryRef = receipts.child(request.id);
   if (!Number.isSafeInteger(request.amountPaise) || request.amountPaise <= 0) throw Error('Enter a positive amount.');
-  if (!['PAYMENT','WAIVER','REVERSAL'].includes(request.type)) throw Error('Unknown fee entry type.');
-  // Reject excess amounts before allocating a receipt. The same invariant is
-  // rechecked with the current balance before every write and by database rules.
-  if (!request.receiptNo && !reversing) {
-    const current = (await studentRef.get()).val();
-    if (!current) throw Error('Student record unavailable.');
-    const balance = Number(current.feeBalance || 0);
-    if (!Number.isFinite(balance) || balance < 0) throw Error('Check the existing student fee totals.');
-    if (request.amountPaise / 100 > balance) throw Error('Amount exceeds the outstanding balance. Record only the balance due; advance credit is not supported yet.');
-  }
   if (!request.receiptNo) {
     const count = await schoolRef.child('receiptCounter').transaction(n => (Number(n) || 100) + 1);
     const prefix = request.type === 'WAIVER' ? 'WVR' : school.split('-')[0];
@@ -34,7 +24,6 @@ async function postSchoolFee(db, school, student, request, actor, day) {
     const paid = Number(current.totalPaid || 0);
     if (![before, paid].every(n => Number.isFinite(n) && n >= 0)) throw Error('Check the existing student fee totals.');
     const amount = request.amountPaise / 100;
-    if (!reversing && amount > before) throw Error('Amount exceeds the outstanding balance. Record only the balance due; advance credit is not supported yet.');
     let applied = Math.min(before, amount);
     if (reversing) {
       const all = (await receipts.get()).val() || {};
@@ -74,13 +63,4 @@ function feeRequest(form, db, details) {
     form._feeRequest = { ...details, id: db.ref().push().key };
   }
   return form._feeRequest;
-}
-
-// Excel cash totals must exclude non-cash waivers and subtract reversals.
-function cashLedgerAmount(row) {
-  const amount = Number(row.amountPaise) || 0;
-  return row.type === 'WAIVER' ? 0 : (row.type === 'REVERSAL' ? -amount : amount) / 100;
-}
-function waiverLedgerAmount(row) {
-  return row.type === 'WAIVER' ? (Number(row.amountPaise) || 0) / 100 : 0;
 }
