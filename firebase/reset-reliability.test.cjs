@@ -203,6 +203,23 @@ test('confirmed Auth update survives audit failure without reissuing a password'
   assert.equal(x.values.get(guard).phase,'completed'); assert.equal(x.writes(),1);
 });
 
+test('expiry permits settlement of a previously committed reset but not a new reset', async () => {
+  const x=fixture(), ref=x.args.db.ref;
+  let unavailable=true;
+  x.args.db.ref=path => {
+    const r=ref(path);
+    if (path.includes('/auditLogs/') && unavailable) r.update=async()=>{throw Error('offline');};
+    return r;
+  };
+  await resetPin(x.args);
+  assert.equal(x.values.get(guard).phase,'auth_committed');
+  x.values.set('schools_platform_v1/schools/A/licenseExpiresAt',x.args.clock()-1);
+  unavailable=false;
+  await assert.rejects(resetPin(x.args),{status:429});
+  assert.equal(x.values.get(guard).phase,'completed');
+  await assert.rejects(resetPin(x.args),{status:403});
+  assert.equal(x.writes(),1);
+});
 test('expired school entitlement denies new resets and does not change existing credentials', async () => {
   const x=fixture();
   x.values.set('schools_platform_v1/schools/A/licenseExpiresAt', x.args.clock()-1);
