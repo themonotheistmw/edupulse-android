@@ -18,6 +18,11 @@ async function test(file,school,workspace=false){
  const ctx=vm.createContext({document,firebase,URLSearchParams,clearTimeout,setTimeout,tailwind:{},location:{protocol:'https:',origin:'https://test.local',pathname:workspace?'/assets/workspace/index.html':'/assets/index.html',search:'?school=A',replace:url=>{redirected=url},reload:()=>{reloaded=true}},localStorage:{getItem(){}},console});ctx.window=ctx;
  const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
  for(const js of scripts)vm.runInContext(js,ctx,{filename:file});
+ assert.equal(vm.runInContext("ledgerCollection({type:'PAYMENT',amountPaise:50000})",ctx),500);
+ assert.equal(vm.runInContext("ledgerCollection({type:'REVERSAL',amountPaise:50000})",ctx),-500);
+ assert.equal(vm.runInContext("ledgerCollection({type:'WAIVER',amountPaise:2500})",ctx),0);
+ assert.equal(vm.runInContext("ledgerWaiver({type:'WAIVER',amountPaise:2500})",ctx),25);
+ assert.match(vm.runInContext("ledgerNotes({type:'WAIVER',amountPaise:2500})",ctx),/WAIVER INR 25.00/);
  if(workspace){
   vm.runInContext('renderApp=()=>{};',ctx);
   fixture.set('schools_platform_v1/schools/A/name','Test school');
