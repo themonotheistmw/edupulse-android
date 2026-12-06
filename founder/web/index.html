@@ -831,11 +831,14 @@
           const days = licenseDays(document.getElementById('newScLicenseDays').value);
           const licenseExpiresAt = Math.floor(await licenseNow() + days * 86400000);
           if (!sameSession()) return;
-          const created = await runTransaction(ref(db, `schools_platform_v1/schools/${code}`), current => current === null && sameSession() ? {
-            code, name, meta, status: 'Active', schemaVersion: 2, receiptCounter: 100, licenseExpiresAt, createdAt: serverTimestamp()
+          const schoolRef = ref(db, 'schools_platform_v1/schools/' + code);
+          const licenseChangeId = push(schoolRef.child('auditLogs')).key;
+          const created = await runTransaction(schoolRef, current => current === null && sameSession() ? {
+            code, name, meta, status: 'Active', schemaVersion: 2, receiptCounter: 100, licenseExpiresAt, licenseChangeId, createdAt: serverTimestamp(),
+            auditLogs: {[licenseChangeId]: {actorUid:state.user.uid, role:'founder', action:'SET_SCHOOL_LICENSE', target:code,
+              details:{licenseExpiresAt,days}, recordedAt:serverTimestamp()}}
           } : undefined);
           if (!created.committed) throw Error('This school code is already in use.');
-          await writeAudit(code, 'CREATE_SCHOOL', code, { name, licenseExpiresAt });
           showToast(`Created school ${code}`);
           e.target.reset();
         } catch (err) {
@@ -862,11 +865,18 @@
           const current = state.schools[code]?.licenseExpiresAt;
           if (current > expires && !window.confirm('The new date is earlier than the current expiry. Shorten this school license?')) return;
           if (!sameSession()) return;
-          const result = await runTransaction(ref(db, 'schools_platform_v1/schools/' + code + '/licenseExpiresAt'),
-            value => sameSession() && (value ?? null) === (current ?? null) ? expires : undefined);
-          if (!result.committed) throw Error('License changed. Refresh this school before retrying.');
+          const schoolRef = ref(db, 'schools_platform_v1/schools/' + code);
+          const auditKey = push(schoolRef.child('auditLogs')).key;
+          const details = {licenseExpiresAt:expires,days};
+          if (current != null) details.previousExpiresAt = current;
+          // Server validation compares the recorded previous expiry against the actual prior value.
+          // One atomic update commits both entitlement and its evidence; a stale request fails.
+          await update(schoolRef, {
+            licenseExpiresAt:expires, licenseChangeId:auditKey,
+            ['auditLogs/' + auditKey]: {actorUid:state.user.uid, role:'founder', action:'SET_SCHOOL_LICENSE',
+              target:code, details, recordedAt:serverTimestamp()}
+          });
           if (!sameSession()) return;
-          await writeAudit(code, 'SET_SCHOOL_LICENSE', code, {licenseExpiresAt:expires,days});
           if (sameSession()) showToast('License expiry saved. Pause / Activate remains independent.');
         } catch (err) { if (sameSession()) showSyncError(err.message); }
         finally { if (b.isConnected) b.disabled = false; }
