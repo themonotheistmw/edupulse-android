@@ -182,6 +182,10 @@ async function test(file,school,workspace=false){
   assert.equal(ids.get('dCw').value,'');
   vm.runInContext('renderApp=()=>{};',ctx);
   fixture.set('schools_platform_v1/schools/TEST-01/status','Active');
+  fixture.set('schools_platform_v1/schools/TEST-01/licenseExpiresAt',Date.now()-1000);
+  await authChange({uid:'test'});
+  assert.match(ids.get('loginError').textContent,/license has expired/);
+  fixture.delete('schools_platform_v1/schools/TEST-01/licenseExpiresAt');
   await authChange({uid:'test'});
   const onRole=listeners.get('user_roles/test');
   onRole({val:()=>({schoolId:'TEST-01',role:'teacher',displayName:'Renamed'})});
@@ -193,6 +197,8 @@ async function test(file,school,workspace=false){
   ids.get('founderEmail').value='founder@example.test';ids.get('founderPassword').value='testonly';
   await ids.get('formFounderLogin').events.submit({preventDefault(){}});
   assert.deepEqual(attempt,['founder@example.test','testonly']);
+  assert.equal(vm.runInContext('licenseDays(365)',ctx),365);
+  for(const n of [0,366,1.5])assert.throws(()=>vm.runInContext('licenseDays('+n+')',ctx),/validity/);
   await authChange({uid:'test'});assert.equal(signOuts,1);assert.match(ids.get('loginErrorBox').textContent,/Access denied/);
   ctx.URL=URL;
   vm.runInContext(`state.user=auth.currentUser={uid:'founder',getIdToken:async()=>'fixture'};
