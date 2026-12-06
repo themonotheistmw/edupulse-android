@@ -458,6 +458,37 @@
       return false;
     };
 
+    // Credentials must never appear in the plain-text WebView prompt dialog.
+    function requestSecret(message, minLength = 1) {
+      return new Promise(resolve => {
+        if (document.querySelector('dialog[open]')) { resolve(null); return; }
+        const dialog = document.createElement('dialog');
+        if (typeof dialog.showModal !== 'function') {
+          showToast('Update Android System WebView to enter credentials securely.', 'error');
+          resolve(null); return;
+        }
+        dialog.className = 'w-[calc(100%-2rem)] max-w-md rounded-2xl p-5 bg-white text-slate-900 shadow-xl';
+        dialog.style.maxHeight = '85vh';
+        dialog.style.overflowY = 'auto';
+        dialog.innerHTML = '<form class="space-y-4"><label class="block font-bold text-sm" for="founderSecretInput"></label><input id="founderSecretInput" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false" class="w-full p-3 rounded-xl border border-slate-400"><div class="flex justify-end gap-3"><button type="button" class="p-3 rounded-lg border" data-cancel-secret>Cancel</button><button type="submit" class="p-3 rounded-lg oxford-btn">Continue</button></div></form>';
+        const input = dialog.querySelector('input');
+        dialog.querySelector('label').textContent = message;
+        input.minLength = minLength;
+        let answer = null;
+        dialog.querySelector('form').addEventListener('submit', e => {
+          e.preventDefault();
+          answer = input.value;
+          input.value = '';
+          dialog.close();
+        });
+        dialog.querySelector('[data-cancel-secret]').addEventListener('click', () => dialog.close());
+        dialog.addEventListener('close', () => { input.value = ''; dialog.remove(); resolve(answer); }, {once:true});
+        document.body.appendChild(dialog);
+        try { dialog.showModal(); input.focus(); }
+        catch { dialog.remove(); resolve(null); }
+      });
+    }
+
     function confirmAction(title, message, cb) {
       document.getElementById('confirmTitle').textContent = title;
       document.getElementById('confirmMessage').textContent = message;
@@ -1454,8 +1485,8 @@
       const sameSession = founderSession();
       if (!sameSession()) return false;
       if (state.credentialVault) return true;
-      const phrase=window.prompt('Founder Vault passphrase (10+ characters). Keep it private; required after reopening the app:');
-      if (phrase === null) return false;
+      const phrase=await requestSecret('Founder Vault passphrase (10+ characters). Keep it private; required after reopening the app:', 10);
+      if (phrase === null || !sameSession()) return false;
       try {
         const owner=state.user?.uid;
         if (!owner) return false;
@@ -1921,6 +1952,7 @@
       });
 
       root.querySelectorAll('[data-delete-admin]').forEach((button) => button.addEventListener('click', async () => {
+        const sameSession = founderSession();
         const targetUid = button.dataset.deleteAdmin;
         const target = state.userRoles?.[targetUid];
         if (!target || target.role !== 'admin' || !target.schoolId) return showToast('Administrator no longer active. Refresh.', 'error');
@@ -1930,8 +1962,8 @@
         if (phrase !== 'DELETE') return;
         const verified = window.prompt('Type the exact administrator username to confirm: ' + email);
         if (verified !== email) return showToast('Username confirmation did not match.', 'error');
-        const password = window.prompt('Re-enter YOUR Founder password to authorize this request. This is not the administrator PIN.');
-        if (!password) return;
+        const password = await requestSecret('Re-enter YOUR Founder password to authorize this request. This is not the administrator PIN.');
+        if (!password || !sameSession() || state.userRoles?.[targetUid]?.role !== 'admin' || state.userRoles?.[targetUid]?.schoolId !== target.schoolId) return;
         button.disabled = true;
         try {
           const credential = firebase.auth.EmailAuthProvider.credential(state.user.email, password);
@@ -1979,14 +2011,29 @@
         const uid=b.dataset.savePin;
         const row=state.userRoles?.[uid];
         if (!row) { showToast('Account is no longer active.','error'); return; }
-        const pin=window.prompt('Enter the CURRENT passcode after resetting it. Saving here does not change the Firebase login password:');
-        if (pin===null) return;
-        if (pin.trim().length < 6) { showToast('Enter at least 6 characters.','error'); return; }
+        const pin=await requestSecret('Enter the CURRENT passcode. Saving here does not change the Firebase login password:', 6);
+        if (pin===null || !sameSession()) return;
+        const value = pin.trim();
+        if (value.length < 6) { showToast('Enter at least 6 characters.','error'); return; }
         try {
-          await state.credentialVault.save(uid,pin.trim(),{sameSession});
-          if (!sameSession()) return;
-          state.issuedPasscodes[uid]={passcode:pin.trim()};
+          const vault = state.credentialVault;
+          let pendingKey, pendingCipher;
+          if (row.role === 'parent') {
+            const email = row.loginEmail || buildAuthEmail('parent', row.schoolId, String(row.admNo).trim());
+            pendingKey = parentIssueKey(email);
+            pendingCipher = await vault.pendingParentCipher(pendingKey);
+            const verified = await currentSlipPins(row.schoolId, {[uid]:value}, sameSession);
+            if (!sameSession()) return;
+            if (verified[uid] !== value) throw Error('The current parent password could not be verified. Nothing was saved.');
+          }
+          if (!await vault.save(uid,value,{sameSession}) || !sameSession()) return;
+          state.issuedPasscodes[uid]={passcode:value};
           delete state.sessionSlipPins[uid];
+          if (pendingCipher) {
+            try { await vault.finishParent(pendingKey, pendingCipher, sameSession); }
+            catch { if (sameSession()) showToast('Passcode saved, but the pending login still needs review.', 'error'); return; }
+          }
+          if (!sameSession()) return;
           renderRoles(root);
           showToast('Passcode encrypted and saved for Founder viewing.');
         } catch(error) { showSyncError(error.message); }
