@@ -194,7 +194,16 @@ async function run() {
     await assertFails(teacher.ref(path).update(register('Morning')));
     await assertFails(counter.set(validCounter+1));
     await owner.ref(path+'/students').once('value'); // Founder retains recovery access.
-    await owner.ref(entitlement).set(Date.now()+86400000);
+    const previousExpiresAt=(await owner.ref(entitlement).get()).val();
+    const licenseExpiresAt=Date.now()+86400000;
+    await assertFails(owner.ref(entitlement).set(licenseExpiresAt));
+    const licensePatch=(key,previous,expires)=>({licenseExpiresAt:expires,licenseChangeId:key,
+      ['auditLogs/'+key]:{actorUid:'owner',role:'founder',action:'SET_SCHOOL_LICENSE',target:'A',
+        details:{previousExpiresAt:previous,licenseExpiresAt:expires},recordedAt:{'.sv':'timestamp'}}});
+    await assertFails(owner.ref(path).update(licensePatch('stale_license',previousExpiresAt-1,licenseExpiresAt)));
+    await owner.ref(path).update(licensePatch('license_renewal',previousExpiresAt,licenseExpiresAt));
+    assert.equal((await owner.ref(path+'/auditLogs/license_renewal/details/licenseExpiresAt').get()).val(),licenseExpiresAt);
+    await assertFails(owner.ref(path).update(licensePatch('license_renewal',licenseExpiresAt,licenseExpiresAt+1000)));
     await admin.ref(path+'/marks').once('value');
     await teacher.ref(path+'/marks').once('value');
     await owner.ref(path+'/status').set('Paused');
