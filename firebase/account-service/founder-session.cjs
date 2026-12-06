@@ -1,7 +1,7 @@
 'use strict';
 const {createHash}=require('node:crypto');
 const {prepareSessionClose,commitSessionClose,sessionFingerprintInput}=require('./session-close.js');
-const CLASSES=['Nursery','LKG','UKG','1st','2nd','3rd','4th','5th','6th','7th','8th'];
+const CLASSES=['Nursery','LKG','UKG','1st','2nd','3rd','4th','5th','6th','7th','8th','9th','10th'];
 function reject(status){return Object.assign(Error('Operation unavailable'),{status});}
 async function closeSchoolSession({auth,db,token,body,clock=Date.now}){
  const caller=await auth.verifyIdToken(token,true).catch(()=>{throw reject(401)});
