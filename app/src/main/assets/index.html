@@ -69,6 +69,7 @@
       </div>
 
       <form id="formLogin" class="p-7 space-y-4">
+        <details class="text-xs text-slate-500"><summary>Privacy and data use</summary><p>School records are used for attendance, learning, accounts and school administration. Staff location is requested for a teacher-initiated GPS check-in. Academic drafts may be retained locally for up to seven days. Optional exports and sharing can send selected records outside EduPulse. Contact your school or the Founder for access and deletion requests.</p></details>
         <div id="loginError" class="hidden rounded-xl p-3 text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800"></div>
 
         <div class="grid grid-cols-4 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
@@ -3037,14 +3038,18 @@
         `;
         document.getElementById('btnGpsPunch')?.addEventListener('click', () => {
           if (!navigator.geolocation) { showToast('GPS is not supported on this device.', 'error'); return; }
+          if(state.role!=='teacher'||!state.connected){showToast('Connect as a teacher to check in.','error');return;}
+          if(!window.confirm('Share your current precise location with your school for staff attendance? Location is collected when you initiate check-in.'))return;
+          const actor=state.user.uid, schoolId=state.schoolId, name=state.displayName||state.user.email;
           setSyncPill('syncing');
           navigator.geolocation.getCurrentPosition(async (pos) => {
+            if(state.user?.uid!==actor||state.schoolId!==schoolId)return;
             const acc = Math.round(pos.coords.accuracy || 0);
             const loc = `GPS ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)} (±${acc}m)`;
-            const id = `sc_${today}_${state.user.uid}`;
+            const id = `sc_${today}_${actor}`;
             try {
-              await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/staffCheckins/${id}`), {
-                id, uid: state.user.uid, teacher: state.displayName || state.user.email, date: today, time: timeIST(), location: loc, accuracyMeters: acc
+              await set(ref(db, `schools_platform_v1/schools/${schoolId}/staffCheckins/${id}`), {
+                id, uid: actor, teacher: name, date: today, time: timeIST(), location: loc, accuracyMeters: acc
               });
               showToast('GPS check-in saved!');
             } catch (err) { showToast(err.message, 'error'); }
@@ -3751,6 +3756,7 @@
       showToast('9:16 Classwork & Homework PNG downloaded!');
     }
 
+    const marksDrafts = new Map();
     function renderMarks(main) {
       const allStudents = toArr(state.school.students).filter((s) => s.status !== 'Left');
       const filteredStudents = allStudents.filter((s) => state.examClass === 'ALL' || s.className === state.examClass);
@@ -3760,6 +3766,12 @@
       const activeStu = state.school.students?.[state.examStuKey] || null;
       const maxMarks = getTermMax(state.examTerm);
       const saved = state.school.marks?.[state.examStuKey]?.[state.examTerm] || {};
+      const actor=state.user?.uid, schoolId=state.schoolId, student=state.examStuKey, term=state.examTerm;
+      const draftKey=JSON.stringify([actor,schoolId,student,term]);
+      const draft=marksDrafts.get(draftKey)||loadAcademicDraft('marks',draftKey,{values:{},baseline:{},pending:false});
+      marksDrafts.set(draftKey,draft);
+      const display={...saved,...draft.values};
+      const remember=(sub,value)=>{if(draft.pending)return;if(!Object.hasOwn(draft.baseline,sub))draft.baseline[sub]=saved[sub]??null;draft.values[sub]=value;saveAcademicDraft('marks',draftKey,draft);};
       const isLocked = saved._locked === true;
       const canWrite = state.role === 'admin' || !isLocked;
 
@@ -3915,13 +3927,13 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             ${SUBJECTS.map((sub) => {
-              const isAb = saved[sub] === 'AB';
+              const isAb = display[sub] === 'AB';
               return `
                 <div class="bg-white dark:bg-slate-900 rounded-xl p-3 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                   <span class="text-xs font-semibold truncate">${esc(sub)}</span>
                   <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" data-ab-sub="${esc(sub)}" ${canWrite ? '' : 'disabled'} class="px-2 py-1.5 rounded-lg text-[11px] font-extrabold ${isAb ? 'bg-rose-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">AB</button>
-                    <input type="number" min="0" max="${maxMarks}" data-mk="${esc(sub)}" value="${isAb ? '' : (saved[sub] ?? '')}" ${(canWrite && !isAb) ? '' : 'disabled'} placeholder="0-${maxMarks}" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-bold" />
+                    <input type="number" min="0" max="${maxMarks}" data-mk="${esc(sub)}" value="${isAb ? '' : (display[sub] ?? '')}" ${(canWrite && !isAb) ? '' : 'disabled'} placeholder="0-${maxMarks}" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-bold" />
                   </div>
                 </div>
               `;
@@ -3948,22 +3960,33 @@
         const nowAb = !btn.classList.contains('bg-rose-600');
         btn.className = `px-2 py-1.5 rounded-lg text-[11px] font-extrabold ${nowAb ? 'bg-rose-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`;
         if (inp) { inp.disabled = nowAb; if (nowAb) inp.value = ''; }
+        remember(sub,nowAb?'AB':null);
       }));
+      main.querySelectorAll('[data-mk]').forEach(inp=>inp.addEventListener('input',()=>remember(inp.dataset.mk,inp.value.trim()===''?null:Math.min(maxMarks,Math.max(0,Number(inp.value)||0)))));
       document.getElementById('btnSaveMarks')?.addEventListener('click', async () => {
-        if (!state.examStuKey) return;
-        const rec = { _locked: isLocked };
-        SUBJECTS.forEach((sub) => {
-          const abBtn = main.querySelector(`[data-ab-sub="${CSS.escape(sub)}"]`);
-          const inp = main.querySelector(`[data-mk="${CSS.escape(sub)}"]`);
-          if (abBtn?.classList.contains('bg-rose-600')) { rec[sub] = 'AB'; }
-          else if (inp && inp.value.trim() !== '') { rec[sub] = Math.min(maxMarks, Math.max(0, Number(inp.value) || 0)); }
-        });
-        setSyncPill('syncing');
+        if(!student||draft.pending)return;
+        if(!state.connected){showToast('Draft retained on this device. Reconnect to save marks.','error');return;}
+        const edits={...draft.values}, baseline={...draft.baseline};
+        if(!Object.keys(edits).length){showToast('No unsaved marks.');return;}
+        const same=()=>state.user?.uid===actor&&state.schoolId===schoolId;
+        draft.pending=true;
         try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/marks/${state.examStuKey}/${state.examTerm}`), rec);
-          await writeAudit('SAVE_MARKS', `${state.examStuKey}_${state.examTerm}`);
-          showToast('Marks synced live!');
-        } catch (err) { showToast(err.message, 'error'); }
+          const markRef=ref(db,`schools_platform_v1/schools/${schoolId}/marks/${student}/${term}`);
+          await get(markRef);
+          const result=await runTransaction(markRef,current=>{
+            if(!same()||(current?._locked===true&&state.role!=='admin'))return;
+            const next={...(current||{})};
+            for(const [sub,value] of Object.entries(edits)){
+              if((next[sub]??null)!==baseline[sub]&&(next[sub]??null)!==value)return;
+              if(value===null)delete next[sub];else next[sub]=value;
+            }
+            return Object.keys(next).length?next:null;
+          });
+          if(!result.committed)throw Error('Marks changed or were locked. Draft retained; review before retrying.');
+          marksDrafts.delete(draftKey);removeAcademicDraft('marks',draftKey);
+          if(same()){await writeAudit('SAVE_MARKS',student+'_'+term);showToast('Marks synced live!');}
+        }catch(err){if(same())showToast(err.message,'error');}
+        finally{draft.pending=false;if(same()&&state.examStuKey===student&&state.examTerm===term&&main.isConnected)renderMarks(main);}
       });
       document.getElementById('btnToggleLock')?.addEventListener('click', async () => {
         try {
@@ -4734,7 +4757,7 @@
         state.user = null; clearUnsubs(); clearTimeout(appSheetTimer); diaryDrafts.clear();
         document.getElementById('sheetStatus').textContent = '';
         state.school = JSON.parse(emptySchoolState);
-        attendanceDrafts.clear(); state._attClassInit = false; state._diaryClassInit = false;
+        attendanceDrafts.clear(); marksDrafts.clear(); state._attClassInit = false; state._diaryClassInit = false;
         state.studentId = ''; state.schoolId = ''; state.role = null; state.installationId=null;
         document.getElementById('loginPasscode').value = '';
         document.getElementById('appShell').classList.add('hidden');
