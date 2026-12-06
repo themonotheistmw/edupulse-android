@@ -919,7 +919,19 @@
         bind('examDatesheet', 'examDatesheet');
         bind('libraryIssues', 'libraryIssues');
       } else {
-        bind('students', 'students');
+        if (state.role === 'teacher') {
+          let stopRoster = null;
+          state.unsubs.push(() => { if(stopRoster)stopRoster(); });
+          state.unsubs.push(onValue(ref(db, base+'/teacherRosterEnabled'), snap => {
+            if(stopRoster)stopRoster();
+            state.school.students={};
+            const rosterPath=snap.val()===true?'teacherRoster':'students';
+            stopRoster=onValue(ref(db,base+'/'+rosterPath), roster => {
+              state.school.students=roster.val()||{};
+              renderApp();
+            },()=>showToast('Unable to load the class roster. Contact the school administrator.','error'));
+          }));
+        } else bind('students', 'students');
         bind('timetable', 'timetable');
         bind('attendance', 'attendance');
         if (state.role === 'admin' || state.role === 'teacher' || state.role === 'founder') bind('marks', 'marks');
@@ -927,8 +939,8 @@
         bind('examDatesheet', 'examDatesheet');
         bind('studentLeaves', 'studentLeaves');
         bind('staffLeaves', 'staffLeaves');
-        bind('staff', 'staff');
-        bind('payroll', 'payroll');
+        if (state.role === 'admin') bind('staff', 'staff');
+        if (state.role === 'admin' || state.role === 'accountant') bind('payroll', 'payroll');
         bind('libraryBooks', 'libraryBooks');
         bind('libraryIssues', 'libraryIssues');
         bind('ptmSlots', 'ptmSlots');
