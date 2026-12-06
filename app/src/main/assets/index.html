@@ -655,6 +655,19 @@
       return false;
     };
 
+    // Waivers reduce the balance but do not collect money. Preserve their amount separately.
+    function ledgerCollection(row) {
+      const amount = Number(row.amountPaise) || 0;
+      if (row.type === 'REVERSAL') return -amount / 100;
+      if (!row.type || row.type === 'PAYMENT') return amount / 100;
+      return 0;
+    }
+    function ledgerWaiver(row) { return row.type === 'WAIVER' ? (Number(row.amountPaise) || 0) / 100 : 0; }
+    function ledgerNotes(row) {
+      return row.type === 'WAIVER' ? ('WAIVER INR ' + ledgerWaiver(row).toFixed(2) + ' — ' + (row.notes || '')) :
+        row.type === 'REVERSAL' ? ('REVERSAL — ' + (row.notes || '')) : (row.notes || '');
+    }
+
     let appSheetTimer = null;
     function scheduleAutoSheetSync() {
       const cfg = state.school?.sheetsSyncConfig;
@@ -672,7 +685,7 @@
         const payments = [];
         Object.entries(state.school.payments || {}).forEach(([sk, pMap]) => {
           Object.values(pMap || {}).forEach((p) => {
-            if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, (Number(p.amountPaise) || 0) / 100, stuMap[sk]?.className || '', p.notes || '']);
+            if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, ledgerCollection(p), stuMap[sk]?.className || '', ledgerNotes(p)]);
           });
         });
         const attendance = [];
@@ -2820,15 +2833,15 @@
       XLSX.utils.book_append_sheet(wb, wsStu, 'Students & Fees');
 
       // Sheet 3: Payment Ledger
-      const payRows = [['Receipt No', 'Paid Date', 'Admission No', 'Student Name', 'Amount (INR)', 'Class', 'Mode / Notes']];
+      const payRows = [['Receipt No', 'Paid Date', 'Admission No', 'Student Name', 'Net Collections (INR)', 'Class', 'Mode / Notes', 'Entry Type', 'Waiver (INR)']];
       payments.forEach((p) => {
-        payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', (p.type === 'REVERSAL' ? -1 : 1) * (Number(p.amountPaise) || 0) / 100, p.stuClass || '', p.notes || '']);
+        payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', ledgerCollection(p), p.stuClass || '', p.notes || '', p.type || 'PAYMENT', ledgerWaiver(p)]);
       });
       if (payments.length) {
-        payRows.push(['TOTAL', '', '', { f: `COUNTA(A2:A${lastPayRow})` }, { f: `SUM(E2:E${lastPayRow})` }, '', '']);
+        payRows.push(['TOTAL', '', '', { f: `COUNTA(A2:A${lastPayRow})` }, { f: `SUM(E2:E${lastPayRow})` }, '', '', '', { f: `SUM(I2:I${lastPayRow})` }]);
       }
       const wsPay = XLSX.utils.aoa_to_sheet(payRows);
-      wsPay['!cols'] = [{ wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 24 }, { wch: 15 }, { wch: 10 }, { wch: 24 }];
+      wsPay['!cols'] = [{ wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 24 }, { wch: 22 }, { wch: 10 }, { wch: 24 }, { wch: 14 }, { wch: 16 }];
       XLSX.utils.book_append_sheet(wb, wsPay, 'Payment Ledger');
 
       // Sheet 4: Teachers & Timetable
