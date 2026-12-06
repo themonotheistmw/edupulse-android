@@ -1,10 +1,30 @@
 // Shared by the School and Founder interfaces. The rules check the old totals
 // and the receipt reference against the same atomic multi-location update.
+function toExactPaise(rupees) {
+  if(typeof rupees!=='number'||!Number.isFinite(rupees)||rupees<0)throw Error('Invalid monetary amount.');
+  const n=Math.round(rupees*100);
+  if(!Number.isSafeInteger(n)||Math.abs(rupees*100-n)>0.000001)throw Error('Amount cannot be represented exactly in paise.');
+  return n;
+}
+function studentMoneyFields(payload,existing,isNew) {
+  const next={...payload};
+  next.monthlyFeePaise=toExactPaise(next.monthlyFee??0);next.monthlyFee=next.monthlyFeePaise/100;
+  next.transportFeePaise=toExactPaise(next.transportFee??0);next.transportFee=next.transportFeePaise/100;
+  if(isNew){
+    next.feeBalancePaise=toExactPaise(next.feeBalance??0);next.feeBalance=next.feeBalancePaise/100;
+    next.totalPaidPaise=0;next.totalPaid=0;
+  }else{
+    next.feeBalancePaise=existing.feeBalancePaise;next.totalPaidPaise=existing.totalPaidPaise;
+  }
+  return next;
+}
 async function postSchoolFee(db, school, student, request, actor, day) {
   const schoolRef = db.ref('schools_platform_v1/schools/' + school);
   const studentRef = schoolRef.child('students').child(student);
   const receipts = schoolRef.child('payments').child(student);
   const reversing = request.type === 'REVERSAL';
+  const canonical=(await schoolRef.child('moneySchemaVersion').get()).val()===2;
+  if(!['PAYMENT','WAIVER','REVERSAL'].includes(request.type))throw Error('Unknown fee entry type.');
   const entryRef = receipts.child(request.id);
   if (!Number.isSafeInteger(request.amountPaise) || request.amountPaise <= 0) throw Error('Enter a positive amount.');
   if (!request.receiptNo) {
@@ -24,7 +44,9 @@ async function postSchoolFee(db, school, student, request, actor, day) {
     const paid = Number(current.totalPaid || 0);
     if (![before, paid].every(n => Number.isFinite(n) && n >= 0)) throw Error('Check the existing student fee totals.');
     const amount = request.amountPaise / 100;
-    let applied = Math.min(before, amount);
+    let applied = Math.min(before, amount), appliedPaise=request.amountPaise;
+    if(canonical&&(!Number.isSafeInteger(current.feeBalancePaise)||current.feeBalancePaise<0||!Number.isSafeInteger(current.totalPaidPaise)||current.totalPaidPaise<0))throw Error('Review the migrated account balances.');
+    if(!reversing && (canonical ? request.amountPaise>current.feeBalancePaise : amount>before))throw Error('Amount exceeds the outstanding balance.');
     if (reversing) {
       const all = (await receipts.get()).val() || {};
       const original = all[request.originalId];
@@ -33,14 +55,21 @@ async function postSchoolFee(db, school, student, request, actor, day) {
       if (Object.values(all).some(r => r.type === 'REVERSAL' && r.receiptNo === request.receiptNo)) throw Error('This receipt is already reversed.');
       if (!Number.isFinite(original.balanceApplied)) throw Error('This older receipt needs a balance review before reversal.');
       applied = original.balanceApplied;
+      if(canonical){appliedPaise=original.balanceAppliedPaise;if(!Number.isSafeInteger(appliedPaise)||appliedPaise<0)throw Error('Receipt needs a migration review.');}
     }
-    const balance = reversing ? before + applied : before - applied;
-    const total = reversing ? Math.max(0, paid - amount) : request.type === 'PAYMENT' ? paid + amount : paid;
+    const balancePaise=canonical?(reversing?current.feeBalancePaise+appliedPaise:current.feeBalancePaise-appliedPaise):null;
+    const paidPaise=canonical?(reversing?Math.max(0,current.totalPaidPaise-request.amountPaise):request.type==='PAYMENT'?current.totalPaidPaise+request.amountPaise:current.totalPaidPaise):null;
+    if(canonical&&(!Number.isSafeInteger(balancePaise)||!Number.isSafeInteger(paidPaise)||balancePaise<0||paidPaise<0))throw Error('Fee totals exceed the supported range.');
+    if(canonical)applied=appliedPaise/100;
+    const balance = canonical?balancePaise/100:reversing ? before + applied : before - applied;
+    const total = canonical?paidPaise/100:reversing ? Math.max(0, paid - amount) : request.type === 'PAYMENT' ? paid + amount : paid;
     const payment = { ...request, recordedBy: actor, paidDate: day, recordedAt: firebase.database.ServerValue.TIMESTAMP,
       previousBalance: current.feeBalance ?? null, previousPaid: current.totalPaid ?? null,
       balanceApplied: applied, balanceAfter: balance, paidAfter: total };
+    if(canonical)Object.assign(payment,{previousBalancePaise:current.feeBalancePaise,previousPaidPaise:current.totalPaidPaise,balanceAppliedPaise:appliedPaise,balanceAfterPaise:balancePaise,paidAfterPaise:paidPaise});
     const patch = { ['payments/' + student + '/' + request.id]: payment };
     const fields = { feeBalance: balance, totalPaid: total, feeStatus: balance === 0 ? 'Paid' : 'Pending', lastFeeEntry: request.id };
+    if(canonical)Object.assign(fields,{feeBalancePaise:balancePaise,totalPaidPaise:paidPaise});
     if (request.type === 'PAYMENT') Object.assign(fields, { lastPaymentAmount: amount, receiptNo: request.receiptNo, paidDate: day });
     for (const [field, value] of Object.entries(fields)) patch['students/' + student + '/' + field] = value;
     try {
