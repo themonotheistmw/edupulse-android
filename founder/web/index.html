@@ -467,7 +467,8 @@
           showToast('Update Android System WebView to enter credentials securely.', 'error');
           resolve(null); return;
         }
-        dialog.className = 'w-[calc(100%-2rem)] max-w-md rounded-2xl p-5 bg-white text-slate-900 shadow-xl';
+        dialog.className = 'max-w-md rounded-2xl p-5 bg-white text-slate-900 shadow-xl';
+        dialog.style.width = 'calc(100% - 2rem)';
         dialog.style.maxHeight = '85vh';
         dialog.style.overflowY = 'auto';
         dialog.innerHTML = '<form class="space-y-4"><label class="block font-bold text-sm" for="founderSecretInput"></label><input id="founderSecretInput" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false" class="w-full p-3 rounded-xl border border-slate-400"><div class="flex justify-end gap-3"><button type="button" class="p-3 rounded-lg border" data-cancel-secret>Cancel</button><button type="submit" class="p-3 rounded-lg oxford-btn">Continue</button></div></form>';
@@ -1968,8 +1969,11 @@
         try {
           const credential = firebase.auth.EmailAuthProvider.credential(state.user.email, password);
           await state.user.reauthenticateWithCredential(credential);
+          if (!sameSession()) return;
           const founderCheck = await get(ref(db, 'founders/' + state.user.uid));
+          if (!sameSession()) return;
           if (founderCheck.val() !== true) throw Error('Founder verification failed.');
+          if (state.userRoles?.[targetUid]?.role !== 'admin' || state.userRoles?.[targetUid]?.schoolId !== target.schoolId) throw Error('Administrator access changed. Reopen this account.');
           const requestRef = push(ref(db, 'admin_deletion_requests'));
           await set(requestRef, {founderUid:state.user.uid, schoolId:target.schoolId, targetUid, targetEmail:email, status:'pending', createdAt:serverTimestamp()});
           window.prompt('Deletion request created. Copy this request ID into your secure Cloud Shell command. The account has NOT been deleted yet:',requestRef.key);
