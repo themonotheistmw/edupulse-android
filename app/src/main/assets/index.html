@@ -2069,10 +2069,13 @@
       bindBackCampus(main);
       document.getElementById('formAddExp')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!state.connected) { showToast('Reconnect before posting an expense. Nothing has been submitted.', 'error'); return; }
+        const amountPaise = Math.round(Number(document.getElementById('expAmt').value) * 100);
+        if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) { showToast('Enter a valid positive amount.', 'error'); return; }
         const id = `exp_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/expenses/${id}`), {
-            id, category: document.getElementById('expCat').value, amount: Number(document.getElementById('expAmt').value) || 0,
+            id, category: document.getElementById('expCat').value, amount: amountPaise / 100, amountPaise, actorUid: state.user.uid,
             title: document.getElementById('expTitle').value.trim(), date: todayIST(), createdAt: Date.now()
           });
           e.target.reset(); showToast('Expense recorded!');
@@ -2214,12 +2217,14 @@
       document.getElementById('formAddLedger')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const id = `lg_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
-        const amt = Number(document.getElementById('lgAmt').value) || 0;
-        if (amt <= 0) return;
+        if (!state.connected) { showToast('Reconnect before posting a voucher. Nothing has been submitted.', 'error'); return; }
+        const amountPaise = Math.round(Number(document.getElementById('lgAmt').value) * 100);
+        if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) { showToast('Enter a valid positive amount.', 'error'); return; }
+        const amt = amountPaise / 100;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/ledgerEntries/${id}`), {
             id, kind: document.getElementById('lgKind').value, mode: document.getElementById('lgMode').value,
-            amount: amt, category: document.getElementById('lgCat').value.trim(), date: document.getElementById('lgDate').value,
+            amount: amt, amountPaise, actorUid:state.user.uid, category: document.getElementById('lgCat').value.trim(), date: document.getElementById('lgDate').value,
             title: document.getElementById('lgTitle').value.trim(), recordedBy: state.displayName || state.user.uid, createdAt: Date.now()
           });
           await writeAudit('LEDGER_ENTRY', id, { amt });
@@ -4434,6 +4439,7 @@
         e.preventDefault();
         const stuKey = document.getElementById('payStuKey').value;
         const stu = state.school.students?.[stuKey]; if (!stu) return;
+        if (!state.connected) { showToast('Reconnect before collecting a fee. No payment was submitted.', 'error'); return; }
         const rupees = Number(document.getElementById('payRupees').value);
         if (!Number.isSafeInteger(rupees * 100) || !Number.isInteger(rupees) || rupees <= 0) { showToast('Enter a positive whole-rupee amount.', 'error'); return; }
         const btn = document.getElementById('btnPaySubmit');
