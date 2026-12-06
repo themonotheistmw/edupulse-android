@@ -3392,6 +3392,36 @@
       openModal('modalDoc');
     }
 
+    // Scoped device-local academic drafts. Never store passwords or financial data.
+    const academicDraftPrefix = 'edupulse-academic-draft-v1:';
+    function loadAcademicDraft(kind, key, fallback) {
+      try {
+        const record = JSON.parse(localStorage.getItem(academicDraftPrefix + kind + ':' + key));
+        if (record && Number.isFinite(record.savedAt) && Date.now() - record.savedAt < 7 * 86400000 &&
+            record.value && typeof record.value === 'object') return {...fallback,...record.value,pending:false};
+      } catch {}
+      return fallback;
+    }
+    function saveAcademicDraft(kind, key, value) {
+      try {
+        localStorage.setItem(academicDraftPrefix + kind + ':' + key, JSON.stringify({savedAt:Date.now(),value:{...value,pending:false}}));
+        return true;
+      } catch { return false; }
+    }
+    function removeAcademicDraft(kind, key) {
+      try { localStorage.removeItem(academicDraftPrefix + kind + ':' + key); } catch {}
+    }
+    function clearAcademicDrafts(uid) {
+      if (!uid) return;
+      try {
+        for (let i=localStorage.length-1;i>=0;i--) {
+          const key=localStorage.key(i);
+          if (!key?.startsWith(academicDraftPrefix)) continue;
+          const scope=JSON.parse(key.slice(key.indexOf(':',academicDraftPrefix.length)+1));
+          if (scope[0]===uid) localStorage.removeItem(key);
+        }
+      } catch {}
+    }
     const attendanceDrafts = new Map();
     function renderAttendance(main) {
       if (!state._attClassInit && state.role === 'teacher') { state.attClass = getTeacherDefaultClass(state.attClass); state._attClassInit = true; }
@@ -3400,7 +3430,7 @@
       const registerKey = state.attDate + ' ' + state.attMeeting;
       const schoolId = state.schoolId, actor = state.user?.uid, selectedClass = state.attClass;
       const draftKey = JSON.stringify([actor, schoolId, selectedClass, registerKey]);
-      const draft = attendanceDrafts.get(draftKey) || {marks:{}, pending:false};
+      const draft = attendanceDrafts.get(draftKey) || loadAcademicDraft('attendance',draftKey,{marks:{}, pending:false});
       attendanceDrafts.set(draftKey, draft);
       const savedDay = state.school.attendance?.[registerKey] || {};
       const unmarked = students.filter(s => !draft.marks[s._key] && !savedDay[s._key]).length;
@@ -3421,7 +3451,7 @@
               <button id="btnSaveAtt" type="button" ${students.length && !unmarked && access.allowed && !draft.pending && Object.keys(draft.marks).length ? '' : 'disabled'} class="px-3.5 py-2 rounded-xl text-xs font-bold ${access.allowed ? 'oxford-btn' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">Save</button>
             </div>
           </div>
-          <p role="status">${unmarked} unmarked of ${students.length} pupils</p><div class="space-y-2">
+          <p class="text-xs text-slate-500">Unsaved attendance can be restored on this device for seven days when local storage is available. Sign out to remove drafts.</p><p role="status">${unmarked} unmarked of ${students.length} pupils</p><div class="space-y-2">
             ${students.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No active students in Class ${esc(state.attClass)}. Ask the school admin to check enrolment.</p>` : students.map((s) => {
               const val = draft.marks[s._key] || savedDay[s._key] || '';
               const btn = (code, activeCls) => `<button type="button" data-att="${esc(s._key)}" data-val="${code}" class="w-9 h-9 rounded-xl text-xs font-extrabold transition ${val === code ? activeCls : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${code}</button>`;
@@ -3453,13 +3483,14 @@
         if (phone) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
         else copyText(msg, 'No phone saved — absentee message copied for WhatsApp!');
       }));
-      main.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => { draft.marks[b.dataset.att] = b.dataset.val; renderAttendance(main); }));
-      document.getElementById('btnAllP')?.addEventListener('click', () => { students.forEach((s) => { draft.marks[s._key] = 'P'; }); renderAttendance(main); });
+      main.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => { draft.marks[b.dataset.att] = b.dataset.val; saveAcademicDraft('attendance',draftKey,draft); renderAttendance(main); }));
+      document.getElementById('btnAllP')?.addEventListener('click', () => { students.forEach((s) => { draft.marks[s._key] = 'P'; }); saveAcademicDraft('attendance',draftKey,draft); renderAttendance(main); });
       const attendanceSave = main.querySelector('#btnSaveAtt');
       if (attendanceSave) attendanceSave.dataset.attendanceDraftKey = draftKey;
       attendanceSave?.addEventListener('click', async () => {
         if (!access.allowed) { showToast(`Only ${access.assignedTo} or Principal can save Class ${state.attClass} attendance.`, 'error'); return; }
         if (unmarked || !students.length || draft.pending || !Object.keys(draft.marks).length) return;
+        if (!state.connected) { showToast('Offline: reconnect and tap Save. Your attendance draft has not been submitted.', 'info'); return; }
         const eligible = new Set(students.map(student => student._key));
         const edits = Object.entries(draft.marks).filter(([id]) => eligible.has(id));
         if (!edits.length) return;
@@ -3478,6 +3509,7 @@
         try {
           await update(schoolRef, multiPatch);
           for (const [id,mark] of edits) if (draft.marks[id] === mark) delete draft.marks[id];
+          if (Object.keys(draft.marks).length) saveAcademicDraft('attendance',draftKey,draft); else removeAcademicDraft('attendance',draftKey);
           if (state.schoolId === schoolId && state.user?.uid === actor) {
             showToast('Attendance saved.');
             scheduleAutoSheetSync();
@@ -3501,14 +3533,14 @@
     function renderDiary(main) {
       if (!state._diaryClassInit && state.role === 'teacher') { state.diaryClass = getTeacherDefaultClass(state.diaryClass); state._diaryClassInit = true; }
       const draftKey = JSON.stringify([state.user.uid,state.schoolId,state.diaryClass,state.diaryDate]);
-      const draft = diaryDrafts.get(draftKey) || { cw:'', hw:'', subject:SUBJECTS[0], pending:false };
+      const draft = diaryDrafts.get(draftKey) || loadAcademicDraft('diary',draftKey,{ cw:'', hw:'', subject:SUBJECTS[0], pending:false });
       diaryDrafts.set(draftKey,draft);
       const focused = document.activeElement;
       const cursor = ['dCw','dHw'].includes(focused?.id) ? [focused.id,focused.selectionStart,focused.selectionEnd] : null;
       const entries = toArr(state.school.diaries).filter((d) => d.className === state.diaryClass && d.date === state.diaryDate);
-      const myName = String(state.displayName || '').trim().toLowerCase();
       main.innerHTML = `
         <div class="space-y-4">
+          <p class="text-xs text-slate-500">Unsaved diary text can be restored on this device for seven days when local storage is available. Sign out to remove drafts. Reconnect before submitting.</p>
           <form id="formDiary" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3">
             <div class="grid grid-cols-3 gap-2">
               <select id="dCls" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.diaryClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
@@ -3551,9 +3583,9 @@
       cwInput.value = draft.cw;
       hwInput.value = draft.hw;
       subjectInput.value = draft.subject;
-      cwInput.oninput = () => { draft.cw = cwInput.value; };
-      hwInput.oninput = () => { draft.hw = hwInput.value; };
-      subjectInput.onchange = () => { draft.subject = subjectInput.value; };
+      cwInput.oninput = () => { draft.cw = cwInput.value; saveAcademicDraft('diary',draftKey,draft); };
+      hwInput.oninput = () => { draft.hw = hwInput.value; saveAcademicDraft('diary',draftKey,draft); };
+      subjectInput.onchange = () => { draft.subject = subjectInput.value; saveAcademicDraft('diary',draftKey,draft); };
       for (const input of [cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = draft.pending;
       if (cursor && !draft.pending) {
         const input = document.getElementById(cursor[0]);
@@ -3568,6 +3600,7 @@
         const hw = document.getElementById('dHw').value.trim();
         if (!cw && !hw) { showToast('Enter classwork or homework.', 'error'); return; }
         if (draft.pending) return;
+        if (!state.connected) { showToast('Offline: reconnect and tap Save. Your diary has not been submitted.', 'info'); return; }
         draft.pending = true;
         for (const input of [cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = true;
         const id = `d_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -3577,6 +3610,7 @@
             id, date: state.diaryDate, className: state.diaryClass, subject: document.getElementById('dSub').value, classwork: cw || '—', homework: hw || '—', postedBy: state.displayName || state.role, postedByUid: state.user.uid
           });
           diaryDrafts.delete(draftKey);
+          removeAcademicDraft('diary',draftKey);
           showToast('Classwork & Homework saved live!');
         } catch (err) { showToast(err.message, 'error'); }
         finally {
@@ -4632,6 +4666,7 @@
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         if (founderWorkspace) { location.replace('../index.html'); return; }
+        clearAcademicDrafts(state.user?.uid);
         state.user = null; clearUnsubs(); clearTimeout(appSheetTimer); diaryDrafts.clear();
         document.getElementById('sheetStatus').textContent = '';
         state.school = JSON.parse(emptySchoolState);
