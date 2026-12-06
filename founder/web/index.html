@@ -742,6 +742,22 @@
       });
     }
 
+    function licenseDays(value) {
+      const days = Number(value);
+      if (!Number.isInteger(days) || days < 1 || days > 365) throw Error('Choose a license validity of 1–365 days.');
+      return days;
+    }
+    async function licenseNow() {
+      const snapshot = await get(ref(db, '.info/serverTimeOffset'));
+      const offset = snapshot.val();
+      return Date.now() + (Number.isFinite(offset) ? offset : 0);
+    }
+    function licenseLabel(school) {
+      if (school.licenseExpiresAt == null) return 'Legacy — no expiry assigned';
+      if (!Number.isFinite(school.licenseExpiresAt)) return 'Invalid entitlement — review required';
+      return (school.licenseExpiresAt <= Date.now() ? 'Expired ' : 'Valid until ') +
+        new Date(school.licenseExpiresAt).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'});
+    }
     function renderSchools(root) {
       const schoolList = Object.entries(state.schools).map(([code, sc]) => ({ ...sc, code }));
       root.innerHTML = `
@@ -755,7 +771,8 @@
               <input id="newScCode" type="text" required aria-label="School Code" placeholder="School Code" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm uppercase font-mono" />
               <input id="newScName" type="text" required aria-label="School Full Name" placeholder="School Full Name" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
               <input id="newScMeta" type="text" required aria-label="Location &amp; Academic Session" placeholder="Location &amp; Academic Session" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <button type="submit" class="px-4 py-2.5 rounded-xl oxford-btn text-sm font-semibold">+ Create School</button>
+              <label class="text-xs font-semibold">License validity (days)<input id="newScLicenseDays" type="number" min="1" max="365" step="1" value="365" required class="block w-full px-3 py-2 rounded-xl border border-slate-300 dark:bg-slate-800" /></label>
+               <button type="submit" class="px-4 py-2.5 rounded-xl oxford-btn text-sm font-semibold">+ Create School</button>
             </form>
           </div>
 
@@ -779,10 +796,11 @@
                         <td class="py-3 px-4 font-mono text-xs font-bold text-emerald-600">${esc(s.code)}</td>
                         <td class="py-3 px-4"><div class="font-semibold">${esc(s.name)}</div><div class="text-xs text-slate-500">${esc(s.meta || '')}</div></td>
                         <td class="py-3 px-4 font-semibold">${toArray(s.students).length}</td>
-                        <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${active ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${active ? 'Active' : 'Paused'}</span></td>
+                        <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${active ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${active ? 'Active' : 'Paused'}</span><div class="text-xs mt-1 text-slate-500">${esc(licenseLabel(s))}</div></td>
                         <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
                           <button type="button" data-open-sc="${esc(s.code)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold oxford-btn">Manage</button>
-                          <button type="button" data-toggle-sc="${esc(s.code)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">${active ? 'Pause' : 'Activate'}</button>
+                          <button type="button" data-license-sc="${esc(s.code)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold oxford-btn">Set / renew license</button>
+                           <button type="button" data-toggle-sc="${esc(s.code)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">${active ? 'Pause' : 'Activate'}</button>
                         </td>
                       </tr>
                     `;
@@ -802,11 +820,15 @@
         if (!code || state.schools[code]) { showToast('Enter a unique school code.', 'error'); return; }
         setSyncState('syncing');
         try {
-          const created = await runTransaction(ref(db, `schools_platform_v1/schools/${code}`), current => current === null ? {
-            code, name, meta, status: 'Active', schemaVersion: 2, receiptCounter: 100, createdAt: serverTimestamp()
+          const sameSession = founderSession();
+          const days = licenseDays(document.getElementById('newScLicenseDays').value);
+          const licenseExpiresAt = Math.floor(await licenseNow() + days * 86400000);
+          if (!sameSession()) return;
+          const created = await runTransaction(ref(db, `schools_platform_v1/schools/${code}`), current => current === null && sameSession() ? {
+            code, name, meta, status: 'Active', schemaVersion: 2, receiptCounter: 100, licenseExpiresAt, createdAt: serverTimestamp()
           } : undefined);
           if (!created.committed) throw Error('This school code is already in use.');
-          await writeAudit(code, 'CREATE_SCHOOL', code, { name });
+          await writeAudit(code, 'CREATE_SCHOOL', code, { name, licenseExpiresAt });
           showToast(`Created school ${code}`);
           e.target.reset();
         } catch (err) {
@@ -818,6 +840,29 @@
         state.selectedSchoolCode = b.dataset.openSc;
         state.activeTab = 'inspector';
         renderActiveView();
+      }));
+
+      root.querySelectorAll('[data-license-sc]').forEach(b => b.addEventListener('click', async () => {
+        const sameSession = founderSession(), code = b.dataset.licenseSc;
+        if (!sameSession() || !state.schools[code]) return;
+        const entered = window.prompt('Set license validity from today for ' + code + ' (1–365 days). This replaces the existing expiry; manual Pause remains independent.', '365');
+        if (entered == null || !sameSession()) return;
+        b.disabled = true;
+        try {
+          const days = licenseDays(entered);
+          const expires = Math.floor(await licenseNow() + days * 86400000);
+          if (!sameSession()) return;
+          const current = state.schools[code]?.licenseExpiresAt;
+          if (current > expires && !window.confirm('The new date is earlier than the current expiry. Shorten this school license?')) return;
+          if (!sameSession()) return;
+          const result = await runTransaction(ref(db, 'schools_platform_v1/schools/' + code + '/licenseExpiresAt'),
+            value => sameSession() && (value ?? null) === (current ?? null) ? expires : undefined);
+          if (!result.committed) throw Error('License changed. Refresh this school before retrying.');
+          if (!sameSession()) return;
+          await writeAudit(code, 'SET_SCHOOL_LICENSE', code, {licenseExpiresAt:expires,days});
+          if (sameSession()) showToast('License expiry saved. Pause / Activate remains independent.');
+        } catch (err) { if (sameSession()) showSyncError(err.message); }
+        finally { if (b.isConnected) b.disabled = false; }
       }));
 
       root.querySelectorAll('[data-toggle-sc]').forEach((b) => b.addEventListener('click', async () => {
