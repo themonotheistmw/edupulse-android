@@ -64,6 +64,8 @@ if(checks<2)throw Error('Receipt was not rechecked at export');
 closeModal('modalDoc');
 state.role='parent'; renderParentFees(main);
 if(!main.textContent.includes('VOIDED') || !main.textContent.includes('REVERSAL'))throw Error('Parent fee history omits the reversal');
+const reversalLabel=Array.from(main.querySelectorAll('p')).find(p=>p.textContent.includes('REV-TEST-1') && p.textContent.includes('REVERSAL'));
+if(!reversalLabel || reversalLabel.parentElement.parentElement.querySelector('span')?.textContent.trim()!==formatINR(-100))throw Error('Parent fee reversal amount is not negative');
 state.role='admin';state.attClass='8th';state.attDate='2026-12-01';
 state.school.students.t={name:'Second pupil',className:'8th'};
 const writes=[];firebase.database.ServerValue={TIMESTAMP:1};
