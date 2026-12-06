@@ -231,8 +231,8 @@ async function test(file,school,workspace=false){
   const late=check('A',pins,same);
   await waiting; vm.runInContext('state.credentialSession++',ctx); finish();
   assert.deepEqual({...await late},{});
-  ctx.fetch=async()=>({ok:false});
-  await assert.rejects(check('A',pins,vm.runInContext('founderSession()',ctx)));
+  ctx.fetch=async()=>({ok:false,json:async()=>({})});
+  await assert.rejects(check('A',pins,vm.runInContext('founderSession()',ctx)), /Current PIN information is unavailable\./);
 
  }
  console.log(file+': startup and sign-in handlers passed');
