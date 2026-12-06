@@ -7,6 +7,7 @@ const {preparePasswordWrite} = require('./password-write.cjs');
 const {guardedBatch} = require('./reset-batch.cjs');
 const heldTime = Date.UTC(9999, 0, 1);
 const {lookupResetReceipt} = require('./reset-receipt.cjs');
+const {installationAllowed} = require('./installation-license.cjs');
 const cooldown = 60000;
 const serverTimestamp = {'.sv':'timestamp'};
 const credentialErrors = new Set(['auth/argument-error','auth/invalid-id-token','auth/id-token-expired','auth/id-token-revoked','auth/user-disabled','auth/user-not-found']);
@@ -55,6 +56,7 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
       const student = await read('schools_platform_v1/schools/'+schoolId+'/students/'+target.studentId);
       if (!student || student.status === 'Left' || slug(student.admNo) !== identifier) throw rejected(403);
     }
+    if(!allowExpired && founder!==true && !(await installationAllowed(db,caller,schoolId,clock)))throw rejected(403);
     return founder === true ? 'founder' : 'admin';
   };
   // A freshly authenticated Founder may finish an existing operation for its
