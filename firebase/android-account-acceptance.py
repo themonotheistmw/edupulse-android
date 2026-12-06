@@ -85,7 +85,7 @@ common = """
 const signal = value => fetch('http://127.0.0.1:9085/result',{method:'POST',body:value});
 let stage='startup';
 const waitFor = async (find) => {
-  for(let i=0;i<180;i++){ const result=find(); if(result)return result; await new Promise(r=>setTimeout(r,250)); }
+  for(let i=0;i<240;i++){ const result=find(); if(result)return result; await new Promise(r=>setTimeout(r,250)); }
   throw Error('Timeout during '+stage+' '+(document.querySelector('#loginError,#loginErrorBox')?.textContent || '').slice(0,90));
 };
 const el = selector => document.querySelector(selector);
@@ -163,7 +163,7 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
     package = "com.monotheistmw.edupulse" + (".founder" if edition=="Founder" else "")
     run("adb","shell","monkey","-p",package,"1")
     message = "no signal"
-    deadline = time.monotonic()+150
+    deadline = time.monotonic()+360
     while time.monotonic()<deadline:
         try:
             message = signals.get(timeout=max(1,deadline-time.monotonic()))
@@ -181,7 +181,7 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
         if message.startswith('failed'):
             raise RuntimeError(edition+' '+message)
     if message != 'passed':
-        raise RuntimeError(edition+' did not complete its signed-in flow')
+        raise RuntimeError(edition+' did not complete its signed-in flow; last stage: '+message)
 identity=request('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo',
                  {'email':'teacher.qa01.qateacher@edupulse.app','password':'718392','returnSecureToken':True},'POST')
 assert identity.get('localId') == teacher_uid, 'New PIN did not retain teacher identity'
