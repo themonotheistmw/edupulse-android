@@ -33,6 +33,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
@@ -77,6 +79,7 @@ public class MainActivity extends Activity {
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
     private long lastBackPressTime = 0L;
+    private OnBackInvokedCallback backCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -117,6 +120,11 @@ public class MainActivity extends Activity {
                 .build();
 
         initWebView();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backCallback = this::handleAppBack;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+        }
         cleanupOldSharedFiles();
     }
 
@@ -324,13 +332,19 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (webView == null) {
-            super.onBackPressed();
+        handleAppBack();
+    }
+
+    private void handleAppBack() {
+        final WebView activeView = webView;
+        if (activeView == null) {
+            exitApp();
             return;
         }
-        webView.evaluateJavascript(
+        activeView.evaluateJavascript(
                 "(function(){ return (typeof window.handleAndroidBack === 'function' && window.handleAndroidBack()) ? true : false; })()",
                 value -> {
+                    if (isFinishing() || isDestroyed() || activeView != webView) return;
                     if ("true".equals(value)) {
                         return;
                     }
@@ -340,13 +354,22 @@ public class MainActivity extends Activity {
                     }
                     long now = System.currentTimeMillis();
                     if (now - lastBackPressTime < 2000L) {
-                        MainActivity.super.onBackPressed();
+                        exitApp();
                     } else {
                         lastBackPressTime = now;
                         Toast.makeText(MainActivity.this, "Press back again to exit EduPulse", Toast.LENGTH_SHORT).show();
                     }
                 }
         );
+    }
+
+    private void exitApp() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (isTaskRoot()) moveTaskToBack(true);
+            else finishAfterTransition();
+        } else {
+            super.onBackPressed();
+        }
     }
 
     @Override
@@ -363,6 +386,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backCallback != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+            backCallback = null;
+        }
         if (pendingGeoCallback != null) {
             pendingGeoCallback.invoke(pendingGeoOrigin, false, false);
             pendingGeoCallback = null;
