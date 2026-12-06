@@ -12,7 +12,7 @@ async function run() {
   const path = 'schools_platform_v1/schools/A';
   try {
     await env.withSecurityRulesDisabled(async c => c.database().ref().set({
-      founders:{owner:true},user_roles:{admin:{schoolId:'A',role:'admin'},teacher:{schoolId:'A',role:'teacher'},other:{schoolId:'A',role:'teacher'},a:{schoolId:'A',role:'accountant'},b:{schoolId:'B',role:'accountant'},p:{schoolId:'A',role:'parent',studentId:'s'}},
+      founders:{owner:true},user_roles:{admin:{schoolId:'A',role:'admin'},teacher:{schoolId:'A',role:'teacher'},other:{schoolId:'A',role:'teacher'},a:{schoolId:'A',role:'accountant'},b:{schoolId:'B',role:'accountant'},foreignAdmin:{schoolId:'B',role:'admin'},foreignTeacher:{schoolId:'B',role:'teacher'},p:{schoolId:'A',role:'parent',studentId:'s'}},
       schools_platform_v1:{schools:{A:{status:'Active',students:{s:{name:'Example',className:'8th',feeBalance:100,totalPaid:0},t:{name:'Second'}}}}},
       founder_passcode_vault:{fixture:true}
     }));
@@ -77,6 +77,7 @@ async function run() {
     await owner.ref(path+'/marks').once('value');
     await assertFails(acct.ref(path+'/marks').once('value'));
     await assertFails(env.authenticatedContext('b').database().ref(path+'/marks').once('value'));
+    for (const uid of ['foreignAdmin','foreignTeacher']) await assertFails(env.authenticatedContext(uid).database().ref(path+'/marks').once('value'));
     const parentMarks = env.authenticatedContext('p').database().ref(path+'/marks');
     await assertFails(parentMarks.once('value'));
     await parentMarks.child('s').once('value');
@@ -171,6 +172,7 @@ async function run() {
       ['admissions/'+leadKey+'/status']:'Admitted',
       ['admissions/'+leadKey+'/admittedStudentId']:linked
     };
+    await assertFails(admin.ref(path+'/admissions/'+leadKey).update({status:'Admitted'}));
     await assertFails(admin.ref(path+'/admissions/'+leadKey).update({status:'Admitted',admittedStudentId:linked}));
     await admin.ref(path).update(conversion);
     assert.equal((await admin.ref(path+'/admissions/'+leadKey+'/admittedStudentId').once('value')).val(),linked);
@@ -178,6 +180,9 @@ async function run() {
     assert.equal((await admin.ref(path+'/students/'+linked+'/name').once('value')).val(),'Synthetic pupil');
     // Existing schools without a license field stay operational until the Founder opts in.
     const entitlement=path+'/licenseExpiresAt';
+    const counter=acct.ref(path+'/receiptCounter');
+    const validCounter=(await owner.ref(path+'/receiptCounter').get()).val()+1;
+    await counter.set(validCounter);
     await admin.ref(path+'/marks').once('value');
     await assertFails(admin.ref(entitlement).set(Date.now()+86400000));
     await assertFails(env.authenticatedContext('b').database().ref(entitlement).once('value'));
@@ -187,13 +192,13 @@ async function run() {
     assert((await admin.ref(entitlement).once('value')).val()<Date.now());
     await assertFails(admin.ref(path+'/marks').once('value'));
     await assertFails(teacher.ref(path).update(register('Morning')));
-    await assertFails(acct.ref(path+'/receiptCounter').set(200));
+    await assertFails(counter.set(validCounter+1));
     await owner.ref(path+'/students').once('value'); // Founder retains recovery access.
     await owner.ref(entitlement).set(Date.now()+86400000);
     await admin.ref(path+'/marks').once('value');
     await teacher.ref(path+'/marks').once('value');
     await owner.ref(path+'/status').set('Paused');
-    await assertFails(acct.ref(path+'/receiptCounter').set(200));
+    await assertFails(counter.set(validCounter+1));
     await assertFails(teacher.ref(path).update(register('Morning')));
     await assertFails(admin.ref(path+'/marks').once('value'));
     await assertFails(teacher.ref(path+'/marks').once('value'));
