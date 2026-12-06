@@ -2052,8 +2052,13 @@
           if (state.userRoles?.[targetUid]?.role !== 'admin' || state.userRoles?.[targetUid]?.schoolId !== target.schoolId) throw Error('Administrator access changed. Reopen this account.');
           const requestRef = push(ref(db, 'admin_deletion_requests'));
           await set(requestRef, {founderUid:state.user.uid, schoolId:target.schoolId, targetUid, targetEmail:email, status:'pending', createdAt:serverTimestamp()});
-          window.prompt('Deletion request created. Copy this request ID into your secure Cloud Shell command. The account has NOT been deleted yet:',requestRef.key);
-          showToast('Request saved. Complete the verified deletion in Cloud Shell.');
+          if(!sameSession())return;
+          const token=await state.user.getIdToken(true);
+          if(!sameSession())return;
+          const result=await fetch('https://edupulse-pin-reset.onrender.com/deleteSchoolAdmin',{method:'POST',
+            headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({requestId:requestRef.key})});
+          if(!result.ok)throw Error('Deletion was not confirmed. Check request '+requestRef.key+' before retrying.');
+          if(sameSession())showToast('Administrator login deleted. School records retained.');
         } catch(error) { showToast('Deletion request failed: '+error.message,'error'); }
         finally { button.disabled = false; }
       }));
