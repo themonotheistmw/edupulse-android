@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# A new repair commit supersedes obsolete PR checks; never cancel a release push.
+concurrency:
+  group: edupulse-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   firebase-tests:
     runs-on: ubuntu-latest
