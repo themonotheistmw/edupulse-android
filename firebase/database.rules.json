@@ -228,6 +228,9 @@
           },
           "admissions": {
             ".read": "auth != null && root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused' && (root.child('user_roles').child(auth.uid).child('role').val() === 'admin')",
+            "$admissionId": {
+              ".validate": "!newData.child('admittedStudentId').exists() || (data.exists() && data.child('status').val() !== 'Admitted' && data.child('status').val() !== 'Closed' && newData.child('status').val() === 'Admitted' && newData.child('admittedStudentId').val() === 'lead_' + $admissionId && !root.child('schools_platform_v1/schools').child($schoolId).child('students').child('lead_' + $admissionId).exists() && newData.parent().parent().child('students').child('lead_' + $admissionId).child('sourceAdmissionId').val() === $admissionId)"
+            },
             ".write": "auth != null && root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused' && (root.child('user_roles').child(auth.uid).child('role').val() === 'admin')"
           },
           "gatePasses": {
