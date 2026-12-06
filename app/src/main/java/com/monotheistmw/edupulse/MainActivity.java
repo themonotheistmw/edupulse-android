@@ -39,6 +39,7 @@ import android.window.OnBackInvokedDispatcher;
 import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -58,6 +59,23 @@ public class MainActivity extends Activity {
     private static final String SDK_BASE = "https://www.gstatic.com/firebasejs/10.12.2/";
     private static final Set<String> BUNDLED_SDK_FILES = new HashSet<>(Arrays.asList(
             "firebase-app-compat.js", "firebase-auth-compat.js", "firebase-database-compat.js"));
+    private static String bundledUiAsset(String url) {
+        switch (url) {
+            case "https://cdn.tailwindcss.com/3.4.17": return "ui-vendor/tailwind-3.4.17.js";
+            case "https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js": return "ui-vendor/lucide-0.460.0.js";
+            case "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js": return "ui-vendor/xlsx-0.20.3.js";
+            default: return null;
+        }
+    }
+    private WebResourceResponse localScript(String path) {
+        try {
+            return new WebResourceResponse("application/javascript", "UTF-8", getAssets().open(path));
+        } catch (IOException missing) {
+            // Never silently fetch executable code from a CDN if the packaged asset is absent.
+            return new WebResourceResponse("text/plain", "UTF-8", 503, "Bundled asset missing",
+                    java.util.Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+        }
+    }
     private static final String START_URL = ASSET_ORIGIN + "/assets/index.html";
 
     private static final Set<String> ALLOWED_EXTERNAL_SCHEMES = new HashSet<>(Arrays.asList(
@@ -158,14 +176,11 @@ public class MainActivity extends Activity {
                 if (url.startsWith(SDK_BASE)) {
                     String name = url.substring(SDK_BASE.length());
                     if (BUNDLED_SDK_FILES.contains(name)) {
-                        try {
-                            return new WebResourceResponse("application/javascript", "UTF-8",
-                                    getAssets().open("firebase-sdk/" + name));
-                        } catch (IOException missing) {
-                            return null;
-                        }
+                        return localScript("firebase-sdk/" + name);
                     }
                 }
+                String uiAsset = bundledUiAsset(url);
+                if (uiAsset != null) return localScript(uiAsset);
                 return assetLoader.shouldInterceptRequest(request.getUrl());
             }
 
