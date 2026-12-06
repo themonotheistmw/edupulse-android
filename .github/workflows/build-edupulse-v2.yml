@@ -31,6 +31,11 @@ jobs:
         run: node firebase/interface.test.cjs
       - name: Exercise reset failure, SDK and concurrency guardrails
         run: node --test firebase/reset-reliability.test.cjs firebase/bundled-auth-regression.test.cjs
+      - name: Check migration planner and Founder service
+        run: |
+          node firebase/migration-preview.test.cjs
+          node --check firebase/account-service/founder-session.cjs
+          cmp founder/web/session-close.js firebase/account-service/session-close.js
       - name: Verify safe staff recovery tool syntax
         run: node --check tools/reconcile-school-staff.cjs
       - name: Verify public APK update notification
