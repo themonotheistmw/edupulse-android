@@ -78,6 +78,16 @@ async function run() {
     await assertFails(acct.ref(path+'/marks').once('value'));
     await assertFails(env.authenticatedContext('b').database().ref(path+'/marks').once('value'));
     for (const uid of ['foreignAdmin','foreignTeacher']) await assertFails(env.authenticatedContext(uid).database().ref(path+'/marks').once('value'));
+    for(const module of ['expenses','ledgerEntries']) {
+      const entry=acct.ref(path+'/'+module+'/fixture');
+      const record={id:'fixture',amount:25,amountPaise:2500,actorUid:'a',title:'Synthetic voucher',kind:'DEBIT'};
+      await entry.set(record);
+      await assertFails(entry.update({amount:30,amountPaise:3000}));
+      await assertFails(entry.remove());
+      await assertFails(admin.ref(path+'/'+module+'/fixture').remove());
+      await assertFails(teacher.ref(path+'/'+module).once('value'));
+      await assertFails(acct.ref(path+'/'+module+'/bad').set({...record,id:'bad',amountPaise:1}));
+    }
     const parentMarks = env.authenticatedContext('p').database().ref(path+'/marks');
     await assertFails(parentMarks.once('value'));
     await parentMarks.child('s').once('value');
