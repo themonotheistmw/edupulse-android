@@ -25,7 +25,7 @@
 
     <application
         android:allowBackup="false"
-        android:enableOnBackInvokedCallback="false"
+        android:enableOnBackInvokedCallback="true"
         android:icon="${launcherIcon}"
         android:roundIcon="${launcherIcon}"
         android:label="${launcherLabel}"
@@ -46,6 +46,7 @@
         <activity
             android:name="com.monotheistmw.edupulse.MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
