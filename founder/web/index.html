@@ -527,6 +527,19 @@
       }, 2500));
     }
 
+    // Waivers reduce the balance but do not collect money. Preserve their amount separately.
+    function ledgerCollection(row) {
+      const amount = Number(row.amountPaise) || 0;
+      if (row.type === 'REVERSAL') return -amount / 100;
+      if (!row.type || row.type === 'PAYMENT') return amount / 100;
+      return 0;
+    }
+    function ledgerWaiver(row) { return row.type === 'WAIVER' ? (Number(row.amountPaise) || 0) / 100 : 0; }
+    function ledgerNotes(row) {
+      return row.type === 'WAIVER' ? ('WAIVER INR ' + ledgerWaiver(row).toFixed(2) + ' — ' + (row.notes || '')) :
+        row.type === 'REVERSAL' ? ('REVERSAL — ' + (row.notes || '')) : (row.notes || '');
+    }
+
     async function pushSchoolToGoogleSheet(code, sc, cfg) {
       const students = toArray(sc.students);
       const timetable = founderTimetableRows(sc.timetable);
@@ -535,7 +548,7 @@
       const payments = [];
       Object.entries(sc.payments || {}).forEach(([sk, pMap]) => {
         Object.values(pMap || {}).forEach((p) => {
-          if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, (p.type === 'REVERSAL' ? -1 : 1) * (Number(p.amountPaise) || 0) / 100, stuMap[sk]?.className || '', p.notes || '']);
+          if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, ledgerCollection(p), stuMap[sk]?.className || '', ledgerNotes(p)]);
         });
       });
       const attendance = [];
@@ -863,11 +876,11 @@
       wsStu['!cols'] = [{ wch: 14 }, { wch: 24 }, { wch: 10 }, { wch: 22 }, { wch: 15 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 12 }];
       XLSX.utils.book_append_sheet(wb, wsStu, 'Students & Fees');
 
-      const payRows = [['Receipt No', 'Paid Date', 'Admission No', 'Student Name', 'Amount (INR)', 'Class', 'Mode / Notes']];
-      payments.forEach((p) => payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', (p.type === 'REVERSAL' ? -1 : 1) * (Number(p.amountPaise) || 0) / 100, p.stuClass || '', p.notes || '']));
-      if (payments.length) payRows.push(['TOTAL', '', '', { f: `COUNTA(A2:A${lastPayRow})` }, { f: `SUM(E2:E${lastPayRow})` }, '', '']);
+      const payRows = [['Receipt No', 'Paid Date', 'Admission No', 'Student Name', 'Net Collections (INR)', 'Class', 'Mode / Notes', 'Entry Type', 'Waiver (INR)']];
+      payments.forEach((p) => payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', ledgerCollection(p), p.stuClass || '', p.notes || '', p.type || 'PAYMENT', ledgerWaiver(p)]));
+      if (payments.length) payRows.push(['TOTAL', '', '', { f: `COUNTA(A2:A${lastPayRow})` }, { f: `SUM(E2:E${lastPayRow})` }, '', '', '', { f: `SUM(I2:I${lastPayRow})` }]);
       const wsPay = XLSX.utils.aoa_to_sheet(payRows);
-      wsPay['!cols'] = [{ wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 24 }, { wch: 15 }, { wch: 10 }, { wch: 24 }];
+      wsPay['!cols'] = [{ wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 24 }, { wch: 22 }, { wch: 10 }, { wch: 24 }, { wch: 14 }, { wch: 16 }];
       XLSX.utils.book_append_sheet(wb, wsPay, 'Payment Ledger');
 
       const ttRows = [['Teacher Name', 'Assigned Class', 'Subject', 'Day', 'Period']];
@@ -2033,13 +2046,12 @@
           if (!await vault.save(uid,value,{sameSession}) || !sameSession()) return;
           state.issuedPasscodes[uid]={passcode:value};
           delete state.sessionSlipPins[uid];
-          if (pendingCipher) {
-            try { await vault.finishParent(pendingKey, pendingCipher, sameSession); }
-            catch { if (sameSession()) showToast('Passcode saved, but the pending login still needs review.', 'error'); return; }
-          }
+          // Verification and the vault write are separate operations. An overlapping reset
+          // can invalidate the saved value; do not retire the recovery ticket here.
           if (!sameSession()) return;
           renderRoles(root);
-          showToast('Passcode encrypted and saved for Founder viewing.');
+          if (pendingCipher) showToast('Passcode encrypted. The pending login was retained for reconciliation; verify it before issuing slips.', 'info');
+          else showToast('Passcode encrypted and saved for Founder viewing.');
         } catch(error) { showSyncError(error.message); }
       }));
       root.querySelectorAll('[data-revoke-uid]').forEach((b) => b.addEventListener('click', () => {
