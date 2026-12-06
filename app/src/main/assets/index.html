@@ -4444,7 +4444,14 @@
           const payCat = document.getElementById('payCategory').value || 'Tuition';
           const notes = `[${payCat}${entryType === 'PAYMENT' ? ' • ' + payMode : ''}] ${document.getElementById('payNote').value.trim()}`.trim();
           const request = feeRequest(e.target, db, { type: entryType, mode: payMode, category: payCat, amountPaise: rupees * 100, notes });
-          const receiptNo = await postSchoolFee(db, state.schoolId, stuKey, request, state.user.uid, todayIST());
+          const schoolId = state.schoolId, actor = state.user.uid;
+          if (!request.receiptNo) {
+            const latest = (await get(ref(db, 'schools_platform_v1/schools/' + schoolId + '/students/' + stuKey))).val();
+            if (!latest || !Number.isFinite(Number(latest.feeBalance ?? 0))) throw Error('Unable to verify the current balance.');
+            if (rupees > Number(latest.feeBalance ?? 0)) throw Error('Amount exceeds the current balance. Record only the balance due; advance credit is not yet supported.');
+          }
+          if (state.schoolId !== schoolId || state.user?.uid !== actor) return;
+          const receiptNo = await postSchoolFee(db, schoolId, stuKey, request, actor, todayIST());
           await writeAudit(entryType === 'WAIVER' ? 'RECORD_WAIVER' : 'RECORD_PAYMENT', stuKey, { receiptNo, rupees, payMode, payCat });
           closeModal('modalPay'); showToast(`${entryType === 'WAIVER' ? 'Waiver' : 'Receipt'} ${receiptNo} recorded!`);
         } catch (err) { showToast(err.message, 'error'); } finally { btn.disabled = false; }
