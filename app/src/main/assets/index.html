@@ -1615,17 +1615,31 @@
         } catch (err) { showToast(err.message, 'error'); }
       });
       main.querySelectorAll('[data-admit-lead]').forEach((b) => b.addEventListener('click', async () => {
-        const lead = state.school.admissions?.[b.dataset.admitLead]; if (!lead) return;
-        const admNo = String(Math.floor(100 + Math.random() * 8999));
-        const stuId = `stu_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        const leadKey = b.dataset.admitLead, schoolId = state.schoolId, uid = state.user?.uid;
+        if (!uid || state.role !== 'admin' || !/^[A-Za-z0-9_-]+$/.test(leadKey)) return;
+        const sameSession = () => state.user?.uid === uid && state.schoolId === schoolId && state.role === 'admin';
+        const schoolRef = ref(db, 'schools_platform_v1/schools/' + schoolId);
+        const stuId = 'lead_' + leadKey;
+        const admNo = 'TMP-' + leadKey;
+        b.disabled = true;
         try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${stuId}`), {
-            id: stuId, admNo, name: lead.studentName, className: lead.targetClass, guardian: lead.parentName, phone: lead.phone,
-            monthlyFee: 0, transportFee: 0, feeBalance: 0, totalPaid: 0, feeStatus: 'Cleared', status: 'Active'
+          const leadRef = schoolRef.child('admissions').child(leadKey);
+          const lead = (await get(leadRef)).val();
+          if (!sameSession()) return;
+          if (!lead || lead.status === 'Closed') throw Error('This enquiry is no longer open.');
+          if (lead.status === 'Admitted') { showToast('This enquiry has already been admitted.'); return; }
+          // Stable keys and a single server-validated multipath write make retries safe.
+          await update(schoolRef, {
+            ['students/' + stuId]: {id:stuId, sourceAdmissionId:leadKey, admNo, name:lead.studentName,
+              className:lead.targetClass, guardian:lead.parentName || '', phone:lead.phone || '',
+              monthlyFee:0, transportFee:0, feeBalance:0, totalPaid:0, feeStatus:'Cleared', status:'Active'},
+            ['admissions/' + leadKey + '/status']:'Admitted',
+            ['admissions/' + leadKey + '/admittedStudentId']:stuId
           });
-          await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/admissions/${b.dataset.admitLead}`), { status: 'Admitted' });
-          showToast(`Admitted ${lead.studentName} (Temp Adm No: ${admNo} — edit anytime in Students)!`);
-        } catch (err) { showToast(err.message, 'error'); }
+          if (sameSession()) showToast('Student admitted. Assign the official admission number in Students.');
+        } catch (err) {
+          if (sameSession()) showToast('Admission not confirmed. Refresh the enquiry before retrying. ' + err.message, 'error');
+        } finally { if (b.isConnected) b.disabled = false; }
       }));
       main.querySelectorAll('[data-close-lead]').forEach((b) => b.addEventListener('click', async () => {
         try { await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/admissions/${b.dataset.closeLead}`), { status: 'Closed' }); } catch (err) { showToast(err.message, 'error'); }
@@ -4356,7 +4370,7 @@
         const editKey = document.getElementById('stuEditKey').value;
         const admNo = document.getElementById('stuAdmNo').value.trim();
         const dup = toArr(state.school.students).some((s) => s._key !== editKey && String(s.admNo || '').trim().toLowerCase() === admNo.toLowerCase());
-        if (admNo && dup) { showToast('Admission number must be unique and non-empty.', 'error'); return; }
+        if (!admNo || dup) { showToast('Admission number must be unique and non-empty.', 'error'); return; }
         const key = editKey || `stu_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         const prev = (editKey && state.school.students?.[editKey]) || {};
         const payload = {
