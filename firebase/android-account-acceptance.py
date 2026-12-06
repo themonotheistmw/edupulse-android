@@ -117,6 +117,12 @@ el('[data-login-role="teacher"]').click();
 el('#loginSchoolCode').value='QA-01'; el('#loginTeacherName').value='QA Teacher';
 el('#loginPasscode').value='718392'; el('#btnSignIn').click();
 await waitFor(()=>state.user?.uid===issuedUid && state.role==='teacher' && !el('#appShell').classList.contains('hidden') && el('[data-nav="attendance"]'));
+stage='native back modal';
+openModal('modalDoc');
+await waitFor(()=>!el('#modalDoc').classList.contains('hidden'));
+if(document.activeElement instanceof HTMLElement) document.activeElement.blur();
+await signal('native back modal');
+await waitFor(()=>el('#modalDoc').classList.contains('hidden'));
 await signal('verified teacher '+issuedUid);
 """,
     "Founder": """
@@ -150,7 +156,8 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
     instrumented = before + driver + closing + after
     assert instrumented.count(driver) == 1
     path.write_text(instrumented)
-    run("gradle", ":app:assembleDebug", "-PedupulseFounder="+str(edition=="Founder").lower())
+    play_test = edition == "School" and os.environ.get("EDUPULSE_TEST_API") == "36"
+    run("gradle", ":app:assembleDebug", "-PedupulseFounder="+str(edition=="Founder").lower(), "-PedupulsePlay="+str(play_test).lower())
     apk = ROOT/"app/build/outputs/apk/debug/app-debug.apk"
     run("adb","install","-r",str(apk))
     package = "com.monotheistmw.edupulse" + (".founder" if edition=="Founder" else "")
@@ -162,6 +169,9 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
             message = signals.get(timeout=max(1,deadline-time.monotonic()))
         except Empty:
             break
+        if edition == "School" and message == "native back modal":
+            run("adb", "shell", "input", "keyevent", "KEYCODE_BACK")
+            continue
         if edition == "School" and message.startswith("verified teacher "):
             teacher_uid = message.split()[-1]
             continue
