@@ -161,7 +161,11 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
     apk = ROOT/"app/build/outputs/apk/debug/app-debug.apk"
     run("adb","install","-r",str(apk))
     package = "com.monotheistmw.edupulse" + (".founder" if edition=="Founder" else "")
-    run("adb","shell","monkey","-p",package,"1")
+    run("adb","shell","am","force-stop",package)
+    launched = run("adb","shell","am","start","-W","-n",package+"/com.monotheistmw.edupulse.MainActivity")
+    print(edition, "launch:", launched, flush=True)
+    if "Error:" in launched or "Status: ok" not in launched:
+        raise RuntimeError(edition+" launch failed")
     message = "no signal"
     deadline = time.monotonic()+360
     while time.monotonic()<deadline:
@@ -181,6 +185,7 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
         if message.startswith('failed'):
             raise RuntimeError(edition+' '+message)
     if message != 'passed':
+        print(run("adb","shell","dumpsys","activity","activities")[-5000:], flush=True)
         raise RuntimeError(edition+' did not complete its signed-in flow; last stage: '+message)
 identity=request('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo',
                  {'email':'teacher.qa01.qateacher@edupulse.app','password':'718392','returnSecureToken':True},'POST')
