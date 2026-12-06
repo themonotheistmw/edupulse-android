@@ -35,7 +35,7 @@ function fixture() {
     }
   });
   const args = {auth, db:{ref}, token:'fixture', uid:'teacher', schoolId:'A', pin:'123456', clock:() => now,
-    prepareWrite:async () => async () => { assert.equal(values.get(guard).phase,'auth_pending'); writes++; },
+    prepareWrite:async () => async () => { writes++; assert.equal(values.get(guard).phase,'auth_pending'); },
     commitBatch:async (_auth, _actor, _uid, operation, changes) => {
       const lock = values.get(guard);
       assert.equal(lock.operation,operation);
