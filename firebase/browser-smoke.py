@@ -70,7 +70,7 @@ if(checks<2)throw Error('Receipt was not rechecked at export');
 closeModal('modalDoc');
 state.role='parent'; renderParentFees(main);
 if(!main.textContent.includes('VOIDED') || !main.textContent.includes('REVERSAL'))throw Error('Parent fee history omits the reversal');
-const reversalRow=[...main.querySelectorAll('div.py-2\\.5')].find(row=>row.textContent.includes('REV-TEST-1'));
+const reversalRow=[...main.querySelectorAll('div[class~="py-2.5"]')].find(row=>row.textContent.includes('REV-TEST-1'));
 if(!reversalRow || !reversalRow.textContent.includes(formatINR(-100)))throw Error('Parent reversal amount must be negative');
 state.role='admin';state.attClass='8th';state.attDate='2026-12-01';
 state.school.students.t={name:'Second pupil',className:'8th'};
