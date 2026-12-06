@@ -730,7 +730,13 @@
     }
 
     // ===================== LIVE FIREBASE SUBSCRIPTIONS =====================
+    let licenseTimer = null;
+    function licenseExpired(expiresAt, serverOffset = 0) {
+      return expiresAt != null && (!Number.isFinite(expiresAt) || expiresAt <= Date.now() + serverOffset);
+    }
     function clearUnsubs() {
+      clearTimeout(licenseTimer);
+      licenseTimer = null;
       state.unsubs.forEach((fn) => { try { fn(); } catch {} });
       state.unsubs = [];
     }
@@ -739,11 +745,11 @@
       clearUnsubs();
       const base = `schools_platform_v1/schools/${state.schoolId}`;
 
-      const showPaused = async () => {
+      const showPaused = async (reason) => {
         clearUnsubs();
         await signOut(auth);
         const err = document.getElementById('loginError');
-        err.textContent = 'School access was revoked. Contact your school administrator.';
+        err.textContent = typeof reason === 'string' ? reason : 'School access was revoked. Contact your school administrator.';
         err.classList.remove('hidden');
       };
       if (founderWorkspace) {
@@ -757,6 +763,28 @@
       } else {
         state.unsubs.push(onValue(ref(db, `${base}/status`), snap => {
           if (snap.val() === 'Paused') showPaused();
+        }, showPaused));
+        const licenseSchool = state.schoolId, licenseUser = state.user.uid;
+        let expiresAt = null, offset = 0;
+        const licenseSession = () => state.schoolId === licenseSchool && state.user?.uid === licenseUser;
+        const checkLicense = () => {
+          if (!licenseSession()) return;
+          clearTimeout(licenseTimer);
+          licenseTimer = null;
+          if (expiresAt == null) return;
+          if (licenseExpired(expiresAt, offset)) {
+            showPaused('This school license has expired. Contact your school administrator.');
+            return;
+          }
+          licenseTimer = setTimeout(checkLicense, Math.max(1,Math.min(1800000,expiresAt-Date.now()-offset)));
+        };
+        state.unsubs.push(onValue(ref(db, '.info/serverTimeOffset'), snap => {
+          offset = Number.isFinite(snap.val()) ? snap.val() : 0;
+          checkLicense();
+        }));
+        state.unsubs.push(onValue(ref(db, base + '/licenseExpiresAt'), snap => {
+          expiresAt = snap.val();
+          checkLicense();
         }, showPaused));
         const accessChanged = async () => {
           clearUnsubs();
@@ -4623,11 +4651,15 @@
             err.classList.remove('hidden');
             return;
           }
-          const statusSnap = await get(ref(db, `schools_platform_v1/schools/${roleData.schoolId}/status`));
-          if (statusSnap.val() === 'Paused') {
+          const base = 'schools_platform_v1/schools/' + roleData.schoolId;
+          const [statusSnap, licenseSnap, offsetSnap] = await Promise.all([
+            get(ref(db, base + '/status')), get(ref(db, base + '/licenseExpiresAt')), get(ref(db, '.info/serverTimeOffset'))
+          ]);
+          if (auth.currentUser !== undefined && auth.currentUser?.uid !== user.uid) return;
+          if (statusSnap.val() === 'Paused' || licenseExpired(licenseSnap.val(), Number.isFinite(offsetSnap.val()) ? offsetSnap.val() : 0)) {
             await signOut(auth);
             const err = document.getElementById('loginError');
-            err.textContent = 'This school workspace is currently paused.';
+            err.textContent = statusSnap.val() === 'Paused' ? 'This school workspace is currently paused.' : 'This school license has expired. Contact your school administrator.';
             err.classList.remove('hidden');
             return;
           }
