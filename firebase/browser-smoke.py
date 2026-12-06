@@ -72,7 +72,7 @@ state.role='parent'; renderParentFees(main);
 if(!main.textContent.includes('VOIDED') || !main.textContent.includes('REVERSAL'))throw Error('Parent fee history omits the reversal');
 const reversalRow=[...main.querySelectorAll('div[class~="py-2.5"]')].find(row=>row.textContent.includes('REV-TEST-1'));
 if(!reversalRow || !reversalRow.textContent.includes(formatINR(-100)))throw Error('Parent reversal amount must be negative');
-state.role='admin';state.attClass='8th';state.attDate='2026-12-01';
+state.role='admin';state.attClass='8th';state.attDate='2026-12-01';state.connected=true;
 state.school.students.t={name:'Second pupil',className:'8th'};
 const writes=[];firebase.database.ServerValue={TIMESTAMP:1};
 db.ref=()=>({child:()=>({push:()=>({key:'audit'})}),update:async fields=>{writes.push(fields)}});
