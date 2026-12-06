@@ -2523,15 +2523,11 @@
         submit.disabled = true;
         setSyncState('syncing');
         try {
-          const request = feeRequest(e.target, db, { type: 'PAYMENT', amountPaise, notes });
-          const sameSession = founderSession(), actor = state.user.uid;
-          if (!request.receiptNo) {
-            const latest = (await get(ref(db, 'schools_platform_v1/schools/' + code + '/students/' + stuKey))).val();
-            if (!latest || !Number.isFinite(Number(latest.feeBalance ?? 0))) throw Error('Unable to verify the current balance.');
-            if (rupees > Number(latest.feeBalance ?? 0)) throw Error('Amount exceeds the current balance. Record only the balance due; advance credit is not yet supported.');
-          }
-          if (!sameSession() || state.selectedSchoolCode !== code) return;
-          const receiptNo = await postSchoolFee(db, code, stuKey, request, actor, todayIST());
+          const sameSession=founderSession(),actor=state.user.uid;
+          const request=await feeRequest(e.target,db,{type:'PAYMENT',amountPaise,notes},{school:code,actor,student:stuKey});
+          if(!sameSession()||state.selectedSchoolCode!==code)return;
+          const receiptNo=await postSchoolFee(db,code,stuKey,request,actor,todayIST());
+          clearConfirmedFee(e.target,request);
           await writeAudit(code, 'RECORD_PAYMENT', stuKey, { receiptNo, rupees });
           closeModal('modalPayment');
           showToast(`Payment recorded • Receipt ${receiptNo}`);
