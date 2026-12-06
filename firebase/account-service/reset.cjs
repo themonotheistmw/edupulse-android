@@ -30,16 +30,18 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
   const read = async path => (await db.ref(path).get()).val();
   const check = async () => {
     if (await read('schools_platform_v1/appConfig/pinResetEnabled') !== true) throw rejected(403);
-    const [actor, target, founder, protectedUid, school, user] = await Promise.all([
+    const [actor, target, founder, protectedUid, school, licenseExpiresAt, user] = await Promise.all([
       read('user_roles/'+caller.uid), read('user_roles/'+uid), read('founders/'+caller.uid),
       read('founders/'+uid), read('schools_platform_v1/schools/'+schoolId+'/status'),
+      read('schools_platform_v1/schools/'+schoolId+'/licenseExpiresAt'),
       auth.getUser(uid).catch(error => {
         if (error?.code === 'auth/user-not-found') return null;
         return authFailure(error, 403);
       })
     ]);
     if (!(founder === true || (actor?.role === 'admin' && actor.schoolId === schoolId)) ||
-        protectedUid === true || school !== 'Active' || !editableRoles.has(target?.role) ||
+        protectedUid === true || school !== 'Active' ||
+        (licenseExpiresAt != null && (!Number.isFinite(licenseExpiresAt) || licenseExpiresAt <= clock())) || !editableRoles.has(target?.role) ||
         target.schoolId !== schoolId || !user || user.disabled) throw rejected(403);
     const email = String(user.email || '').toLowerCase();
     const [kind, code, identifier] = email.split('@')[0].split('.');
