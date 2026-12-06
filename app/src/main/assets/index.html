@@ -731,6 +731,7 @@
 
     // ===================== LIVE FIREBASE SUBSCRIPTIONS =====================
     let licenseTimer = null;
+    let installationAuthInProgress = null;
     function licenseExpired(expiresAt, serverOffset = 0) {
       return expiresAt != null && (!Number.isFinite(expiresAt) || expiresAt <= Date.now() + serverOffset);
     }
@@ -765,18 +766,21 @@
           if (snap.val() === 'Paused') showPaused();
         }, showPaused));
         const licenseSchool = state.schoolId, licenseUser = state.user.uid;
-        let expiresAt = null, offset = 0;
+        let expiresAt = null, offset = 0, deviceMode=false, deviceLicense=null, deviceLoaded=false;
         const licenseSession = () => state.schoolId === licenseSchool && state.user?.uid === licenseUser;
         const checkLicense = () => {
           if (!licenseSession()) return;
           clearTimeout(licenseTimer);
           licenseTimer = null;
-          if (expiresAt == null) return;
+          if(deviceMode && (!state.installationId || (deviceLoaded && (!deviceLicense?.enabled || licenseExpired(deviceLicense.expiresAt,offset))))) {
+            showPaused('This installation is not approved or its device license has expired.');return;
+          }
           if (licenseExpired(expiresAt, offset)) {
             showPaused('This school license has expired. Contact your school administrator.');
             return;
           }
-          licenseTimer = setTimeout(checkLicense, Math.max(1,Math.min(1800000,expiresAt-Date.now()-offset)));
+          const deadlines=[expiresAt,deviceMode&&deviceLoaded?deviceLicense?.expiresAt:null].filter(Number.isFinite);
+          if(deadlines.length)licenseTimer = setTimeout(checkLicense, Math.max(1,Math.min(1800000,Math.min(...deadlines)-Date.now()-offset)));
         };
         state.unsubs.push(onValue(ref(db, '.info/serverTimeOffset'), snap => {
           offset = Number.isFinite(snap.val()) ? snap.val() : 0;
@@ -786,6 +790,8 @@
           expiresAt = snap.val();
           checkLicense();
         }, showPaused));
+        state.unsubs.push(onValue(ref(db,base+'/installationEnforced'),snap=>{deviceMode=snap.val()===true;checkLicense();},showPaused));
+        if(state.installationId)state.unsubs.push(onValue(ref(db,base+'/licensedInstallations/'+state.installationId),snap=>{deviceLoaded=true;deviceLicense=snap.val();checkLicense();},showPaused));
         const accessChanged = async () => {
           clearUnsubs();
           await signOut(auth);
@@ -4675,15 +4681,57 @@
       });
     }
 
+    async function authorizeInstallation(user,schoolId,enforced,enrollment) {
+      if (!enforced && !enrollment) return {user,installationId:null};
+      const publicKey = window.AndroidBridge?.installationPublicKey?.();
+      if (!publicKey) {
+        if(enforced)throw Error('This school requires an approved EduPulse Android installation.');
+        return {user,installationId:null};
+      }
+      const same = () => auth.currentUser?.uid === user.uid;
+      const call = async (route,body) => {
+        const token=await user.getIdToken();
+        if(!same())throw Error('Sign-in changed.');
+        const result=await fetch('https://edupulse-pin-reset.onrender.com/'+route,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({schoolId,publicKey,...body})});
+        if(!result.ok)throw Error('Installation authorization could not be confirmed.');
+        return result.json();
+      };
+      try {
+        const offer=await call('beginInstallation',{});
+        if(offer.status==='pending') {
+          if(enforced)throw Error('Installation '+offer.installationId.slice(0,12)+' is pending Founder approval. Contact your school.');
+          showToast('Installation approval requested. Your existing access is unchanged.','info');
+          return {user,installationId:null};
+        }
+        if(offer.status!=='challenge'||!same()||!(/^[a-f0-9]{64}$/.test(offer.challenge||'')))throw Error('Invalid installation challenge.');
+        const signature=window.AndroidBridge?.signInstallationChallenge?.(offer.challenge);
+        if(!signature)throw Error('Unable to sign the installation challenge.');
+        const answer=await call('finishInstallation',{challenge:offer.challenge,signature});
+        if(!same()||answer.installationId!==offer.installationId||typeof answer.customToken!=='string')throw Error('Installation authorization changed.');
+        installationAuthInProgress=user.uid;
+        try {
+          const credential=await auth.signInWithCustomToken(answer.customToken);
+          if(credential.user?.uid!==user.uid)throw Error('Installation session mismatch.');
+          const token=await credential.user.getIdTokenResult();
+          if(token.claims.edupulseInstallationId!==offer.installationId||token.claims.edupulseInstallationSchool!==schoolId)throw Error('Installation session not confirmed.');
+          return {user:credential.user,installationId:offer.installationId};
+        } finally { installationAuthInProgress=null; }
+      } catch(err) {
+        if(enforced)throw err;
+        return {user,installationId:null};
+      }
+    }
+
     onAuthStateChanged(auth, async (user) => {
+      if(user && installationAuthInProgress===user.uid)return;
       if (!user) {
-        if (founderWorkspace) { location.replace('../index.html'); return; }
         clearAcademicDrafts(state.user?.uid);
+        if (founderWorkspace) { location.replace('../index.html'); return; }
         state.user = null; clearUnsubs(); clearTimeout(appSheetTimer); diaryDrafts.clear();
         document.getElementById('sheetStatus').textContent = '';
         state.school = JSON.parse(emptySchoolState);
         attendanceDrafts.clear(); state._attClassInit = false; state._diaryClassInit = false;
-        state.studentId = ''; state.schoolId = ''; state.role = null;
+        state.studentId = ''; state.schoolId = ''; state.role = null; state.installationId=null;
         document.getElementById('loginPasscode').value = '';
         document.getElementById('appShell').classList.add('hidden');
         document.getElementById('loginScreen').classList.remove('hidden');
@@ -4691,7 +4739,7 @@
         return;
       }
       try {
-        let roleData;
+        let roleData, installationId=null;
         if (founderWorkspace) {
           const schoolId = new URLSearchParams(location.search).get('school');
           const founder = await get(ref(db, 'founders/' + user.uid));
@@ -4712,8 +4760,9 @@
             return;
           }
           const base = 'schools_platform_v1/schools/' + roleData.schoolId;
-          const [statusSnap, licenseSnap, offsetSnap] = await Promise.all([
-            get(ref(db, base + '/status')), get(ref(db, base + '/licenseExpiresAt')), get(ref(db, '.info/serverTimeOffset'))
+          const [statusSnap, licenseSnap, offsetSnap, enforcedSnap, enrollmentSnap] = await Promise.all([
+            get(ref(db, base + '/status')), get(ref(db, base + '/licenseExpiresAt')), get(ref(db, '.info/serverTimeOffset')),
+            get(ref(db,base+'/installationEnforced')),get(ref(db,base+'/installationEnrollmentOpen'))
           ]);
           if (auth.currentUser !== undefined && auth.currentUser?.uid !== user.uid) return;
           if (statusSnap.val() === 'Paused' || licenseExpired(licenseSnap.val(), Number.isFinite(offsetSnap.val()) ? offsetSnap.val() : 0)) {
@@ -4723,9 +4772,16 @@
             err.classList.remove('hidden');
             return;
           }
+          try {
+            const approved=await authorizeInstallation(user,roleData.schoolId,enforcedSnap.val()===true,enrollmentSnap.val()===true);
+            user=approved.user; installationId=approved.installationId;
+          } catch(err) {
+            if(auth.currentUser?.uid===user.uid)await signOut(auth);
+            const e=document.getElementById('loginError');e.textContent=err.message;e.classList.remove('hidden');return;
+          }
         }
         if (auth.currentUser !== undefined && auth.currentUser?.uid !== user.uid) return;
-        state.user = user;
+        state.user = user; state.installationId=installationId;
         state.role = roleData.role;
         state.schoolId = roleData.schoolId;
         state.studentId = roleData.studentId || '';
