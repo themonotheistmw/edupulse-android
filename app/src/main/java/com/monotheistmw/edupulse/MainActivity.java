@@ -45,6 +45,13 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import java.security.KeyStore;
+import java.security.KeyPairGenerator;
+import java.security.PrivateKey;
+import java.security.Signature;
+import java.security.spec.ECGenParameterSpec;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -425,7 +432,37 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private static final String INSTALLATION_ALIAS = "edupulse-installation-v1";
+    private synchronized KeyStore installationKeyStore() throws Exception {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        if (!store.containsAlias(INSTALLATION_ALIAS)) {
+            KeyPairGenerator generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
+            generator.initialize(new KeyGenParameterSpec.Builder(INSTALLATION_ALIAS, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+                    .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
+                    .setDigests(KeyProperties.DIGEST_SHA256).build());
+            generator.generateKeyPair();
+            store.load(null);
+        }
+        return store;
+    }
     public class AndroidBridge {
+        @JavascriptInterface
+        public String installationPublicKey() {
+            try {
+                return Base64.encodeToString(installationKeyStore().getCertificate(INSTALLATION_ALIAS).getPublicKey().getEncoded(), Base64.NO_WRAP);
+            } catch (Exception failure) { return ""; }
+        }
+        @JavascriptInterface
+        public String signInstallationChallenge(String challenge) {
+            if (challenge == null || !challenge.matches("[a-f0-9]{64}")) return "";
+            try {
+                Signature signature = Signature.getInstance("SHA256withECDSA");
+                signature.initSign((PrivateKey) installationKeyStore().getKey(INSTALLATION_ALIAS, null));
+                signature.update(("EduPulse-install-v1:" + challenge).getBytes(StandardCharsets.UTF_8));
+                return Base64.encodeToString(signature.sign(), Base64.NO_WRAP);
+            } catch (Exception failure) { return ""; }
+        }
         @JavascriptInterface
         public String installedVersion() {
             try {
