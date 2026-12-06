@@ -1,0 +1,50 @@
+name: Audit local UI dependency sources
+on:
+  pull_request:
+    branches: [release/3.2.10-verification]
+    paths:
+      - '.github/workflows/ui-vendor-provenance.yml'
+permissions:
+  contents: read
+concurrency:
+  group: edupulse-ui-vendor-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  dependency-source-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      # Only public, version-specific upstream files; never execute fetched JavaScript here.
+      - name: Fetch and compare versioned dependency bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ui-vendor"
+          cd "$RUNNER_TEMP/ui-vendor"
+          fetch() {
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 90 --retry 2 --max-filesize 12000000 "$1" -o "$2"
+            test -s "$2"
+          }
+          fetch 'https://cdn.tailwindcss.com/3.4.17' tailwind-3.4.17.js
+          fetch 'https://raw.githubusercontent.com/tailwindlabs/tailwindcss/v3.4.17/LICENSE' tailwind-LICENSE
+          fetch 'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js' lucide-0.460.0.js
+          fetch 'https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js' lucide-mirror.js
+          cmp lucide-0.460.0.js lucide-mirror.js
+          fetch 'https://unpkg.com/lucide@0.460.0/LICENSE' lucide-LICENSE
+          fetch 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js' xlsx-0.20.3.js
+          fetch 'https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz' xlsx-package.tgz
+          tar -xOf xlsx-package.tgz package/dist/xlsx.full.min.js > xlsx-package.js
+          cmp xlsx-0.20.3.js xlsx-package.js
+          tar -xOf xlsx-package.tgz package/LICENSE > xlsx-LICENSE
+          test -s xlsx-LICENSE
+          rm lucide-mirror.js xlsx-package.js xlsx-package.tgz
+          sha256sum tailwind-3.4.17.js lucide-0.460.0.js xlsx-0.20.3.js *-LICENSE | tee SHA256SUMS
+          echo "Candidate source digests only — review and pin before integrating into APKs." >> "$GITHUB_STEP_SUMMARY"
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - name: Store public dependency audit inputs only
+        uses: actions/upload-artifact@v4
+        with:
+          name: edupulse-ui-vendor-provenance
+          path: ${{ runner.temp }}/ui-vendor/
+          retention-days: 7
+          if-no-files-found: error
