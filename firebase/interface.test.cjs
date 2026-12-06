@@ -198,6 +198,11 @@ async function test(file,school,workspace=false){
   await ids.get('formFounderLogin').events.submit({preventDefault(){}});
   assert.deepEqual(attempt,['founder@example.test','testonly']);
   assert.equal(vm.runInContext('licenseDays(365)',ctx),365);
+  fixture.set('.info/serverTimeOffset',86400000);
+  await vm.runInContext('licenseNow()',ctx);
+  assert.match(vm.runInContext('licenseLabel({licenseExpiresAt:Date.now()+3600000})',ctx),/^Expired/);
+  fixture.delete('.info/serverTimeOffset');
+  await vm.runInContext('licenseNow()',ctx);
   for(const n of [0,366,1.5])assert.throws(()=>vm.runInContext('licenseDays('+n+')',ctx),/validity/);
   await authChange({uid:'test'});assert.equal(signOuts,1);assert.match(ids.get('loginErrorBox').textContent,/Access denied/);
   ctx.URL=URL;
