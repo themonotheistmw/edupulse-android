@@ -766,6 +766,17 @@
       return (school.licenseExpiresAt <= licenseClock() ? 'Expired ' : 'Valid until ') +
         new Date(school.licenseExpiresAt).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'});
     }
+    async function installationServiceReady() {
+      try { return (await fetch('https://edupulse-pin-reset.onrender.com/installationHealth',{cache:'no-store'})).ok; }
+      catch { return false; }
+    }
+    async function authorizeFounderDeviceAction(sameSession) {
+      if(!await installationServiceReady())throw Error('The installation licensing service is not yet available. Existing school access remains unchanged.');
+      const password=await requestSecret('Re-enter your Founder password to authorize installation access.');
+      if(!password||!sameSession())return false;
+      await state.user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(state.user.email,password));
+      return sameSession();
+    }
     function renderSchools(root) {
       const schoolList = Object.entries(state.schools).map(([code, sc]) => ({ ...sc, code }));
       root.innerHTML = `
@@ -808,6 +819,15 @@
                         <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
                           <button type="button" data-open-sc="${esc(s.code)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold oxford-btn">Manage</button>
                           <button type="button" data-license-sc="${esc(s.code)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold oxford-btn">Set / renew license</button>
+                           <details class="my-2 text-left whitespace-normal"><summary class="cursor-pointer font-semibold">Installation licenses</summary>
+                             <p class="text-xs">${s.installationEnforced?'Enforced':s.installationEnrollmentOpen?'Enrollment open':'Legacy access'}</p>
+                             <div class="flex flex-wrap gap-1">
+                               <button type="button" data-enrollment-sc="${esc(s.code)}" class="p-2 rounded-lg oxford-btn">${s.installationEnrollmentOpen?'Close enrollment':'Open enrollment'}</button>
+                               <button type="button" data-enforce-sc="${esc(s.code)}" class="p-2 rounded-lg oxford-btn">${s.installationEnforced?'Disable enforcement':'Enforce approvals'}</button>
+                             </div>
+                             ${Object.entries(s.pendingInstallations||{}).map(([id,d])=>`<div class="py-1 text-xs break-all">Pending ${esc(id.slice(0,12))} <button data-approve-device="${esc(id)}" data-device-school="${esc(s.code)}" class="p-2 oxford-btn rounded-lg">Approve</button></div>`).join('')}
+                             ${Object.entries(s.licensedInstallations||{}).map(([id,d])=>`<div class="py-1 text-xs break-all">${esc(id.slice(0,12))} · ${d.enabled?'Approved':'Revoked'} · ${esc(new Date(d.expiresAt).toLocaleDateString('en-IN'))} <button data-approve-device="${esc(id)}" data-device-school="${esc(s.code)}" class="p-2 oxford-btn rounded-lg">Renew</button> <button data-revoke-device="${esc(id)}" data-device-school="${esc(s.code)}" class="p-2 border rounded-lg">Revoke</button></div>`).join('')}
+                           </details>
                            <button type="button" data-toggle-sc="${esc(s.code)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">${active ? 'Pause' : 'Activate'}</button>
                         </td>
                       </tr>
@@ -883,6 +903,50 @@
         finally { if (b.isConnected) b.disabled = false; }
       }));
 
+      root.querySelectorAll('[data-enrollment-sc],[data-enforce-sc],[data-approve-device],[data-revoke-device]').forEach(b=>b.addEventListener('click',async()=>{
+        const sameSession=founderSession(),code=b.dataset.enrollmentSc||b.dataset.enforceSc||b.dataset.deviceSchool;
+        if(!code||!sameSession())return;
+        b.disabled=true;
+        try {
+          if(!await authorizeFounderDeviceAction(sameSession))return;
+          const schoolRef=ref(db,'schools_platform_v1/schools/'+code);
+          const current=(await get(schoolRef)).val();
+          if(!current||!sameSession())return;
+          const now=await licenseNow();
+          if(!sameSession())return;
+          let patch={},action,details={};
+          if(b.dataset.enrollmentSc){
+            patch.installationEnrollmentOpen=current.installationEnrollmentOpen!==true;action='SET_INSTALLATION_ENROLLMENT';details.enabled=patch.installationEnrollmentOpen;
+          }else if(b.dataset.enforceSc){
+            const enabled=current.installationEnforced!==true;
+            if(enabled&&!Object.values(current.licensedInstallations||{}).some(d=>d.enabled===true&&d.expiresAt>now))throw Error('Approve at least one installation before enforcement.');
+            if(!window.confirm(enabled?'Require approved installations for all School users? Unapproved devices will need approval.':'Disable device enforcement and return to school-level access?'))return;
+            patch.installationEnforced=enabled;action='SET_INSTALLATION_ENFORCEMENT';details.enabled=enabled;
+          }else{
+            const id=b.dataset.approveDevice||b.dataset.revokeDevice;
+            if(!/^[a-f0-9]{64}$/.test(id))throw Error('Invalid installation identifier.');
+            const pending=current.pendingInstallations?.[id],registered=current.licensedInstallations?.[id];
+            if(b.dataset.approveDevice){
+              const publicKey=pending?.publicKey||registered?.publicKey;
+              if(!publicKey)throw Error('Installation request unavailable.');
+              const entered=window.prompt('Approve '+id.slice(0,12)+' for 1–365 days:','365');
+              if(entered==null)return;
+              const days=licenseDays(entered),expiresAt=Math.floor(now+days*86400000);
+              patch['licensedInstallations/'+id]={publicKey,enabled:true,expiresAt,approvedBy:state.user.uid,approvedAt:serverTimestamp()};
+              patch['pendingInstallations/'+id]=null;action='APPROVE_INSTALLATION';details={id,expiresAt};
+            }else{
+              if(!registered||!window.confirm('Revoke installation '+id.slice(0,12)+'?'))return;
+              patch['licensedInstallations/'+id+'/enabled']=false;action='REVOKE_INSTALLATION';details={id};
+            }
+          }
+          if(!sameSession())return;
+          const key=push(schoolRef.child('auditLogs')).key;
+          patch['auditLogs/'+key]={actorUid:state.user.uid,role:'founder',action,target:code,details,recordedAt:serverTimestamp()};
+          await update(schoolRef,patch);
+          if(sameSession())showToast('Installation settings saved.');
+        }catch(err){if(sameSession())showSyncError(err.message);}
+        finally{if(b.isConnected)b.disabled=false;}
+      }));
       root.querySelectorAll('[data-toggle-sc]').forEach((b) => b.addEventListener('click', async () => {
         const code = b.dataset.toggleSc;
         const nextStatus = state.schools[code]?.status === 'Paused' ? 'Active' : 'Paused';
