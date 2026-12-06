@@ -81,6 +81,23 @@ async function run() {
     await assertFails(parentMarks.once('value'));
     await parentMarks.child('s').once('value');
     await assertFails(parentMarks.child('t').once('value'));
+    // Teachers may maintain their own diaries, not impersonate other teachers.
+    const ownDiary=teacher.ref(path+'/diaries/own');
+    await ownDiary.set({postedByUid:'teacher',className:'8th',subject:'Maths'});
+    await assertFails(other.ref(path+'/diaries/own').remove());
+    await assertFails(other.ref(path+'/diaries/own').update({subject:'English'}));
+    await assertFails(teacher.ref(path+'/diaries/impersonated').set({postedByUid:'other'}));
+    await ownDiary.remove();
+    await admin.ref(path+'/diaries/legacy').set({postedBy:'Legacy Teacher'});
+    await assertFails(teacher.ref(path+'/diaries/legacy').remove());
+    await admin.ref(path+'/diaries/legacy').remove();
+    // Only an administrator/Founder can publish (lock) a term.
+    const term=teacher.ref(path+'/marks/s/Term 1');
+    await term.set({_locked:false,Maths:60});
+    await assertFails(term.update({_locked:true}));
+    await admin.ref(path+'/marks/s/Term 1/_locked').set(true);
+    await assertFails(term.update({Maths:70}));
+    await admin.ref(path+'/marks/s/Term 1').remove();
     const register = meeting => ({['attendance/2026-11-28 '+meeting+'/s']:meeting==='Morning'?'P':'A',
       ['attendanceByStudent/s/2026-11-28 '+meeting]:meeting==='Morning'?'P':'A'});
     await admin.ref(path+'/classTeachers/8th').remove();
