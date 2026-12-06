@@ -28,7 +28,7 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
   const age = Math.floor(clock() / 1000) - caller.auth_time;
   if (!Number.isFinite(age) || age < 0 || age > 300 || caller.uid === uid) throw rejected(403);
   const read = async path => (await db.ref(path).get()).val();
-  const check = async () => {
+  const check = async ({allowExpired = false} = {}) => {
     if (await read('schools_platform_v1/appConfig/pinResetEnabled') !== true) throw rejected(403);
     const [actor, target, founder, protectedUid, school, licenseExpiresAt, user] = await Promise.all([
       read('user_roles/'+caller.uid), read('user_roles/'+uid), read('founders/'+caller.uid),
@@ -41,7 +41,7 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
     ]);
     if (!(founder === true || (actor?.role === 'admin' && actor.schoolId === schoolId)) ||
         protectedUid === true || school !== 'Active' ||
-        (licenseExpiresAt != null && (!Number.isFinite(licenseExpiresAt) || licenseExpiresAt <= clock())) || !editableRoles.has(target?.role) ||
+        (!allowExpired && licenseExpiresAt != null && (!Number.isFinite(licenseExpiresAt) || licenseExpiresAt <= clock())) || !editableRoles.has(target?.role) ||
         target.schoolId !== schoolId || !user || user.disabled) throw rejected(403);
     const email = String(user.email || '').toLowerCase();
     const [kind, code, identifier] = email.split('@')[0].split('.');
@@ -61,7 +61,7 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
   // original school even after the account moves. A new write still needs all
   // current eligibility checks.
   const recoveryFounder = await read('founders/' + caller.uid) === true;
-  if (!recoveryFounder) await check();
+  if (!recoveryFounder) await check({allowExpired:true});
   const guardPath = 'credential_reset_locks/' + uid;
   const guard = db.ref(guardPath);
   const auditPath = 'schools_platform_v1/schools/' + schoolId + '/auditLogs/';
@@ -151,7 +151,8 @@ async function resetPin({auth, db, token, uid, pin, schoolId, clock = Date.now,
     else await finishRejected(prior);
     throw rejected(429);
   }
-  if (recoveryFounder) await check();
+  // Settlement of previously accepted operations is distinct from a new dispatch.
+  await check();
   // Old timestamp-only records cannot distinguish a delayed worker from one
   // that finished. Only a recorded retirement of that generation admits them.
   const drainedThrough = prior && !prior.phase ? await read('credential_reset_control/legacyDrainedThrough') : null;
