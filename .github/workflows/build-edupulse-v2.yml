@@ -34,6 +34,8 @@ jobs:
       - name: Check migration planner and Founder service
         run: |
           node firebase/migration-preview.test.cjs
+          node --test firebase/installation-license.test.cjs firebase/founder-services.test.cjs
+          node --check firebase/account-service/school-migration.cjs
           node --check firebase/account-service/founder-session.cjs
           node --check firebase/account-service/founder-admin-deletion.cjs
           cmp founder/web/session-close.js firebase/account-service/session-close.js
