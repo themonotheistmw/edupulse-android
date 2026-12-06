@@ -1658,6 +1658,8 @@
                       state.issuedPasscodes[newUid] = {passcode};
                       delete state.sessionSlipPins[newUid];
                       await vault.finishParent(key, ticket.cipher, sameSession);
+                    } else {
+                      failures.push(s.name + ': A different PIN is already stored in the vault. Review this pending login before replacing it.');
                     }
                   }
                 } catch (_) { failures.push(s.name + ': PIN is in pending logins. Reopen this group to finish saving it.'); }
