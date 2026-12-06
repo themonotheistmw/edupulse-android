@@ -49,8 +49,13 @@ async function run() {
     await post(acct,'a',first);
     const student=()=>owner.ref(path+'/students/s').get().then(s=>s.val());
     assert.equal((await student()).feeBalance,50); assert.equal((await student()).totalPaid,50);
-    const third=req('three',75);await post(acct,'a',third);
-    const reverse={id:'rev_three',originalId:'three',type:'REVERSAL',amountPaise:7500,receiptNo:'REV-'+third.receiptNo};
+    // Database rules must reject excess money and waivers even from an old client.
+    await assert.rejects(post(acct,'a',req('excess',75)));
+    await assert.rejects(post(acct,'a',{id:'excess-waiver',type:'WAIVER',amountPaise:7500}));
+    assert.equal((await student()).feeBalance,50);
+    assert.equal((await student()).totalPaid,50);
+    const third=req('three',50);await post(acct,'a',third);
+    const reverse={id:'rev_three',originalId:'three',type:'REVERSAL',amountPaise:5000,receiptNo:'REV-'+third.receiptNo};
     await post(acct,'a',reverse);await post(acct,'a',reverse);
     assert.equal((await student()).feeBalance,50);assert.equal((await student()).totalPaid,50);
     await post(acct,'a',{id:'waiver',type:'WAIVER',amountPaise:1000});
