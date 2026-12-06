@@ -2216,6 +2216,8 @@
 
           <button id="btnMigrationPreview" type="button" class="oxford-btn p-3 rounded-xl">Check financial migration readiness</button>
           <p id="migrationPreviewResult" role="status" class="text-xs"></p>
+          <button id="btnApplyMoneyMigration" type="button" class="oxford-btn p-3 rounded-xl" disabled>Apply verified integer-paise migration</button>
+          <button id="btnEnableTeacherRoster" type="button" class="oxford-btn p-3 rounded-xl" disabled>Enable teacher financial-data isolation</button>
           <form id="sessionClose" class="p-5 space-y-3 oxford-card rounded-xl">
             <h3 class="font-bold">Review academic year</h3>
             <p>Select a school above, then review its roster before submitting the year-end plan. Your Firebase operator applies it with tools/apply-session-close.cjs. Fee balances carry forward.</p>
@@ -2251,6 +2253,7 @@
         </div>
       `;
 
+      let reviewedMigration=null;
       document.getElementById('btnMigrationPreview')?.addEventListener('click', async () => {
         const code=document.getElementById('exportSchool').value, sameSession=founderSession();
         if(!code || !sameSession()) return;
@@ -2258,9 +2261,37 @@
           const snapshot=(await get(ref(db,'schools_platform_v1/schools/'+code))).val();
           if(!sameSession() || document.getElementById('exportSchool').value!==code)return;
           const plan=migrationPlan(snapshot);
+          const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sessionFingerprintInput(snapshot)));
+          const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+          if(!sameSession()||document.getElementById('exportSchool').value!==code)return;
+          reviewedMigration={code,hash,ready:plan.ready};
+          document.getElementById('btnApplyMoneyMigration').disabled=!plan.ready;
+          document.getElementById('btnEnableTeacherRoster').disabled=false;
           document.getElementById('migrationPreviewResult').textContent=code+': '+plan.proposedFields+' proposed paise fields; '+plan.errors.length+' data conflicts; '+Object.keys(plan.teacherRoster).length+' projected pupils. Read-only preview. No records changed.';
         } catch(err) { if(sameSession())showToast(err.message,'error'); }
       });
+      for(const [id,kind] of [['btnApplyMoneyMigration','money'],['btnEnableTeacherRoster','roster']]){
+        document.getElementById(id)?.addEventListener('click',async e=>{
+          const selected=reviewedMigration,sameSession=founderSession();
+          if(!selected||document.getElementById('exportSchool').value!==selected.code||!sameSession())return;
+          if(kind==='money'&&!selected.ready)return;
+          if(!window.confirm('Apply the reviewed '+kind+' migration for '+selected.code+'? Existing records are retained. Only verified updated clients may use this mode.'))return;
+          const password=await requestSecret('Re-enter Founder password to authorize the reviewed migration.');
+          if(!password||!sameSession())return;
+          const b=e.currentTarget;b.disabled=true;
+          try{
+            await state.user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(state.user.email,password));
+            if(!sameSession()||document.getElementById('exportSchool').value!==selected.code)return;
+            const token=await state.user.getIdToken(true);
+            if(!sameSession())return;
+            const response=await fetch('https://edupulse-pin-reset.onrender.com/migrateSchool',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({schoolId:selected.code,hash:selected.hash,kind})});
+            if(!response.ok)throw Error('Migration was not confirmed. Service readiness or the reviewed school snapshot may have changed. Run a new preview.');
+            if(sameSession())showToast('Reviewed migration committed. Refresh the school and verify all totals.');
+            reviewedMigration=null;
+          }catch(err){if(sameSession())showToast(err.message,'error');}
+          finally{if(b.isConnected)b.disabled=false;}
+        });
+      }
       const closeForm = document.getElementById('sessionClose');
       const rosterBox = document.getElementById('sessionRoster');
       const schoolSelect = document.getElementById('exportSchool');
