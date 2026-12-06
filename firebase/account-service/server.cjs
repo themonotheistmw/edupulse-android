@@ -6,6 +6,7 @@ const {resetSchoolPin,closeSchoolSession,deleteSchoolAdmin,beginInstallation,fin
 const app = express();
 app.disable('x-powered-by');
 app.get('/health', (req, res) => res.sendStatus(204));
+app.get('/installationHealth', (req,res)=>res.set('Cache-Control','no-store').set('Access-Control-Allow-Origin','*').sendStatus(204));
 app.all('/resetSchoolPin', express.json({limit: '4kb'}), resetSchoolPin);
 app.all('/closeSchoolSession', express.json({limit:'256kb'}), closeSchoolSession);
 app.all('/deleteSchoolAdmin', express.json({limit:'4kb'}), deleteSchoolAdmin);
