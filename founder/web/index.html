@@ -2387,6 +2387,7 @@
         const stu = sc?.students?.[stuKey];
         if (!stu) return;
 
+        if (!state.connected) { showToast('Reconnect before collecting a fee. No payment was submitted.', 'error'); return; }
         const rupees = Number(document.getElementById('payAmount').value);
         if (!Number.isSafeInteger(rupees * 100) || !Number.isInteger(rupees) || rupees <= 0) { showToast('Enter a positive whole-rupee amount.', 'error'); return; }
         const notes = document.getElementById('payNotes').value.trim();
