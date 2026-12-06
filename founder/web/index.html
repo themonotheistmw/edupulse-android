@@ -1658,6 +1658,8 @@
                       state.issuedPasscodes[newUid] = {passcode};
                       delete state.sessionSlipPins[newUid];
                       await vault.finishParent(key, ticket.cipher, sameSession);
+                    } else {
+                      failures.push(s.name + ': Saved PIN differs from the resumed PIN. Review this account before exporting.');
                     }
                   }
                 } catch (_) { failures.push(s.name + ': PIN is in pending logins. Reopen this group to finish saving it.'); }
@@ -1687,6 +1689,11 @@
         const cls = document.getElementById('bulkClass')?.value || 'ALL';
         const preview = document.getElementById('bulkSlipsPreview');
         if (!schoolId || !preview) return;
+        const generation = Symbol('slipPreview');
+        preview.slipGeneration = generation;
+        const ownsPreview = () => preview.isConnected && preview.slipGeneration === generation &&
+          document.getElementById('bulkSchool')?.value === schoolId &&
+          (document.getElementById('bulkClass')?.value || 'ALL') === cls;
         preview.replaceChildren();
         const sc = state.schools[schoolId];
         const stuByKey = sc?.students || {};
@@ -1708,8 +1715,8 @@
             if (pins.length) candidates[uid] = pins;
           }
           printablePins = await currentSlipPins(schoolId, candidates, sameSession);
-        } catch { showToast('Could not confirm current PINs. Reopen the slips when connected.', 'error'); return; }
-        if (!sameSession() || !preview.isConnected) return;
+        } catch { if (sameSession() && ownsPreview()) showToast('Could not confirm current PINs. Reopen the slips when connected.', 'error'); return; }
+        if (!sameSession() || !ownsPreview()) return;
         const slips = Object.entries(state.userRoles || {})
           .map(([uid, r]) => ({ uid, ...(r || {}), pin: printablePins[uid] || '' }))
           .filter((r) => r.schoolId === schoolId && r.role === 'parent' && r.pin)
@@ -1751,14 +1758,14 @@
         `;
         const selected = Object.fromEntries(slips.map(r => [r.uid,r.pin]));
         const readyToExport = async () => {
-          if (!sameSession() || !preview.isConnected) return false;
+          if (!sameSession() || !ownsPreview()) return false;
           try {
             const current = await currentSlipPins(schoolId, selected, sameSession);
-            if (sameSession() && preview.isConnected && slips.every(r =>
+            if (sameSession() && ownsPreview() && slips.every(r =>
               state.userRoles[r.uid]?.schoolId === schoolId && state.userRoles[r.uid]?.studentId === r.studentId &&
               current[r.uid] === r.pin)) return true;
           } catch { /* Keep stale or unverifiable credentials out of exports. */ }
-          if (sameSession()) {
+          if (sameSession() && ownsPreview()) {
             preview.replaceChildren();
             showToast('The login details changed or could not be checked. Open the slips again.', 'error');
           }
