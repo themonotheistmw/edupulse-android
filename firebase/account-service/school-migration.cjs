@@ -36,8 +36,8 @@ async function migrateSchool({auth,db,token,body,clock=Date.now,rosterSyncVerifi
  const reviewed=kind==='money'?{...applyPatch(before,plan.patch),moneySchemaVersion:2}:{...before,teacherRoster:teacherRoster(before.students),teacherRosterEnabled:true};
  reviewed.auditLogs={...(before.auditLogs||{}),[id]:{actorUid:actor.uid,role:'founder',action:kind==='money'?'MIGRATE_INTEGER_PAISE':'ENABLE_TEACHER_ROSTER',target:schoolId,recordedAt:clock(),details:{previousFingerprint:hash,proposedFields:plan?.proposedFields??Object.keys(reviewed.teacherRoster||{}).length}}};
  if((await db.ref('founders/'+actor.uid).get()).val()!==true)throw fail(403);
- const tx=await school.transaction(current=>current&&fingerprint(current)===hash?reviewed:undefined,undefined,false);
- if(!tx.committed)throw fail(409);
+ const tx=await school.transaction(current=>current==null?null:fingerprint(current)===hash?reviewed:undefined,undefined,false);
+ if(!tx.committed||tx.snapshot?.val()?.auditLogs?.[id]?.details?.previousFingerprint!==hash)throw fail(409);
  return {kind,schoolId};
 }
 module.exports={fingerprint,applyPatch,migrateSchool};
