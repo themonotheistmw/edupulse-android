@@ -88,6 +88,20 @@ async function run() {
       await assertFails(teacher.ref(path+'/'+module).once('value'));
       await assertFails(acct.ref(path+'/'+module+'/bad').set({...record,id:'bad',amountPaise:1}));
     }
+    // Privacy mode is enabled only after the trusted projection synchronizer is deployed.
+    await teacher.ref(path+'/students').once('value');
+    await assertFails(teacher.ref(path+'/teacherRosterEnabled').set(true));
+    await env.withSecurityRulesDisabled(async operator=>{
+      await operator.database().ref(path).update({teacherRosterEnabled:true,teacherRoster:{s:{name:'Example',className:'8th'}}});
+    });
+    await assertFails(teacher.ref(path+'/students').once('value'));
+    await assertFails(teacher.ref(path+'/students/s/feeBalance').once('value'));
+    assert.deepEqual((await teacher.ref(path+'/teacherRoster/s').get()).val(),{name:'Example',className:'8th'});
+    await assertFails(env.authenticatedContext('foreignTeacher').database().ref(path+'/teacherRoster').once('value'));
+    await assertFails(teacher.ref(path+'/teacherRoster/s/feeBalance').set(123));
+    await admin.ref(path+'/students/s').once('value');
+    await acct.ref(path+'/students/s').once('value');
+    await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path+'/teacherRosterEnabled').set(false));
     const parentMarks = env.authenticatedContext('p').database().ref(path+'/marks');
     await assertFails(parentMarks.once('value'));
     await parentMarks.child('s').once('value');
