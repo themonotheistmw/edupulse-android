@@ -66,6 +66,16 @@ async function run() {
     await admin.ref(path+'/classTeachers/8th').set('teacher');
     await admin.ref('user_roles').orderByChild('schoolId').equalTo('A').once('value');
     await assertFails(admin.ref('user_roles').once('value'));
+    // EP-001: the School client listens at the collection, while families read only their own child.
+    await admin.ref(path+'/marks').once('value');
+    await teacher.ref(path+'/marks').once('value');
+    await owner.ref(path+'/marks').once('value');
+    await assertFails(acct.ref(path+'/marks').once('value'));
+    await assertFails(env.authenticatedContext('b').database().ref(path+'/marks').once('value'));
+    const parentMarks = env.authenticatedContext('p').database().ref(path+'/marks');
+    await assertFails(parentMarks.once('value'));
+    await parentMarks.child('s').once('value');
+    await assertFails(parentMarks.child('t').once('value'));
     const register = meeting => ({['attendance/2026-11-28 '+meeting+'/s']:meeting==='Morning'?'P':'A',
       ['attendanceByStudent/s/2026-11-28 '+meeting]:meeting==='Morning'?'P':'A'});
     await admin.ref(path+'/classTeachers/8th').remove();
@@ -134,6 +144,8 @@ async function run() {
     await owner.ref(path+'/status').set('Paused');
     await assertFails(acct.ref(path+'/receiptCounter').set(200));
     await assertFails(teacher.ref(path).update(register('Morning')));
+    await assertFails(admin.ref(path+'/marks').once('value'));
+    await assertFails(teacher.ref(path+'/marks').once('value'));
     await assertFails(admin.ref(path+'/admissions/test').set({name:'test'}));
     console.log('Passed vault isolation, school scoping, atomic payments, concurrent posts, retry, waiver and reversal checks.');
   } finally { await env.cleanup(); }
