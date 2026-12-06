@@ -102,6 +102,20 @@ async function run() {
     await admin.ref(path+'/students/s').once('value');
     await acct.ref(path+'/students/s').once('value');
     await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path+'/teacherRosterEnabled').set(false));
+    // Installation enforcement is opt-in, never a client-side boolean trust check.
+    const deviceId='a'.repeat(64);
+    await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path).update({
+      installationEnforced:true,licensedInstallations:{[deviceId]:{publicKey:'synthetic',enabled:true,expiresAt:Date.now()+60000}}
+    }));
+    await assertFails(teacher.ref(path+'/marks').once('value'));
+    await assertFails(admin.ref(path+'/students').once('value'));
+    const licensed=env.authenticatedContext('teacher',{edupulseInstallationId:deviceId,edupulseInstallationSchool:'A'}).database();
+    await licensed.ref(path+'/marks').once('value');
+    await assertFails(env.authenticatedContext('teacher',{edupulseInstallationId:deviceId,edupulseInstallationSchool:'B'}).database().ref(path+'/marks').once('value'));
+    await assertFails(licensed.ref(path+'/licensedInstallations/'+deviceId+'/enabled').set(false));
+    await owner.ref(path+'/licensedInstallations/'+deviceId+'/enabled').set(false);
+    await assertFails(licensed.ref(path+'/marks').once('value'));
+    await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path+'/installationEnforced').set(false));
     const parentMarks = env.authenticatedContext('p').database().ref(path+'/marks');
     await assertFails(parentMarks.once('value'));
     await parentMarks.child('s').once('value');
