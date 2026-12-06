@@ -3557,7 +3557,9 @@
     function renderDiary(main) {
       if (!state._diaryClassInit && state.role === 'teacher') { state.diaryClass = getTeacherDefaultClass(state.diaryClass); state._diaryClassInit = true; }
       const draftKey = JSON.stringify([state.user.uid,state.schoolId,state.diaryClass,state.diaryDate]);
-      const draft = diaryDrafts.get(draftKey) || loadAcademicDraft('diary',draftKey,{ cw:'', hw:'', subject:SUBJECTS[0], pending:false });
+      const draft = diaryDrafts.get(draftKey) || loadAcademicDraft('diary',draftKey,{ cw:'', hw:'', subject:SUBJECTS[0], pending:false, submission:null });
+      const diaryActor=state.user?.uid,diarySchool=state.schoolId,diaryClass=state.diaryClass,diaryDate=state.diaryDate;
+      const sameDiarySession=()=>state.user?.uid===diaryActor&&state.schoolId===diarySchool;
       diaryDrafts.set(draftKey,draft);
       const focused = document.activeElement;
       const cursor = ['dCw','dHw'].includes(focused?.id) ? [focused.id,focused.selectionStart,focused.selectionEnd] : null;
@@ -3610,7 +3612,9 @@
       cwInput.oninput = () => { draft.cw = cwInput.value; saveAcademicDraft('diary',draftKey,draft); };
       hwInput.oninput = () => { draft.hw = hwInput.value; saveAcademicDraft('diary',draftKey,draft); };
       subjectInput.onchange = () => { draft.subject = subjectInput.value; saveAcademicDraft('diary',draftKey,draft); };
-      for (const input of [cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = draft.pending;
+      for(const input of [cwInput,hwInput,subjectInput])input.disabled=draft.pending||!!draft.submission;
+      const diarySubmit=document.querySelector('#formDiary button[type="submit"]');
+      if(diarySubmit){diarySubmit.disabled=draft.pending;if(draft.submission)diarySubmit.textContent='Retry / confirm queued diary';}
       if (cursor && !draft.pending) {
         const input = document.getElementById(cursor[0]);
         input.focus({ preventScroll:true });
@@ -3623,24 +3627,34 @@
         const cw = document.getElementById('dCw').value.trim();
         const hw = document.getElementById('dHw').value.trim();
         if (!cw && !hw) { showToast('Enter classwork or homework.', 'error'); return; }
-        if (draft.pending) return;
-        if (!state.connected) { showToast('Offline: reconnect and tap Save. Your diary has not been submitted.', 'info'); return; }
-        draft.pending = true;
-        for (const input of [cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = true;
-        const id = `d_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        if(draft.pending||!sameDiarySession())return;
+        if(!draft.submission){
+          const id=db.ref().push().key;
+          draft.submission={id,date:diaryDate,className:diaryClass,subject:subjectInput.value,classwork:cw||'—',homework:hw||'—',postedBy:state.displayName||state.role,postedByUid:diaryActor};
+        }
+        if(!saveAcademicDraft('diary',draftKey,draft)){
+          showToast('Device storage unavailable. Submission not attempted; free storage and retry.','error');return;
+        }
+        if(!state.connected){
+          showToast('Diary queued on this device. Reconnect and tap Retry to confirm.','info');renderDiary(main);return;
+        }
+        draft.pending=true;
+        const submission=draft.submission;
+        for(const input of [cwInput,hwInput,subjectInput,diarySubmit])if(input)input.disabled=true;
         setSyncPill('syncing');
         try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${id}`), {
-            id, date: state.diaryDate, className: state.diaryClass, subject: document.getElementById('dSub').value, classwork: cw || '—', homework: hw || '—', postedBy: state.displayName || state.role, postedByUid: state.user.uid
-          });
-          diaryDrafts.delete(draftKey);
-          removeAcademicDraft('diary',draftKey);
+          if(submission.postedByUid!==diaryActor||submission.className!==diaryClass||submission.date!==diaryDate||!/^[-_a-zA-Z0-9]+$/.test(submission.id))throw Error('Queued diary scope changed.');
+          const target=ref(db,'schools_platform_v1/schools/'+diarySchool+'/diaries/'+submission.id);
+          const matches=row=>row&&Object.keys(submission).every(k=>row[k]===submission[k]);
+          const existing=(await get(target)).val();
+          if(!sameDiarySession())return;
+          if(existing&&!matches(existing))throw Error('Diary entry changed. Review the published entry before retrying.');
+          if(!existing)await set(target,submission);
+          if(!sameDiarySession())return;
+          diaryDrafts.delete(draftKey);removeAcademicDraft('diary',draftKey);
           showToast('Classwork & Homework saved live!');
-        } catch (err) { showToast(err.message, 'error'); }
-        finally {
-          draft.pending = false;
-          if (state.user && state.activeTab === 'diary' && state.role !== 'parent') renderDiary(main);
-        }
+        }catch(err){if(sameDiarySession())showToast('Diary not confirmed; queued copy retained. '+err.message,'error');}
+        finally{draft.pending=false;if(sameDiarySession()&&state.activeTab==='diary'&&state.diaryClass===diaryClass&&state.diaryDate===diaryDate)renderDiary(main);}
       });
       main.querySelectorAll('[data-del-d]').forEach((b) => b.addEventListener('click', async () => {
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${b.dataset.delD}`)); showToast('Entry deleted.', 'info'); } catch (err) { showToast(err.message, 'error'); }

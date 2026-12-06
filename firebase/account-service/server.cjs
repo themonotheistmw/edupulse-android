@@ -1,7 +1,7 @@
 'use strict';
 
 const express = require('express');
-const {resetSchoolPin,closeSchoolSession,deleteSchoolAdmin,beginInstallation,finishInstallation,migrateSchool} = require('./index.cjs');
+const {resetSchoolPin,closeSchoolSession,deleteSchoolAdmin,recoverSchoolAdminDeletion,beginInstallation,finishInstallation,migrateSchool} = require('./index.cjs');
 
 const app = express();
 app.disable('x-powered-by');
@@ -10,6 +10,7 @@ app.get('/installationHealth', (req,res)=>res.set('Cache-Control','no-store').se
 app.all('/resetSchoolPin', express.json({limit: '4kb'}), resetSchoolPin);
 app.all('/closeSchoolSession', express.json({limit:'256kb'}), closeSchoolSession);
 app.all('/deleteSchoolAdmin', express.json({limit:'4kb'}), deleteSchoolAdmin);
+app.all('/recoverSchoolAdminDeletion',express.json({limit:'4kb'}),recoverSchoolAdminDeletion);
 app.all('/beginInstallation', express.json({limit:'4kb'}), beginInstallation);
 app.all('/finishInstallation', express.json({limit:'4kb'}), finishInstallation);
 app.all('/migrateSchool', express.json({limit:'4kb'}), migrateSchool);

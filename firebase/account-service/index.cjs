@@ -5,7 +5,7 @@ const {getAuth} = require('firebase-admin/auth');
 const {getDatabase} = require('firebase-admin/database');
 const {resetPin} = require('./reset.cjs');
 const {closeSchoolSession} = require('./founder-session.cjs');
-const {deleteSchoolAdmin} = require('./founder-admin-deletion.cjs');
+const {deleteSchoolAdmin,recoverSchoolAdminDeletion} = require('./founder-admin-deletion.cjs');
 const {onValueWritten} = require('firebase-functions/v2/database');
 const {syncTeacherRoster} = require('./teacher-roster.cjs');
 const {beginInstallation,finishInstallation} = require('./installation-license.cjs');
@@ -83,5 +83,14 @@ exports.migrateSchool=onRequest({region:'asia-south1',cors:true,timeoutSeconds:6
  // Both deployment gates must be explicitly verified in a disposable environment.
  if(process.env.EDUPULSE_MIGRATION_VERIFIED!=='true')return res.sendStatus(503);
  try{const result=await migrateSchool({auth:getAuth(),db:getDatabase(),token:authorization[1],body:req.body,rosterSyncVerified:process.env.EDUPULSE_ROSTER_SYNC_VERIFIED==='true'});res.json(result);}
+ catch(err){res.sendStatus(Number.isInteger(err.status)?err.status:503);}
+});
+
+exports.recoverSchoolAdminDeletion=onRequest({region:'asia-south1',cors:true,timeoutSeconds:60,maxInstances:2},async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ if(req.method!=='POST')return res.sendStatus(405);
+ const authorization=/^Bearer (\S+)$/.exec(req.get('authorization')||'');
+ if(!authorization)return res.sendStatus(401);
+ try{await recoverSchoolAdminDeletion({auth:getAuth(),db:getDatabase(),token:authorization[1],requestId:req.body?.requestId});res.sendStatus(204);}
  catch(err){res.sendStatus(Number.isInteger(err.status)?err.status:503);}
 });

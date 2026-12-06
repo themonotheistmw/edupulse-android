@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {migrateSchool,fingerprint}=require('./account-service/school-migration.cjs');
 const {closeSchoolSession}=require('./account-service/founder-session.cjs');
-const {deleteSchoolAdmin}=require('./account-service/founder-admin-deletion.cjs');
+const {deleteSchoolAdmin,recoverSchoolAdminDeletion}=require('./account-service/founder-admin-deletion.cjs');
 const {syncTeacherRoster}=require('./account-service/teacher-roster.cjs');
 function fixture(){
  const now=Date.now();
@@ -58,4 +58,19 @@ test('administrator deletion preserves school records and cannot remove the last
  const y=fixture();y.set('user_roles/replacement',null);
  await assert.rejects(deleteSchoolAdmin({...y,token:'fixture',requestId:'request1'}),{status:409});
  assert.equal(y.deleted(),0);assert.equal(y.get('user_roles/old/role'),'admin');
+});
+
+test('Founder explicitly recovers a reserved deletion after Auth completed but cleanup failed',async()=>{
+ const x=fixture(),original=x.auth.deleteUser;let missing=false;
+ x.auth.deleteUser=async uid=>{await original(uid);missing=true;throw Object.assign(Error('connection lost after deletion'),{code:'test/network'});};
+ x.auth.getUser=async()=>{if(missing)throw Object.assign(Error('not found'),{code:'auth/user-not-found'});return {email:'admin.a@edupulse.app'};};
+ await assert.rejects(deleteSchoolAdmin({...x,token:'fixture',requestId:'request1'}));
+ assert.equal(x.get('admin_deletion_requests/request1/status'),'needs_review');
+ assert.equal(x.get('user_roles/old/role'),'deletion_pending');
+ await recoverSchoolAdminDeletion({...x,token:'fixture',requestId:'request1'});
+ assert.equal(x.deleted(),1);assert.equal(x.get('user_roles/old'),null);
+ assert.equal(x.get('admin_deletion_requests/request1/status'),'completed');
+ assert.equal(x.get('admin_deletion_school_locks/A'),null);
+ await recoverSchoolAdminDeletion({...x,token:'fixture',requestId:'request1'});
+ assert.equal(x.deleted(),1);
 });

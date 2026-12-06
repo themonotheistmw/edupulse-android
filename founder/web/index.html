@@ -1672,6 +1672,7 @@
 
       root.innerHTML = `
         <div class="space-y-6">
+          <div class="rounded-2xl border border-slate-200 p-4 space-y-2"><h3 class="text-sm font-bold">Administrator deletion history</h3><button id="btnLoadAdminDeletion" type="button" class="oxford-btn p-2 rounded-xl text-xs">Review / recover requests</button><div id="adminDeletionHistory" role="status" class="text-xs"></div></div>
           <div class="bg-amber-50 rounded-2xl border border-amber-200 p-4 space-y-2"><h3 class="text-sm font-bold">Private Passcode Vault</h3><p class="text-xs">Unlock to view saved new passcodes. Existing Firebase passwords cannot be retrieved.</p><button id="btnUnlockVault" type="button" class="px-4 py-2 rounded-xl oxford-btn text-xs font-bold">Unlock / Set Vault Passphrase</button></div>
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-4">
             <div>
@@ -1767,6 +1768,31 @@
         </div>
       `;
 
+      document.getElementById('btnLoadAdminDeletion')?.addEventListener('click',async()=>{
+        const same=founderSession(),owner=state.user?.uid,box=document.getElementById('adminDeletionHistory');
+        if(!same()||!box)return;
+        try{
+          const rows=(await get(ref(db,'admin_deletion_requests'))).val()||{};
+          if(!same()||!box.isConnected)return;
+          box.innerHTML=Object.entries(rows).filter(([,r])=>r.founderUid===owner).sort((a,b)=>(b[1].createdAt||0)-(a[1].createdAt||0)).slice(0,50).map(([id,r])=>`<div class="border-b py-2"><div>${esc(r.schoolId)} · ${esc(r.targetEmail)} · ${esc(r.status)}</div>${r.status==='needs_review'||r.status==='completed'?`<button type="button" data-recover-deletion="${esc(id)}" class="oxford-btn rounded p-2">Reconcile request</button>`:''}</div>`).join('')||'No deletion requests.';
+          box.querySelectorAll('[data-recover-deletion]').forEach(b=>b.addEventListener('click',async()=>{
+            const requestId=b.dataset.recoverDeletion;
+            if(!same()||!window.confirm('Reconcile this exact administrator deletion request? The school records will remain intact.'))return;
+            const password=await requestSecret('Re-enter your Founder password.');
+            if(!password||!same())return;
+            b.disabled=true;
+            try{
+              await state.user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(state.user.email,password));
+              if(!same())return;
+              const token=await state.user.getIdToken(true);
+              if(!same())return;
+              const result=await fetch('https://edupulse-pin-reset.onrender.com/recoverSchoolAdminDeletion',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({requestId})});
+              if(!result.ok)throw Error('Recovery not confirmed. The server has retained the request for review.');
+              if(same()){showToast('Administrator deletion reconciled.');document.getElementById('btnLoadAdminDeletion')?.click();}
+            }catch(err){if(same())showToast(err.message,'error');}finally{if(b.isConnected)b.disabled=false;}
+          }));
+        }catch(err){if(same())showToast(err.message,'error');}
+      });
       document.getElementById('btnUnlockVault')?.addEventListener('click', async () => {
         if (await ensureFounderVault()) { renderRoles(root); showToast('Saved passcodes unlocked for this session.'); }
       });
@@ -2221,7 +2247,7 @@
           <button id="btnEnableTeacherRoster" type="button" class="oxford-btn p-3 rounded-xl" disabled>Enable teacher financial-data isolation</button>
           <form id="sessionClose" class="p-5 space-y-3 oxford-card rounded-xl">
             <h3 class="font-bold">Review academic year</h3>
-            <p>Select a school above, then review its roster before submitting the year-end plan. Your Firebase operator applies it with tools/apply-session-close.cjs. Fee balances carry forward.</p>
+            <p>Select a school above, then review its roster before submitting the year-end plan. Confirm the reviewed plan in Founder to archive the ending session. Fee balances carry forward.</p>
             <label>Ending session <input name="ending" required aria-label="2026-27" placeholder="2026-27"></label>
             <label>New session <input name="next" required aria-label="2027-28" placeholder="2027-28"></label>
             <label>Last class offered <select name="last">${CLASSES.map(c => `<option ${c === (state.schools[state.selectedSchoolCode]?.terminalClass || '8th') ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
