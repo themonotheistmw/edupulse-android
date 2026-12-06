@@ -250,7 +250,34 @@ async function run() {
     await assertFails(admin.ref(path+'/marks').once('value'));
     await assertFails(teacher.ref(path+'/marks').once('value'));
     await assertFails(admin.ref(path+'/admissions/test').set({name:'test'}));
-    console.log('Passed vault isolation, school scoping, atomic payments, concurrent posts, retry, waiver and reversal checks.');
+    // A separate, synthetic v2 school validates integer math and legacy-client rejection.
+    const cpath='schools_platform_v1/schools/C';
+    await env.withSecurityRulesDisabled(async operator=>{
+      const db=operator.database();
+      await db.ref('user_roles/ca').set({schoolId:'C',role:'accountant'});
+      await db.ref('user_roles/cadmin').set({schoolId:'C',role:'admin'});
+      await db.ref(cpath).set({status:'Active',moneySchemaVersion:2,receiptCounter:100,students:{s:{
+        name:'Paise fixture',className:'8th',feeBalance:0.3,totalPaid:0,monthlyFee:0.1,transportFee:0.2,
+        feeBalancePaise:30,totalPaidPaise:0,monthlyFeePaise:10,transportFeePaise:20}}});
+    });
+    const ca=env.authenticatedContext('ca').database(), cadmin=env.authenticatedContext('cadmin').database();
+    const moneyPost=(details)=>ctx.postSchoolFee(ca,'C','s',details,'ca','2026-12-01');
+    const firstPaise={id:'p1',type:'PAYMENT',amountPaise:10};
+    await moneyPost(firstPaise); await moneyPost({id:'p2',type:'PAYMENT',amountPaise:20});
+    const cs=()=>owner.ref(cpath+'/students/s').get().then(s=>s.val());
+    assert.equal((await cs()).feeBalancePaise,0);assert.equal((await cs()).feeBalance,0);
+    assert.equal((await cs()).totalPaidPaise,30);assert.equal((await cs()).totalPaid,0.3);
+    await assertFails(cadmin.ref(cpath+'/students/s').update({feeBalance:50,feeBalancePaise:5000}));
+    await assertFails(cadmin.ref(cpath+'/students/s').remove());
+    await assert.rejects(moneyPost({id:'excess',type:'PAYMENT',amountPaise:1}));
+    await moneyPost({id:'rev_p1',type:'REVERSAL',amountPaise:10,originalId:'p1',receiptNo:'REV-'+firstPaise.receiptNo});
+    assert.equal((await cs()).feeBalancePaise,10);assert.equal((await cs()).totalPaidPaise,20);
+    await assertFails(cadmin.ref(cpath+'/students/s/feeBalance').set(1));
+    const canonicalBill={'students/s/feeBalance':{'.sv':{increment:0.3}},'students/s/feeBalancePaise':{'.sv':{increment:30}},'students/s/lastBillingMonth':'2026-12','billedMonths/2026-12':{billedBy:'cadmin',billedAt:1,count:1}};
+    await cadmin.ref(cpath).update(canonicalBill);
+    assert.equal((await cs()).feeBalancePaise,40);
+    await assertFails(cadmin.ref(cpath).update(canonicalBill));
+    console.log('Passed vault isolation, tenant and device scoping, append-only ledger, canonical paise, concurrent posting, retry, waiver and reversal checks.');
   } finally { await env.cleanup(); }
 }
 run().then(()=>process.exit(0), e=>{console.error(e);process.exit(1);});
