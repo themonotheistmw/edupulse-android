@@ -158,10 +158,11 @@ test('lookup and token backend failures retain their source error', async () => 
 test('reservation and completion verify server-confirmed ownership including a cold cache', async () => {
   for (const result of ['cold','null','foreign']) {
     const x=fixture(), ref=x.args.db.ref;
+    let coldResult;
     x.args.db.ref=path => {
       const r=ref(path), original=r.transaction;
       if (path===guard) r.transaction=async fn => {
-        if (result==='cold' && x.values.get(guard)?.phase==='auth_pending') assert.equal(fn(null),null);
+        if (result==='cold' && x.values.get(guard)?.phase==='auth_pending') coldResult=fn(null);
         const tx=await original(fn);
         if (tx.snapshot?.val()?.phase==='reserved' && result!=='cold') {
           tx.snapshot={val:() => result==='null'?null:{operation:'another',phase:'reserved'}};
@@ -170,7 +171,12 @@ test('reservation and completion verify server-confirmed ownership including a c
       };
       return r;
     };
-    if (result==='cold') { await resetPin(x.args); assert.equal(x.writes(),1); }
+    if (result==='cold') {
+      await resetPin(x.args);
+      assert.equal(x.writes(),1);
+      assert.strictEqual(coldResult,null);
+      assert.equal(x.values.get(guard).phase,'completed');
+    }
     else { await assert.rejects(resetPin(x.args),{status:409}); assert.equal(x.writes(),0); }
   }
 });
