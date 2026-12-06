@@ -267,6 +267,7 @@
   <script src="school-records.js"></script>
   <script src="school-export.js"></script>
   <script src="session-close.js"></script>
+  <script src="migration-preview.js"></script>
   <script src="fee-posting.js"></script>
   <script src="passcode-vault.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -2144,6 +2145,8 @@
             </button>
           </div>
 
+          <button id="btnMigrationPreview" type="button" class="oxford-btn p-3 rounded-xl">Check financial migration readiness</button>
+          <p id="migrationPreviewResult" role="status" class="text-xs"></p>
           <form id="sessionClose" class="p-5 space-y-3 oxford-card rounded-xl">
             <h3 class="font-bold">Review academic year</h3>
             <p>Select a school above, then review its roster before submitting the year-end plan. Your Firebase operator applies it with tools/apply-session-close.cjs. Fee balances carry forward.</p>
@@ -2179,6 +2182,16 @@
         </div>
       `;
 
+      document.getElementById('btnMigrationPreview')?.addEventListener('click', async () => {
+        const code=document.getElementById('exportSchool').value, sameSession=founderSession();
+        if(!code || !sameSession()) return;
+        try {
+          const snapshot=(await get(ref(db,'schools_platform_v1/schools/'+code))).val();
+          if(!sameSession() || document.getElementById('exportSchool').value!==code)return;
+          const plan=migrationPlan(snapshot);
+          document.getElementById('migrationPreviewResult').textContent=code+': '+plan.proposedFields+' proposed paise fields; '+plan.errors.length+' data conflicts; '+Object.keys(plan.teacherRoster).length+' projected pupils. Read-only preview. No records changed.';
+        } catch(err) { if(sameSession())showToast(err.message,'error'); }
+      });
       const closeForm = document.getElementById('sessionClose');
       const rosterBox = document.getElementById('sessionRoster');
       const schoolSelect = document.getElementById('exportSchool');
@@ -2207,8 +2220,19 @@
               prepareSessionClose(baseline,ending,next,last,choices,CLASSES,state.user.uid,Date.now());
               const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sessionFingerprintInput(baseline)));
               const hash = Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
-              await set(ref(db,'sessionCloseRequests/' + code),{ending,next,last,choices,classes:CLASSES,actor:state.user.uid,hash});
-              rosterBox.textContent = 'Year-end plan saved for ' + code + '. Your Firebase operator can now apply it.';
+              const sameSession=founderSession();
+              if(!window.confirm('Archive '+ending+' and open '+next+' for '+code+'? The reviewed student outcomes will be applied.'))return;
+              const password=await requestSecret('Re-enter your Founder password to authorize this session close.');
+              if(!password || !sameSession())return;
+              await state.user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(state.user.email,password));
+              if(!sameSession())return;
+              const token=await state.user.getIdToken(true);
+              if(!sameSession())return;
+              const result=await fetch('https://edupulse-pin-reset.onrender.com/closeSchoolSession',{method:'POST',
+                headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+                body:JSON.stringify({schoolId:code,ending,next,last,choices,hash})});
+              if(!result.ok)throw Error('Session close was not confirmed. Refresh the school records and review the archive before retrying.');
+              if(sameSession())showToast('Session archived and next session opened.');
             } catch(err) { showToast(err.message,'error'); } finally { btn.disabled = false; }
           };
         } catch(err) { showToast(err.message,'error'); }
