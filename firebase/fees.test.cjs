@@ -141,6 +141,19 @@ async function run() {
     const recovered = (await recovery.once('value')).val();
     assert.deepEqual(recovered,closed);
     });
+    // Admission conversion must commit the linked record and state together, only once.
+    const leadKey='adm_fixture', linked='lead_'+leadKey;
+    await admin.ref(path+'/admissions/'+leadKey).set({studentName:'Synthetic pupil',targetClass:'8th',status:'Enquiry'});
+    const conversion={
+      ['students/'+linked]:{id:linked,sourceAdmissionId:leadKey,admNo:'TMP-'+leadKey,name:'Synthetic pupil',className:'8th'},
+      ['admissions/'+leadKey+'/status']:'Admitted',
+      ['admissions/'+leadKey+'/admittedStudentId']:linked
+    };
+    await assertFails(admin.ref(path+'/admissions/'+leadKey).update({status:'Admitted',admittedStudentId:linked}));
+    await admin.ref(path).update(conversion);
+    assert.equal((await admin.ref(path+'/admissions/'+leadKey+'/admittedStudentId').once('value')).val(),linked);
+    await assertFails(admin.ref(path).update(conversion));
+    assert.equal((await admin.ref(path+'/students/'+linked+'/name').once('value')).val(),'Synthetic pupil');
     await owner.ref(path+'/status').set('Paused');
     await assertFails(acct.ref(path+'/receiptCounter').set(200));
     await assertFails(teacher.ref(path).update(register('Morning')));
