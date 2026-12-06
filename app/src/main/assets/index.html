@@ -881,7 +881,7 @@
         bind('students', 'students');
         bind('timetable', 'timetable');
         bind('attendance', 'attendance');
-        bind('marks', 'marks');
+        if (state.role === 'admin' || state.role === 'teacher' || state.role === 'founder') bind('marks', 'marks');
         bind('staffCheckins', 'staffCheckins');
         bind('examDatesheet', 'examDatesheet');
         bind('studentLeaves', 'studentLeaves');
@@ -2425,7 +2425,8 @@
       const students = toArr(state.school.students).filter((s) => s.status !== 'Left');
       const box = todayCashBox();
       const records = state.school.attendance || {};
-      const todayMap = records[todayIST() + ' Afternoon'] || records[todayIST() + ' Morning'] || records[todayIST()] || {};
+      // Prefer the latest recorded meeting per pupil; an incomplete afternoon register must not erase morning marks.
+      const todayMap = {...(records[todayIST()] || {}), ...(records[todayIST() + ' Morning'] || {}), ...(records[todayIST() + ' Afternoon'] || {})};
       let present = 0, absent = 0;
       students.forEach((s) => { if (todayMap[s._key] === 'P') present++; else if (todayMap[s._key] === 'A') absent++; });
       const pct = students.length ? Math.round((present / students.length) * 100) : 0;
@@ -2821,7 +2822,7 @@
       // Sheet 3: Payment Ledger
       const payRows = [['Receipt No', 'Paid Date', 'Admission No', 'Student Name', 'Amount (INR)', 'Class', 'Mode / Notes']];
       payments.forEach((p) => {
-        payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', (Number(p.amountPaise) || 0) / 100, p.stuClass || '', p.notes || '']);
+        payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', (p.type === 'REVERSAL' ? -1 : 1) * (Number(p.amountPaise) || 0) / 100, p.stuClass || '', p.notes || '']);
       });
       if (payments.length) {
         payRows.push(['TOTAL', '', '', { f: `COUNTA(A2:A${lastPayRow})` }, { f: `SUM(E2:E${lastPayRow})` }, '', '']);
@@ -3188,7 +3189,7 @@
         if (auth.currentUser?.uid !== user.uid || state.schoolId !== school || !element.isConnected) return false;
         const current = rows?.[payment._key];
         if (current?.type === 'PAYMENT' && current.receiptNo === payment.receiptNo &&
-            current.amountPaise === payment.amountPaise && !receiptIsVoided(rows, payment)) return true;
+            current.amountPaise === payment.amountPaise && (current.paidDate || '') === (payment.paidDate || '') && !receiptIsVoided(rows, payment)) return true;
         showToast('This payment receipt is voided or unavailable. Reopen its history.', 'error');
       } catch {
         showToast('Connect to the internet to confirm this payment receipt before sharing or printing.', 'error');
@@ -3200,8 +3201,11 @@
       const item = document.querySelector('#docBody [data-payment-key]');
       if (!item) return true;
       const key = item.dataset.paymentKey, student = item.dataset.paymentStudent;
-      const payment = state.school.payments?.[student]?.[key];
-      return confirmPaymentReceipt(student, {...payment, _key:key}, item);
+      // Check the immutable values displayed in this document, not a newer cache entry.
+      if (!item.hasAttribute('data-payment-amount') || !item.hasAttribute('data-payment-receipt')) return false;
+      const amountPaise = Number(item.dataset.paymentAmount);
+      if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) return false;
+      return confirmPaymentReceipt(student, {type:'PAYMENT', _key:key, receiptNo:item.dataset.paymentReceipt, amountPaise, paidDate:item.dataset.paymentDate}, item);
     }
 
     function shareReceiptPngWhatsApp(stu, pay) {
@@ -3281,7 +3285,7 @@
           const amount = formatINR(Math.abs(Number(pay.amountPaise) || 0) / 100);
           state.lastDocText = [state.school.name, 'Fee receipt ' + pay.receiptNo, s.name, pay.paidDate, 'Amount paid: ' + amount].join('\n');
           document.getElementById('docBody').innerHTML = `
-            <section data-payment-student="${esc(stuKey)}" data-payment-key="${esc(pay._key)}" class="bg-white text-slate-900 border-2 border-[#0B1F3A] rounded-xl p-5 space-y-4" style="border:2px solid #0B1F3A;border-radius:12px;padding:22px">
+            <section data-payment-student="${esc(stuKey)}" data-payment-key="${esc(pay._key)}" data-payment-receipt="${esc(pay.receiptNo || '')}" data-payment-amount="${esc(pay.amountPaise)}" data-payment-date="${esc(pay.paidDate || '')}" class="bg-white text-slate-900 border-2 border-[#0B1F3A] rounded-xl p-5 space-y-4" style="border:2px solid #0B1F3A;border-radius:12px;padding:22px">
               <header class="text-center border-b-2 border-[#D4AF37] pb-3">
                 <h2 class="font-extrabold text-lg text-[#0B1F3A]">${esc(state.school.name || 'EduPulse School')}</h2>
                 <p class="text-xs tracking-widest font-bold text-[#8B6914]">OFFICIAL FEE RECEIPT</p>
