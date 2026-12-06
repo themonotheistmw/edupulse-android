@@ -37,6 +37,8 @@ jobs:
           node --check firebase/account-service/founder-session.cjs
           node --check firebase/account-service/founder-admin-deletion.cjs
           cmp founder/web/session-close.js firebase/account-service/session-close.js
+          cmp founder/web/migration-preview.js firebase/account-service/migration-preview.js
+          node --check firebase/account-service/teacher-roster.cjs
       - name: Verify safe staff recovery tool syntax
         run: node --check tools/reconcile-school-staff.cjs
       - name: Verify public APK update notification
