@@ -1,0 +1,149 @@
+name: Private verified EduPulse 3.2.13 candidate
+on:
+  push:
+    branches: [release/3.2.13-final-verification]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: edupulse-private-candidate-3-2-13
+  cancel-in-progress: false
+jobs:
+  verify-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require exact verified source and version-only app changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: 64fec92fdf4c1f09364d73bf45266f40c5abcccd
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$SOURCE_SHA" HEAD
+          python3 - <<'PY'
+          import pathlib, subprocess, os
+          source=os.environ['SOURCE_SHA']
+          allowed={
+            'app/build.gradle': [('versionCode 22','versionCode 25'),('versionName "3.2.10"','versionName "3.2.13"')],
+            'app/src/main/assets/index.html':[('EduPulse v3.2.10 • School ERP','EduPulse v3.2.13 • School ERP'),("installedVersion?.() || '3.2.10'","installedVersion?.() || '3.2.13'")],
+            'founder/web/index.html':[('Private Multi-School Control • v3.2.10','Private Multi-School Control • v3.2.13')]
+          }
+          changed=set(subprocess.check_output(['git','diff','--name-only',source,'HEAD'],text=True).splitlines())
+          assert changed <= set(allowed)|{'.github/workflows/private-candidate-3213.yml','docs/release-3.2.13-gates.md'},changed
+          for path,changes in allowed.items():
+              expected=subprocess.check_output(['git','show',source+':'+path],text=True)
+              for old,new in changes:
+                  assert expected.count(old)==1,(path,old)
+                  expected=expected.replace(old,new)
+              assert pathlib.Path(path).read_text()==expected,path
+          PY
+          # Await the exact source's existing PR checks, not a different or older green commit.
+          # No additional production deployment or public release is authorized.
+          for id in 47867923608 47867923779 47867923549 47867923589; do
+            for attempt in $(seq 1 200); do
+              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id")
+              test "$(jq -r .head_sha <<< "$result")" = "$SOURCE_SHA"
+              if [[ $(jq -r .status <<< "$result") == completed ]]; then
+                test "$(jq -r .conclusion <<< "$result")" = success
+                break
+              fi
+              test "$attempt" -lt 200
+              sleep 10
+            done
+          done
+  sign:
+    needs: verify-source
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - edition: School
+            founder: 'false'
+            package: com.monotheistmw.edupulse
+            assets: app/src/main/assets
+          - edition: Founder
+            founder: 'true'
+            package: com.monotheistmw.edupulse.founder
+            assets: founder/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build exact candidate
+        run: |
+          sdk_manager=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)
+          "$sdk_manager" --install 'platforms;android-36' 'build-tools;36.0.0'
+          gradle :app:assembleRelease -PedupulseFounder=${{ matrix.founder }}
+      - name: Verify contents and sign with original certificate
+        env:
+          EDITION: ${{ matrix.edition }}
+          PACKAGE_ID: ${{ matrix.package }}
+          ASSETS: ${{ matrix.assets }}
+          SIGNING_STORE: ${{ secrets.EDUPULSE_REINSTALL_KEY_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.EDUPULSE_REINSTALL_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.EDUPULSE_REINSTALL_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          sdk=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$sdk/aapt2" dump badging "$apk" > "$RUNNER_TEMP/manifest.txt"
+          grep -F "package: name='$PACKAGE_ID' versionCode='25' versionName='3.2.13'" "$RUNNER_TEMP/manifest.txt"
+          unzip -p "$apk" assets/index.html | cmp - "$ASSETS/index.html"
+          unzip -p "$apk" assets/fee-posting.js | cmp - "$ASSETS/fee-posting.js"
+          if [[ "$EDITION" == Founder ]]; then
+            unzip -p "$apk" assets/workspace/index.html | cmp - app/src/main/assets/index.html
+            unzip -p "$apk" assets/migration-preview.js | cmp - founder/web/migration-preview.js
+          fi
+          [[ "$EXPECTED_CERT" =~ ^[0-9a-f]{64}$ ]]
+          key="$RUNNER_TEMP/edupulse.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$SIGNING_STORE" | base64 -d > "$key"
+          cert=$(keytool -exportcert -keystore "$key" -alias edupulse -storepass:env SIGNING_PASSWORD | sha256sum | cut -d' ' -f1)
+          test "$cert" = "$EXPECTED_CERT"
+          mkdir -p dist
+          out="dist/EduPulse-$EDITION-3.2.13-CANDIDATE.apk"
+          "$sdk/apksigner" sign --ks "$key" --ks-key-alias edupulse --ks-pass env:SIGNING_PASSWORD --out "$out" "$apk"
+          "$sdk/apksigner" verify --print-certs "$out" > "dist/$EDITION-certificate.txt"
+          grep -F "certificate SHA-256 digest: $EXPECTED_CERT" "dist/$EDITION-certificate.txt"
+          (cd dist && sha256sum "EduPulse-$EDITION-3.2.13-CANDIDATE.apk" > "$EDITION-SHA256SUMS.txt")
+          printf '%s\n' "$GITHUB_SHA" > "dist/$EDITION-source.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EduPulse-${{ matrix.edition }}-3.2.13-private-candidate
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+  package:
+    needs: sign
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: EduPulse-*-3.2.13-private-candidate
+          merge-multiple: true
+          path: dist
+      - run: |
+          cd dist
+          sha256sum -c School-SHA256SUMS.txt
+          sha256sum -c Founder-SHA256SUMS.txt
+          test "$(cat School-source.txt)" = "$GITHUB_SHA"
+          test "$(cat Founder-source.txt)" = "$GITHUB_SHA"
+          cp ../docs/release-3.2.13-gates.md RELEASE-GATES.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EduPulse-3.2.13-verified-private-candidates
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
