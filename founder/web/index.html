@@ -856,7 +856,7 @@
           const schoolRef = ref(db, 'schools_platform_v1/schools/' + code);
           const licenseChangeId = push(schoolRef.child('auditLogs')).key;
           const created = await runTransaction(schoolRef, current => current === null && sameSession() ? {
-            code, name, meta, status: 'Active', schemaVersion: 2, receiptCounter: 100, licenseExpiresAt, licenseChangeId, createdAt: serverTimestamp(),
+            code, name, meta, status: 'Active', schemaVersion: 2, moneySchemaVersion: 2, receiptCounter: 100, licenseExpiresAt, licenseChangeId, createdAt: serverTimestamp(),
             auditLogs: {[licenseChangeId]: {actorUid:state.user.uid, role:'founder', action:'SET_SCHOOL_LICENSE', target:code,
               details:{licenseExpiresAt,days}, recordedAt:serverTimestamp()}}
           } : undefined);
