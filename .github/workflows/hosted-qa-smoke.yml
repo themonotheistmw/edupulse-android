@@ -1,0 +1,28 @@
+name: Hosted QA endpoint security smoke
+on:
+  push:
+    branches: [verify/3212-hosted-qa]
+permissions:
+  contents: read
+jobs:
+  qa-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check isolated hosted service and unauthenticated rejection
+        run: |
+          set -euo pipefail
+          base=https://edupulse-pin-reset-qa.onrender.com
+          check() {
+            local want="$1" method="$2" route="$3"
+            local status
+            status=$(curl --silent --show-error --retry 2 --retry-delay 2 --max-time 75 -o /dev/null -w '%{http_code}' -X "$method" -H 'Content-Type: application/json' "$base/$route")
+            printf '%s %s -> %s (expected %s)\n' "$method" "$route" "$status" "$want"
+            test "$status" = "$want"
+          }
+          check 204 GET health
+          check 204 GET installationHealth
+          for route in resetSchoolPin closeSchoolSession deleteSchoolAdmin recoverSchoolAdminDeletion beginInstallation finishInstallation migrateSchool; do
+            check 401 POST "$route"
+            check 405 GET "$route"
+          done
