@@ -52,8 +52,16 @@ async function finishInstallation({auth,db,token,schoolId,publicKey,challenge,si
  const current=(await challengeRef.get()).val();
  const matches=c=>c?.schoolId===schoolId&&c.installationId===k.id&&c.challenge===challenge&&c.expiresAt>clock();
  if(!matches(current)||!verify('sha256',Buffer.from('EduPulse-install-v1:'+challenge),k.key,Buffer.from(signature,'base64')))throw fail(403);
- const consumed=await challengeRef.transaction(c=>matches(c)?null:undefined);
- if(!consumed.committed)throw fail(409);
+ // RTDB transactions can initially receive null even when the server has data.
+ // Let that tentative null reach the server for a compare-and-retry, but never
+ // authorize a token from a null commit. Only our unique consumption marker wins.
+ const attempt=randomBytes(32).toString('hex');
+ const consumed=await challengeRef.transaction(c=>{
+   if(c==null)return null;
+   if(!matches(c))return undefined;
+   return {consumedBy:attempt,expiresAt:c.expiresAt};
+ },undefined,false);
+ if(!consumed.committed||consumed.snapshot?.val()?.consumedBy!==attempt)throw fail(409);
  const registration=(await schoolRef.child('licensedInstallations').child(k.id).get()).val();
  if(!approved(registration,clock())||registration.publicKey!==k.encoded)throw fail(403);
  // Extra claims belong to this custom-token session, not global user claims.
