@@ -72,3 +72,10 @@ test('a missing server challenge cannot authorize a token even if a null transac
  const o=await beginInstallation(x.args);
  await assert.rejects(finishInstallation({...x.args,challenge:o.challenge,signature:x.sign(o.challenge)}),{status:409});
 });
+
+test('hosted service account signer is explicit and bound to the configured project',()=>{
+ const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'account-service/index.cjs'),'utf8');
+ assert.match(source,/account\.project_id!==target/);
+ assert.match(source,/options\.credential=cert\(account\)/);
+ assert.match(source,/initializeApp\(options\)/);
+});
