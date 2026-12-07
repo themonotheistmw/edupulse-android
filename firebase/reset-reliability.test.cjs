@@ -201,6 +201,8 @@ test('password transport sends one POST and classifies only explicit provider re
     for (const [code,response,expected] of [
       [200,{localId:'teacher'},'ok'], [403,{error:{status:'PERMISSION_DENIED'}},'refused'],
       [400,{error:{message:'INVALID_PASSWORD'}},'refused'], [500,{error:{status:'INTERNAL'}},'unknown'],
+      [400,{error:{message:{toString:null,valueOf:null}}},'unknown'],
+      [403,{error:{status:'PERMISSION_DENIED',message:42}},'unknown'],
       [302,{},'unknown'], [200,{localId:'other'},'unknown'], [403,{},'unknown'], [0,{},'unknown']
     ]) {
       status=code; body=JSON.stringify(response);
