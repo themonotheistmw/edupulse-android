@@ -575,6 +575,20 @@
       return '₹' + (Number(n) || 0).toLocaleString('en-IN');
     }
 
+    // Keep the teacher projection and canonical profile in one atomic RTDB write.
+    const ROSTER_FIELDS = ["id","admNo","name","className","status","guardian","phone","routeId"];
+    function projectedStudent(profile) {
+      return Object.fromEntries(ROSTER_FIELDS.filter(k => Object.hasOwn(profile,k) && profile[k] != null).map(k => [k,profile[k]]));
+    }
+    function studentProfileUpdate(key, patch, privacyEnabled, isNew) {
+      if (isNew) return {['students/'+key]:patch,...(privacyEnabled?{['teacherRoster/'+key]:projectedStudent(patch)}:{})};
+      const changes={};
+      for (const [field,value] of Object.entries(patch)) {
+        changes['students/'+key+'/'+field]=value;
+        if (privacyEnabled && ROSTER_FIELDS.includes(field)) changes['teacherRoster/'+key+'/'+field]=value;
+      }
+      return changes;
+    }
     function toArr(obj) {
       if (!obj || typeof obj !== 'object') return [];
       return Object.entries(obj).filter(([, v]) => v && typeof v === 'object').map(([k, v]) => ({ _key: k, ...v, id: v.id || k }));
@@ -1677,10 +1691,11 @@
           if (!lead || lead.status === 'Closed') throw Error('This enquiry is no longer open.');
           if (lead.status === 'Admitted') { showToast('This enquiry has already been admitted.'); return; }
           // Stable keys and a single server-validated multipath write make retries safe.
-          await update(schoolRef, {
-            ['students/' + stuId]: {id:stuId, sourceAdmissionId:leadKey, admNo, name:lead.studentName,
+          const admittedStudent = {id:stuId, sourceAdmissionId:leadKey, admNo, name:lead.studentName,
               className:lead.targetClass, guardian:lead.parentName || '', phone:lead.phone || '',
-              monthlyFee:0, transportFee:0, feeBalance:0, totalPaid:0, monthlyFeePaise:0,transportFeePaise:0,feeBalancePaise:0,totalPaidPaise:0, feeStatus:'Cleared', status:'Active'},
+              monthlyFee:0, transportFee:0, feeBalance:0, totalPaid:0, monthlyFeePaise:0,transportFeePaise:0,feeBalancePaise:0,totalPaidPaise:0, feeStatus:'Cleared', status:'Active'};
+          await update(schoolRef, {
+            ...studentProfileUpdate(stuId, admittedStudent, state.school.teacherRosterEnabled===true, true),
             ['admissions/' + leadKey + '/status']:'Admitted',
             ['admissions/' + leadKey + '/admittedStudentId']:stuId
           });
@@ -1897,7 +1912,7 @@
         const sid = document.getElementById('asgRtStu').value;
         const rid = document.getElementById('asgRtId').value;
         if (!sid) return;
-        try { await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${sid}`), { routeId: rid || null }); showToast('Student route updated!'); } catch (err) { showToast(err.message, 'error'); }
+        try { await update(ref(db, `schools_platform_v1/schools/${state.schoolId}`), studentProfileUpdate(sid, {routeId:rid || null}, state.school.teacherRosterEnabled===true, false)); showToast('Student route updated!'); } catch (err) { showToast(err.message, 'error'); }
       });
       main.querySelectorAll('[data-del-rt]').forEach((b) => b.addEventListener('click', async () => {
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/transport/${b.dataset.delRt}`)); } catch (err) { showToast(err.message, 'error'); }
@@ -4510,16 +4525,16 @@
         };
         setSyncPill('syncing');
         try {
-          const studentRef = ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${key}`);
+          const schoolRef = ref(db, `schools_platform_v1/schools/${state.schoolId}`);
           if(state.school.moneySchemaVersion===2)payload=studentMoneyFields(payload,prev,!editKey);
           if (editKey) {
             const patch = {};
             for (const [field, value] of Object.entries(payload)) {
               if (!['feeBalance','feeStatus','feeBalancePaise','totalPaid','totalPaidPaise'].includes(field) && value !== prev[field]) patch[field] = value;
             }
-            await update(studentRef, patch);
+            if (Object.keys(patch).length) await update(schoolRef, studentProfileUpdate(key, patch, state.school.teacherRosterEnabled===true, false));
           } else {
-            await set(studentRef, payload);
+            await update(schoolRef, studentProfileUpdate(key, payload, state.school.teacherRosterEnabled===true, true));
           }
           await writeAudit(editKey ? 'UPDATE_STUDENT' : 'ADD_STUDENT', key, { admNo });
           closeModal('modalStudent'); showToast('Student saved live!');
