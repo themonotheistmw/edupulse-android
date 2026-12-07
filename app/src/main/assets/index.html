@@ -952,7 +952,10 @@
               renderApp();
             },()=>showToast('Unable to load the class roster. Contact the school administrator.','error'));
           }));
-        } else bind('students', 'students');
+        } else {
+          bind('students', 'students');
+          if (state.role === 'admin' || state.role === 'founder') bind('teacherRosterEnabled', 'teacherRosterEnabled');
+        }
         bind('timetable', 'timetable');
         bind('attendance', 'attendance');
         if (state.role === 'admin' || state.role === 'teacher' || state.role === 'founder') bind('marks', 'marks');
