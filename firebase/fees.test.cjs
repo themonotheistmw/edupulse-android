@@ -92,7 +92,7 @@ async function run() {
     await teacher.ref(path+'/students').once('value');
     await assertFails(teacher.ref(path+'/teacherRosterEnabled').set(true));
     await env.withSecurityRulesDisabled(async operator=>{
-      await operator.database().ref(path).update({teacherRosterEnabled:true,teacherRoster:{s:{name:'Example',className:'8th'}}});
+      await operator.database().ref(path).update({teacherRosterEnabled:true,teacherRoster:{s:{name:'Example',className:'8th'},t:{name:'Second'}}});
     });
     await assertFails(teacher.ref(path+'/students').once('value'));
     await assertFails(teacher.ref(path+'/students/s/feeBalance').once('value'));
@@ -101,7 +101,17 @@ async function run() {
     await assertFails(teacher.ref(path+'/teacherRoster/s/feeBalance').set(123));
     await admin.ref(path+'/students/s').once('value');
     await acct.ref(path+'/students/s').once('value');
-    await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path+'/teacherRosterEnabled').set(false));
+    await assertFails(admin.ref(path+'/students/s/name').set('Unpaired edit'));
+    await assertFails(admin.ref(path+'/teacherRoster/s/name').set('Unpaired projection'));
+    await assertFails(admin.ref(path+'/teacherRoster/s/feeBalance').set(123));
+    await assertFails(admin.ref(path+'/teacherRoster/s').remove());
+    await admin.ref(path).update({'students/s/name':'Renamed','teacherRoster/s/name':'Renamed'});
+    assert.equal((await teacher.ref(path+'/teacherRoster/s/name').get()).val(),'Renamed');
+    await assertFails(admin.ref(path+'/students/new').set({id:'new',name:'New pupil'}));
+    await admin.ref(path).update({'students/new':{id:'new',name:'New pupil'},'teacherRoster/new':{id:'new',name:'New pupil'}});
+    assert.equal((await teacher.ref(path+'/teacherRoster/new/name').get()).val(),'New pupil');
+    await assertFails(owner.ref(path+'/teacherRosterEnabled').set(false));
+    await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path).update({teacherRosterEnabled:false,'students/s/name':'Example','students/new':null,'teacherRoster':null}));
     // Installation enforcement is opt-in, never a client-side boolean trust check.
     const deviceId='a'.repeat(64);
     await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path).update({
