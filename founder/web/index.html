@@ -384,16 +384,16 @@
     }
 
     // Keep the teacher projection and canonical profile in one atomic RTDB write.
-    const ROSTER_FIELDS = ["id","admNo","name","className","status","guardian","phone","routeId"];
+    const PROFILE_ROSTER_FIELDS = ["id","admNo","name","className","status","guardian","phone","routeId"];
     function projectedStudent(profile) {
-      return Object.fromEntries(ROSTER_FIELDS.filter(k => Object.hasOwn(profile,k) && profile[k] != null).map(k => [k,profile[k]]));
+      return Object.fromEntries(PROFILE_ROSTER_FIELDS.filter(k => Object.hasOwn(profile,k) && profile[k] != null).map(k => [k,profile[k]]));
     }
     function studentProfileUpdate(key, patch, privacyEnabled, isNew) {
       if (isNew) return {['students/'+key]:patch,...(privacyEnabled?{['teacherRoster/'+key]:projectedStudent(patch)}:{})};
       const changes={};
       for (const [field,value] of Object.entries(patch)) {
         changes['students/'+key+'/'+field]=value;
-        if (privacyEnabled && ROSTER_FIELDS.includes(field)) changes['teacherRoster/'+key+'/'+field]=value;
+        if (privacyEnabled && PROFILE_ROSTER_FIELDS.includes(field)) changes['teacherRoster/'+key+'/'+field]=value;
       }
       return changes;
     }
