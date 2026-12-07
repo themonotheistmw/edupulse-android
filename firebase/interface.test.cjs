@@ -271,4 +271,5 @@ assert.match(fs.readFileSync(require('node:path').join(__dirname,'../app/src/mai
   const initializer=founderHtml.match(/runTransaction\(schoolRef, current => current === null && sameSession\(\) \? \{([\s\S]*?)\} : undefined\)/);
   assert.ok(initializer,'Founder school creation transaction not found');
   assert.match(initializer[1],/\bmoneySchemaVersion:\s*2\b/,'New schools must initialize the integer-paise schema');
+  assert.match(initializer[1],/\bteacherRosterEnabled:\s*true\b/,'New schools must initialize restricted roster privacy');
 }
