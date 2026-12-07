@@ -51,7 +51,9 @@ function sendPassword(url, token, uid, pin, operation) {
         if (res.statusCode === 200 && result?.localId === uid) return resolve();
         const failure = Error('Password update could not be confirmed.');
         const code = result?.error?.status;
-        const reason = String(result?.error?.message || '').split(' : ')[0];
+        const message = result?.error?.message;
+        const reason = typeof message === 'string' ? message.split(' : ')[0] : '';
+        if (message != null && typeof message !== 'string') return reject(failure);
         if ((res.statusCode === 403 && (code === 'PERMISSION_DENIED' || ['INSUFFICIENT_PERMISSION','PERMISSION_DENIED'].includes(reason))) ||
             (res.statusCode === 401 && code === 'UNAUTHENTICATED') ||
             (res.statusCode === 400 && ['USER_NOT_FOUND','INVALID_PASSWORD','WEAK_PASSWORD','PASSWORD_DOES_NOT_MEET_REQUIREMENTS'].includes(reason)) ||
