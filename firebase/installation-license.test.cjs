@@ -3,9 +3,17 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {generateKeyPairSync,sign}=require('node:crypto');
 const {installationKey,beginInstallation,finishInstallation,installationAllowed}=require('./account-service/installation-license.cjs');
-function fixture(){
+function fixture({cold=false,loseChallenge=false}={}){
  const values=new Map(),now=Date.now(),base='schools_platform_v1/schools/A';
- function ref(p=''){return {child:k=>ref(p+'/'+k),get:async()=>({val:()=>values.get(p)??null}),set:async v=>values.set(p,v),transaction:async fn=>{const v=fn(values.get(p)??null);if(v===undefined)return{committed:false};values.set(p,v);return{committed:true,snapshot:{val:()=>v}}}};}
+ function ref(p=''){return {child:k=>ref(p+'/'+k),get:async()=>({val:()=>values.get(p)??null}),set:async v=>values.set(p,v),transaction:async fn=>{
+   if(p==='installation_challenges/user'&&cold){
+     if(fn(null)===undefined)return{committed:false};
+     if(loseChallenge)values.delete(p);
+   }
+   const v=fn(values.get(p)??null);
+   if(v===undefined)return{committed:false};
+   values.set(p,v);return{committed:true,snapshot:{val:()=>v}};
+ }};}
  values.set('user_roles/user',{schoolId:'A',role:'teacher'});
  values.set(base+'/status','Active');values.set(base+'/installationEnforced',true);
  const auth={verifyIdToken:async()=>({uid:'user'}),createCustomToken:async(uid,claims)=>{assert.equal(uid,'user');return JSON.stringify(claims)}};
@@ -47,4 +55,20 @@ test('legacy access remains unchanged, forged or absent claims are denied in enf
  assert.equal(await installationAllowed(x.args.db,{edupulseInstallationId:x.id,edupulseInstallationSchool:'B'},'A',x.args.clock),false);
  x.values.set(x.base+'/installationEnforced',false);
  assert.equal(await installationAllowed(x.args.db,{},'A',x.args.clock),true);
+});
+
+test('cold RTDB cache retries against real challenge and only the unique winner receives a token',async()=>{
+ const x=fixture({cold:true});x.approve();
+ const o=await beginInstallation(x.args);
+ const proof={...x.args,challenge:o.challenge,signature:x.sign(o.challenge)};
+ const results=await Promise.allSettled([finishInstallation(proof),finishInstallation(proof)]);
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+ const denied=results.find(r=>r.status==='rejected');
+ assert.ok([403,409].includes(denied.reason.status));
+ assert.match(x.values.get('installation_challenges/user').consumedBy,/^[a-f0-9]{64}$/);
+});
+test('a missing server challenge cannot authorize a token even if a null transaction commits',async()=>{
+ const x=fixture({cold:true,loseChallenge:true});x.approve();
+ const o=await beginInstallation(x.args);
+ await assert.rejects(finishInstallation({...x.args,challenge:o.challenge,signature:x.sign(o.challenge)}),{status:409});
 });
