@@ -273,3 +273,15 @@ assert.match(fs.readFileSync(require('node:path').join(__dirname,'../app/src/mai
   assert.match(initializer[1],/\bmoneySchemaVersion:\s*2\b/,'New schools must initialize the integer-paise schema');
   assert.match(initializer[1],/\bteacherRosterEnabled:\s*true\b/,'New schools must initialize restricted roster privacy');
 }
+
+ // Classic scripts share global lexical bindings in the Android WebView.
+ {
+   const root=require('node:path').join(__dirname,'../founder/web');
+   const html=fs.readFileSync(require('node:path').join(root,'index.html'),'utf8');
+   const preview=fs.readFileSync(require('node:path').join(root,'migration-preview.js'),'utf8');
+   const bindings=source=>new Set([...source.matchAll(/^\s{0,4}(?:const|let|class)\s+([A-Za-z_$][\w$]*)\s*(?:=|\{)/gm)].map(m=>m[1]));
+   const imported=bindings(preview);
+   assert.ok(imported.has('ROSTER_FIELDS'),'Expected migration helper binding');
+   assert.ok(!bindings(html).has('ROSTER_FIELDS'),'Founder inline script must not redeclare migration global');
+   assert.ok(bindings(html).has('PROFILE_ROSTER_FIELDS'),'Missing unique profile projection binding');
+ }
