@@ -398,7 +398,8 @@
                 ".write": "(auth != null && root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && ((root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused' && (root.child('schools_platform_v1/schools').child($schoolId).child('installationEnforced').val() !== true || (auth != null && (root.child('founders').child(auth.uid).val() === true || (auth.token.edupulseInstallationId != null && auth.token.edupulseInstallationId.matches(/^[a-f0-9]{64}$/) && auth.token.edupulseInstallationSchool === $schoolId && root.child('schools_platform_v1/schools').child($schoolId).child('licensedInstallations').child(auth.token.edupulseInstallationId).child('enabled').val() === true && root.child('schools_platform_v1/schools').child($schoolId).child('licensedInstallations').child(auth.token.edupulseInstallationId).child('expiresAt').isNumber() && root.child('schools_platform_v1/schools').child($schoolId).child('licensedInstallations').child(auth.token.edupulseInstallationId).child('expiresAt').val() > now))))) && (!root.child('schools_platform_v1/schools').child($schoolId).child('licenseExpiresAt').exists() || (root.child('schools_platform_v1/schools').child($schoolId).child('licenseExpiresAt').isNumber() && root.child('schools_platform_v1/schools').child($schoolId).child('licenseExpiresAt').val() > now))) && (root.child('user_roles').child(auth.uid).child('role').val() === 'parent')) && root.child('user_roles').child(auth.uid).child('studentId').val() === $studentId && !data.exists() && newData.child('studentId').val() === $studentId && newData.child('status').val() === 'Pending'"
               }
             }
-          }
+          },
+          ".validate": "(data.exists() && data.child('teacherRosterEnabled').val() !== true) || newData.child('teacherRosterEnabled').val() === true"
         }
       }
     },
