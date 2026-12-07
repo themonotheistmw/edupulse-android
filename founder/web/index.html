@@ -383,6 +383,20 @@
       return '₹' + (Number(num) || 0).toLocaleString('en-IN');
     }
 
+    // Keep the teacher projection and canonical profile in one atomic RTDB write.
+    const ROSTER_FIELDS = ["id","admNo","name","className","status","guardian","phone","routeId"];
+    function projectedStudent(profile) {
+      return Object.fromEntries(ROSTER_FIELDS.filter(k => Object.hasOwn(profile,k) && profile[k] != null).map(k => [k,profile[k]]));
+    }
+    function studentProfileUpdate(key, patch, privacyEnabled, isNew) {
+      if (isNew) return {['students/'+key]:patch,...(privacyEnabled?{['teacherRoster/'+key]:projectedStudent(patch)}:{})};
+      const changes={};
+      for (const [field,value] of Object.entries(patch)) {
+        changes['students/'+key+'/'+field]=value;
+        if (privacyEnabled && ROSTER_FIELDS.includes(field)) changes['teacherRoster/'+key+'/'+field]=value;
+      }
+      return changes;
+    }
     function toArray(obj) {
       if (!obj || typeof obj !== 'object') return [];
       return Object.entries(obj).filter(([, v]) => v && typeof v === 'object').map(([k, v]) => ({ _key: k, ...v, id: v.id || k }));
@@ -856,7 +870,7 @@
           const schoolRef = ref(db, 'schools_platform_v1/schools/' + code);
           const licenseChangeId = push(schoolRef.child('auditLogs')).key;
           const created = await runTransaction(schoolRef, current => current === null && sameSession() ? {
-            code, name, meta, status: 'Active', schemaVersion: 2, moneySchemaVersion: 2, receiptCounter: 100, licenseExpiresAt, licenseChangeId, createdAt: serverTimestamp(),
+            code, name, meta, status: 'Active', schemaVersion: 2, moneySchemaVersion: 2, teacherRosterEnabled: true, receiptCounter: 100, licenseExpiresAt, licenseChangeId, createdAt: serverTimestamp(),
             auditLogs: {[licenseChangeId]: {actorUid:state.user.uid, role:'founder', action:'SET_SCHOOL_LICENSE', target:code,
               details:{licenseExpiresAt,days}, recordedAt:serverTimestamp()}}
           } : undefined);
@@ -1212,7 +1226,7 @@
         confirmAction('Mark Student as Left', `Mark ${s?.name || key} as left from ${code}? Historical receipts and records will be retained.`, async () => {
           setSyncState('syncing');
           try {
-            await update(ref(db, `schools_platform_v1/schools/${code}/students/${key}`),{status:'Left',leavingReason:'Withdrawn'});
+            await update(ref(db, `schools_platform_v1/schools/${code}`), studentProfileUpdate(key,{status:'Left',leavingReason:'Withdrawn'},sc.teacherRosterEnabled===true,false));
             await writeAudit(code, 'WITHDRAW_STUDENT', key, { name: s?.name || '' });
             showToast('Student marked as left; historical records retained.', 'info');
           } catch (err) {
@@ -2511,16 +2525,16 @@
         };
         setSyncState('syncing');
         try {
-          const studentRef = ref(db, `schools_platform_v1/schools/${code}/students/${key}`);
+          const schoolRef = ref(db, `schools_platform_v1/schools/${code}`);
           if(sc.moneySchemaVersion===2)payload=studentMoneyFields(payload,existing,!editKey);
           if (editKey) {
             const patch = {};
             for (const [field, value] of Object.entries(payload)) {
               if (!['feeBalance','feeStatus','feeBalancePaise','totalPaid','totalPaidPaise'].includes(field) && value !== existing[field]) patch[field] = value;
             }
-            await update(studentRef, patch);
+            if (Object.keys(patch).length) await update(schoolRef, studentProfileUpdate(key, patch, sc.teacherRosterEnabled===true, false));
           } else {
-            await set(studentRef, payload);
+            await update(schoolRef, studentProfileUpdate(key, payload, sc.teacherRosterEnabled===true, true));
           }
           await writeAudit(code, editKey ? 'UPDATE_STUDENT' : 'ADD_STUDENT', key, { admNo, name: payload.name });
           closeModal('modalStudent');
