@@ -1,0 +1,51 @@
+name: Teacher roster privacy regression
+on:
+  push:
+    branches: [verify/3212-hosted-qa]
+permissions:
+  contents: read
+jobs:
+  roster:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify privacy projection, current-state reconciliation and removal
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const {syncTeacherRoster}=require('./firebase/account-service/teacher-roster.cjs');
+          let state={teacherRosterEnabled:true,students:{p1:{id:'p1',admNo:'QA1',name:'Synthetic pupil',className:'5th',feeBalancePaise:12345,totalPaidPaise:6789,privateNotes:'private',password:'never project'}},teacherRoster:{p2:{id:'p2',name:'Other pupil'}}};
+          let writes=0;
+          const ref={get:async()=>({val:()=>structuredClone(state)}),transaction:async fn=>{
+            const next=fn(structuredClone(state));
+            if(next===undefined)return {committed:false};
+            state=next;writes++;return {committed:true};
+          }};
+          (async()=>{
+            assert.equal(await syncTeacherRoster(ref,'p1'),true);
+            assert.deepEqual(state.teacherRoster.p1,{id:'p1',admNo:'QA1',name:'Synthetic pupil',className:'5th'});
+            assert.equal(state.teacherRoster.p2.name,'Other pupil');
+            assert.equal(state.students.p1.feeBalancePaise,12345);
+            const before=writes;
+            assert.equal(await syncTeacherRoster(ref,'p1'),false);
+            assert.equal(writes,before);
+            state.students.p1.className='6th';
+            assert.equal(await syncTeacherRoster(ref,'p1'),true);
+            assert.equal(state.teacherRoster.p1.className,'6th');
+            delete state.students.p1;
+            assert.equal(await syncTeacherRoster(ref,'p1'),true);
+            assert.equal(state.teacherRoster.p1,undefined);
+            assert.equal(state.teacherRoster.p2.name,'Other pupil');
+            state.teacherRosterEnabled=false;
+            state.students.p3={id:'p3',name:'Not projected'};
+            assert.equal(await syncTeacherRoster(ref,'p3'),false);
+            assert.equal(state.teacherRoster.p3,undefined);
+            state=null;
+            await syncTeacherRoster(ref,'p1');
+            assert.equal(state,null);
+            console.log('PASS: roster privacy, idempotence, current-state updates, deletion, unrelated-pupil preservation and disabled mode');
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
