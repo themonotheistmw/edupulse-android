@@ -1,6 +1,7 @@
 'use strict';
 const {onRequest} = require('firebase-functions/v2/https');
-const {initializeApp} = require('firebase-admin/app');
+const {initializeApp,cert} = require('firebase-admin/app');
+const {readFileSync} = require('node:fs');
 const {getAuth} = require('firebase-admin/auth');
 const {getDatabase} = require('firebase-admin/database');
 const {resetPin} = require('./reset.cjs');
@@ -24,7 +25,16 @@ if (localTest) {
     throw new Error('Unexpected Firebase project or emulator configuration.');
   }
   const target = projectId || 'edupulse-mw';
-  initializeApp({projectId:target, databaseURL:'https://' + target + '-default-rtdb.asia-southeast1.firebasedatabase.app'});
+  // Hosted Render uses an explicit secret-file service account. Passing cert()
+  // lets Admin SDK sign custom Auth tokens locally without IAM signBlob or paid services.
+  // Never print the key, and refuse any credential from a different project.
+  const options={projectId:target,databaseURL:'https://' + target + '-default-rtdb.asia-southeast1.firebasedatabase.app'};
+  if(process.env.GOOGLE_APPLICATION_CREDENTIALS){
+    const account=JSON.parse(readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,'utf8'));
+    if(account.type!=='service_account'||account.project_id!==target||typeof account.private_key!=='string'||typeof account.client_email!=='string')throw Error('Unexpected Firebase service account configuration.');
+    options.credential=cert(account);
+  }
+  initializeApp(options);
 }
 exports.resetSchoolPin = onRequest({region:'asia-south1',cors:true,timeoutSeconds:30,maxInstances:2}, async (req,res) => {
   res.set('Cache-Control','no-store');
@@ -70,7 +80,13 @@ function installationHandler(operation){return onRequest({region:'asia-south1',c
  const authorization=/^Bearer (\S+)$/.exec(req.get('authorization')||'');
  if(!authorization)return res.sendStatus(401);
  try{const result=await operation({...req.body,auth:getAuth(),db:getDatabase(),token:authorization[1],clock:Date.now});res.json(result);}
- catch(err){res.sendStatus(Number.isInteger(err.status)?err.status:503);}
+ catch(err){
+   if(projectId===qaProject&&!Number.isInteger(err.status)){
+     const code=typeof err?.code==='string'&&/^[a-zA-Z0-9_/-]{1,80}$/.test(err.code)?err.code:'unknown';
+     console.warn('QA_INSTALLATION_SERVICE_FAILED',operation.name,code);
+   }
+   res.sendStatus(Number.isInteger(err.status)?err.status:503);
+ }
 });}
 exports.beginInstallation=installationHandler(beginInstallation);
 exports.finishInstallation=installationHandler(finishInstallation);
