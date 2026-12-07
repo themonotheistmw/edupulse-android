@@ -264,3 +264,11 @@ assert.match(fs.readFileSync(require('node:path').join(__dirname,'../founder/web
 // The recovery error must survive the School UI boundary.
 assert.match(fs.readFileSync(require('node:path').join(__dirname,'../app/src/main/assets/school-accounts.js'),'utf8'), /code:'school\/setup-unconfirmed'/);
 assert.match(fs.readFileSync(require('node:path').join(__dirname,'../app/src/main/assets/index.html'),'utf8'), /error\?\.code === 'school\/setup-unconfirmed' \? error\.message/);
+
+// Fresh Founder-created schools must use canonical integer-paise accounting, not legacy totals.
+{
+  const founderHtml=fs.readFileSync(require('node:path').join(__dirname,'../founder/web/index.html'),'utf8');
+  const initializer=founderHtml.match(/runTransaction\(schoolRef, current => current === null && sameSession\(\) \? \{([\s\S]*?)\} : undefined\)/);
+  assert.ok(initializer,'Founder school creation transaction not found');
+  assert.match(initializer[1],/\bmoneySchemaVersion:\s*2\b/,'New schools must initialize the integer-paise schema');
+}
