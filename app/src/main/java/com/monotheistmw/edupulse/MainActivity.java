@@ -33,15 +33,25 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import java.security.KeyStore;
+import java.security.KeyPairGenerator;
+import java.security.PrivateKey;
+import java.security.Signature;
+import java.security.spec.ECGenParameterSpec;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -56,6 +66,23 @@ public class MainActivity extends Activity {
     private static final String SDK_BASE = "https://www.gstatic.com/firebasejs/10.12.2/";
     private static final Set<String> BUNDLED_SDK_FILES = new HashSet<>(Arrays.asList(
             "firebase-app-compat.js", "firebase-auth-compat.js", "firebase-database-compat.js"));
+    private static String bundledUiAsset(String url) {
+        switch (url) {
+            case "https://cdn.tailwindcss.com/3.4.17": return "ui-vendor/tailwind-3.4.17.js";
+            case "https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js": return "ui-vendor/lucide-0.460.0.js";
+            case "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js": return "ui-vendor/xlsx-0.20.3.js";
+            default: return null;
+        }
+    }
+    private WebResourceResponse localScript(String path) {
+        try {
+            return new WebResourceResponse("application/javascript", "UTF-8", getAssets().open(path));
+        } catch (IOException missing) {
+            // Never silently fetch executable code from a CDN if the packaged asset is absent.
+            return new WebResourceResponse("text/plain", "UTF-8", 503, "Bundled asset missing",
+                    java.util.Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+        }
+    }
     private static final String START_URL = ASSET_ORIGIN + "/assets/index.html";
 
     private static final Set<String> ALLOWED_EXTERNAL_SCHEMES = new HashSet<>(Arrays.asList(
@@ -77,6 +104,7 @@ public class MainActivity extends Activity {
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
     private long lastBackPressTime = 0L;
+    private OnBackInvokedCallback backCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -117,6 +145,11 @@ public class MainActivity extends Activity {
                 .build();
 
         initWebView();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backCallback = this::handleAppBack;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+        }
         cleanupOldSharedFiles();
     }
 
@@ -150,14 +183,11 @@ public class MainActivity extends Activity {
                 if (url.startsWith(SDK_BASE)) {
                     String name = url.substring(SDK_BASE.length());
                     if (BUNDLED_SDK_FILES.contains(name)) {
-                        try {
-                            return new WebResourceResponse("application/javascript", "UTF-8",
-                                    getAssets().open("firebase-sdk/" + name));
-                        } catch (IOException missing) {
-                            return null;
-                        }
+                        return localScript("firebase-sdk/" + name);
                     }
                 }
+                String uiAsset = bundledUiAsset(url);
+                if (uiAsset != null) return localScript(uiAsset);
                 return assetLoader.shouldInterceptRequest(request.getUrl());
             }
 
@@ -324,13 +354,19 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (webView == null) {
-            super.onBackPressed();
+        handleAppBack();
+    }
+
+    private void handleAppBack() {
+        final WebView activeView = webView;
+        if (activeView == null) {
+            exitApp();
             return;
         }
-        webView.evaluateJavascript(
+        activeView.evaluateJavascript(
                 "(function(){ return (typeof window.handleAndroidBack === 'function' && window.handleAndroidBack()) ? true : false; })()",
                 value -> {
+                    if (isFinishing() || isDestroyed() || activeView != webView) return;
                     if ("true".equals(value)) {
                         return;
                     }
@@ -340,13 +376,22 @@ public class MainActivity extends Activity {
                     }
                     long now = System.currentTimeMillis();
                     if (now - lastBackPressTime < 2000L) {
-                        MainActivity.super.onBackPressed();
+                        exitApp();
                     } else {
                         lastBackPressTime = now;
                         Toast.makeText(MainActivity.this, "Press back again to exit EduPulse", Toast.LENGTH_SHORT).show();
                     }
                 }
         );
+    }
+
+    private void exitApp() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (isTaskRoot()) moveTaskToBack(true);
+            else finishAfterTransition();
+        } else {
+            super.onBackPressed();
+        }
     }
 
     @Override
@@ -363,6 +408,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backCallback != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+            backCallback = null;
+        }
         if (pendingGeoCallback != null) {
             pendingGeoCallback.invoke(pendingGeoOrigin, false, false);
             pendingGeoCallback = null;
@@ -383,7 +432,37 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private static final String INSTALLATION_ALIAS = "edupulse-installation-v1";
+    private synchronized KeyStore installationKeyStore() throws Exception {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        if (!store.containsAlias(INSTALLATION_ALIAS)) {
+            KeyPairGenerator generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
+            generator.initialize(new KeyGenParameterSpec.Builder(INSTALLATION_ALIAS, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+                    .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
+                    .setDigests(KeyProperties.DIGEST_SHA256).build());
+            generator.generateKeyPair();
+            store.load(null);
+        }
+        return store;
+    }
     public class AndroidBridge {
+        @JavascriptInterface
+        public String installationPublicKey() {
+            try {
+                return Base64.encodeToString(installationKeyStore().getCertificate(INSTALLATION_ALIAS).getPublicKey().getEncoded(), Base64.NO_WRAP);
+            } catch (Exception failure) { return ""; }
+        }
+        @JavascriptInterface
+        public String signInstallationChallenge(String challenge) {
+            if (challenge == null || !challenge.matches("[a-f0-9]{64}")) return "";
+            try {
+                Signature signature = Signature.getInstance("SHA256withECDSA");
+                signature.initSign((PrivateKey) installationKeyStore().getKey(INSTALLATION_ALIAS, null));
+                signature.update(("EduPulse-install-v1:" + challenge).getBytes(StandardCharsets.UTF_8));
+                return Base64.encodeToString(signature.sign(), Base64.NO_WRAP);
+            } catch (Exception failure) { return ""; }
+        }
         @JavascriptInterface
         public String installedVersion() {
             try {

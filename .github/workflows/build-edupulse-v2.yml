@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# A new repair commit supersedes obsolete PR checks; never cancel a release push.
+concurrency:
+  group: edupulse-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   firebase-tests:
     runs-on: ubuntu-latest
@@ -26,6 +31,16 @@ jobs:
         run: node firebase/interface.test.cjs
       - name: Exercise reset failure, SDK and concurrency guardrails
         run: node --test firebase/reset-reliability.test.cjs firebase/bundled-auth-regression.test.cjs
+      - name: Check migration planner and Founder service
+        run: |
+          node firebase/migration-preview.test.cjs
+          node --test firebase/installation-license.test.cjs firebase/founder-services.test.cjs
+          node --check firebase/account-service/school-migration.cjs
+          node --check firebase/account-service/founder-session.cjs
+          node --check firebase/account-service/founder-admin-deletion.cjs
+          cmp founder/web/session-close.js firebase/account-service/session-close.js
+          cmp founder/web/migration-preview.js firebase/account-service/migration-preview.js
+          node --check firebase/account-service/teacher-roster.cjs
       - name: Verify safe staff recovery tool syntax
         run: node --check tools/reconcile-school-staff.cjs
       - name: Verify public APK update notification
@@ -68,6 +83,17 @@ jobs:
           "$sdk_manager" --install 'platforms;android-36' 'build-tools;36.0.0'
       - name: Build release APK
         run: gradle :app:assembleRelease -PedupulseFounder=${{ matrix.founder }}
+      - name: Verify bundled executable UI assets in both editions
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test "$(unzip -p "$apk" assets/ui-vendor/tailwind-3.4.17.js | sha256sum | cut -d' ' -f1)" = '176e894661aa9cdc9a5cba6c720044cbbf7b8bd80d1c9a142a7c24b1b6c50d15'
+          test "$(unzip -p "$apk" assets/ui-vendor/lucide-0.460.0.js | sha256sum | cut -d' ' -f1)" = '1b22c6c04a1c69b75a41c64c7ea992657e8f628dabd6324984ffc61c3761a56a'
+          test "$(unzip -p "$apk" assets/ui-vendor/xlsx-0.20.3.js | sha256sum | cut -d' ' -f1)" = 'cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41'
+          for name in tailwind lucide xlsx; do
+            unzip -p "$apk" "assets/ui-vendor/$name-LICENSE" > "$RUNNER_TEMP/$name-license"
+            test -s "$RUNNER_TEMP/$name-license"
+          done
       - name: Verify Founder rollover asset
         if: matrix.edition == 'Founder'
         run: |
@@ -122,19 +148,27 @@ jobs:
           test -s "$bundle"
           unzip -p "$bundle" base/assets/index.html | cmp - app/src/main/assets/index.html
           unzip -Z1 "$bundle" > "$RUNNER_TEMP/edupulse-school-bundle-entries.txt"
+          # This WebView-only app currently has no native .so files. If a future dependency adds one,
+          # require a real ELF and ZIP 16 KiB alignment audit before Play distribution.
+          if grep -E '^base/lib/.*\\.so$' "$RUNNER_TEMP/edupulse-school-bundle-entries.txt"; then
+            echo 'Native library present: 16 KiB alignment verification is required.' >&2
+            exit 1
+          fi
+          sdk=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -1)")
+          "$sdk/aapt2" dump badging app/build/outputs/apk/release/app-release-unsigned.apk | grep -F "targetSdkVersion:'34'"
           if grep '^base/assets/workspace/' "$RUNNER_TEMP/edupulse-school-bundle-entries.txt" > /dev/null; then
             echo 'Unexpected Founder workspace in School bundle' >&2
             exit 1
           fi
 
   release-account-acceptance:
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/release/3.2.10-verification' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.10]'))
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/release/3.2.10-verification' || (github.event_name == 'pull_request' && github.base_ref == 'release/3.2.10-verification') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.10]'))
     uses: ./.github/workflows/android-account-acceptance.yml
   release-login-smoke:
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/release/3.2.10-verification' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.10]'))
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/release/3.2.10-verification' || (github.event_name == 'pull_request' && github.base_ref == 'release/3.2.10-verification') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.10]'))
     uses: ./.github/workflows/android-login-smoke.yml
   release-role-guardrails:
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/release/3.2.10-verification' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.10]'))
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/release/3.2.10-verification' || (github.event_name == 'pull_request' && github.base_ref == 'release/3.2.10-verification') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.10]'))
     uses: ./.github/workflows/staff-role-guardrails.yml
   release:
     needs: [build, firebase-tests, release-account-acceptance, release-login-smoke, release-role-guardrails]

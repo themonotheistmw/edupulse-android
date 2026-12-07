@@ -1,0 +1,76 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {migrateSchool,fingerprint}=require('./account-service/school-migration.cjs');
+const {closeSchoolSession}=require('./account-service/founder-session.cjs');
+const {deleteSchoolAdmin,recoverSchoolAdminDeletion}=require('./account-service/founder-admin-deletion.cjs');
+const {syncTeacherRoster}=require('./account-service/teacher-roster.cjs');
+function fixture(){
+ const now=Date.now();
+ let state={founders:{owner:true},user_roles:{old:{schoolId:'A',role:'admin'},replacement:{schoolId:'A',role:'admin'},teacher:{schoolId:'A',role:'teacher'}},
+ schools_platform_v1:{schools:{A:{status:'Active',academicSession:'2026',students:{s:{name:'Fixture',className:'7th',feeBalance:12.34,totalPaid:5,monthlyFee:10,transportFee:0}}}}},
+ admin_deletion_requests:{request1:{founderUid:'owner',targetUid:'old',schoolId:'A',targetEmail:'admin.a@edupulse.app',status:'pending',createdAt:now}}};
+ let seq=0,caller={uid:'owner',auth_time:Math.floor(now/1000)},deleted=0;
+ const get=(p)=>p.split('/').filter(Boolean).reduce((x,k)=>x?.[k],state)??null;
+ function set(p,value){const a=p.split('/').filter(Boolean);if(!a.length){state=value;return;}let o=state;for(const k of a.slice(0,-1)){if(!o[k])o[k]={};o=o[k];}if(value===null)delete o[a.at(-1)];else o[a.at(-1)]=structuredClone(value);}
+ function ref(p=''){return {child:k=>ref([p,k].filter(Boolean).join('/')),get:async()=>({val:()=>structuredClone(get(p))}),once:async()=>({val:()=>structuredClone(get(p))}),
+ set:async v=>set(p,v),update:async patch=>{for(const [k,v] of Object.entries(patch))set([p,k].filter(Boolean).join('/'),v);},push:()=>({key:'audit'+(++seq)}),on(){},off(){},
+ transaction:async fn=>{const v=fn(structuredClone(get(p)));if(v===undefined)return{committed:false};set(p,v);return{committed:true,snapshot:{val:()=>structuredClone(v)}}}};}
+ const auth={verifyIdToken:async()=>caller,getUser:async()=>({email:'admin.a@edupulse.app'}),updateUser:async()=>{},deleteUser:async()=>{deleted++;}};
+ return{auth,db:{ref},get,set,clock:()=>now,setCaller:c=>caller=c,deleted:()=>deleted,school:'schools_platform_v1/schools/A'};
+}
+test('money migration is atomic, exact and rejects stale preview or unauthorized actor',async()=>{
+ const x=fixture(),hash=fingerprint(x.get(x.school));
+ await assert.rejects(migrateSchool({...x,token:'fixture',body:{schoolId:'A',hash:'0'.repeat(64),kind:'money'}}),{status:409});
+ x.setCaller({uid:'teacher',auth_time:Math.floor(x.clock()/1000)});
+ await assert.rejects(migrateSchool({...x,token:'fixture',body:{schoolId:'A',hash,kind:'money'}}),{status:403});
+ x.setCaller({uid:'owner',auth_time:Math.floor(x.clock()/1000)});
+ await migrateSchool({...x,token:'fixture',body:{schoolId:'A',hash,kind:'money'}});
+ assert.equal(x.get(x.school+'/moneySchemaVersion'),2);assert.equal(x.get(x.school+'/students/s/feeBalancePaise'),1234);
+ assert.equal(x.get(x.school+'/students/s/feeBalance'),12.34);
+ assert.equal(Object.values(x.get(x.school+'/auditLogs'))[0].action,'MIGRATE_INTEGER_PAISE');
+ await assert.rejects(migrateSchool({...x,token:'fixture',body:{schoolId:'A',hash,kind:'money'}}),{status:409});
+});
+test('roster mode requires a verified synchronizer and copies no financial data',async()=>{
+ const x=fixture(),hash=fingerprint(x.get(x.school));
+ await assert.rejects(migrateSchool({...x,token:'fixture',body:{schoolId:'A',hash,kind:'roster'}}),{status:503});
+ await migrateSchool({...x,token:'fixture',body:{schoolId:'A',hash,kind:'roster'},rosterSyncVerified:true});
+ assert.deepEqual(x.get(x.school+'/teacherRoster/s'),{name:'Fixture',className:'7th'});
+ x.set(x.school+'/students/s/className','8th');await syncTeacherRoster(x.db.ref(x.school),'s');
+ assert.equal(x.get(x.school+'/teacherRoster/s/className'),'8th');
+ x.set(x.school+'/students/s',null);await syncTeacherRoster(x.db.ref(x.school),'s');
+ assert.equal(x.get(x.school+'/teacherRoster/s'),null);
+});
+test('Founder close preserves financial records and rejects a stale reviewed snapshot',async()=>{
+ const x=fixture(),hash=fingerprint(x.get(x.school)),body={schoolId:'A',hash,ending:'2026',next:'2027',last:'8th',choices:{s:'Promote'}};
+ await closeSchoolSession({...x,token:'fixture',body});
+ assert.equal(x.get(x.school+'/students/s/className'),'8th');assert.equal(x.get(x.school+'/students/s/feeBalance'),12.34);
+ assert.equal(x.get(x.school+'/archives/2026/students/s/className'),'7th');
+ await assert.rejects(closeSchoolSession({...x,token:'fixture',body}),{status:409});
+});
+test('administrator deletion preserves school records and cannot remove the last administrator',async()=>{
+ const x=fixture();
+ const before=structuredClone(x.get(x.school));
+ await deleteSchoolAdmin({...x,token:'fixture',requestId:'request1'});
+ assert.equal(x.deleted(),1);assert.equal(x.get('user_roles/old'),null);
+ assert.equal(x.get('admin_deletion_requests/request1/status'),'completed');
+ assert.deepEqual(x.get(x.school),before);
+ const y=fixture();y.set('user_roles/replacement',null);
+ await assert.rejects(deleteSchoolAdmin({...y,token:'fixture',requestId:'request1'}),{status:409});
+ assert.equal(y.deleted(),0);assert.equal(y.get('user_roles/old/role'),'admin');
+});
+
+test('Founder explicitly recovers a reserved deletion after Auth completed but cleanup failed',async()=>{
+ const x=fixture(),original=x.auth.deleteUser;let missing=false;
+ x.auth.deleteUser=async uid=>{await original(uid);missing=true;throw Object.assign(Error('connection lost after deletion'),{code:'test/network'});};
+ x.auth.getUser=async()=>{if(missing)throw Object.assign(Error('not found'),{code:'auth/user-not-found'});return {email:'admin.a@edupulse.app'};};
+ await assert.rejects(deleteSchoolAdmin({...x,token:'fixture',requestId:'request1'}));
+ assert.equal(x.get('admin_deletion_requests/request1/status'),'needs_review');
+ assert.equal(x.get('user_roles/old/role'),'deletion_pending');
+ await recoverSchoolAdminDeletion({...x,token:'fixture',requestId:'request1'});
+ assert.equal(x.deleted(),1);assert.equal(x.get('user_roles/old'),null);
+ assert.equal(x.get('admin_deletion_requests/request1/status'),'completed');
+ assert.equal(x.get('admin_deletion_school_locks/A'),null);
+ await recoverSchoolAdminDeletion({...x,token:'fixture',requestId:'request1'});
+ assert.equal(x.deleted(),1);
+});

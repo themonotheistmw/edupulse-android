@@ -16,7 +16,7 @@
     };
   </script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
     .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
@@ -69,6 +69,7 @@
       </div>
 
       <form id="formLogin" class="p-7 space-y-4">
+        <details class="text-xs text-slate-500"><summary>Privacy and data use</summary><p>School records are used for attendance, learning, accounts and school administration. Staff location is requested for a teacher-initiated GPS check-in. Academic drafts may be retained locally for up to seven days. Optional exports and sharing can send selected records outside EduPulse. Contact your school or the Founder for access and deletion requests.</p></details>
         <div id="loginError" class="hidden rounded-xl p-3 text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800"></div>
 
         <div class="grid grid-cols-4 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
@@ -165,7 +166,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="stuAdmNo" class="block text-xs font-semibold text-slate-500 mb-1">Admission No *</label>
-            <input id="stuAdmNo" type="text" aria-label="Admission number (if assigned)" placeholder="Admission number (if assigned)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuAdmNo" type="text" required aria-label="Admission number" placeholder="Admission number" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuClass" class="block text-xs font-semibold text-slate-500 mb-1">Class *</label>
@@ -259,7 +260,7 @@
           </div>
           <div>
             <label for="payRupees" class="block text-xs font-semibold text-slate-500 mb-1">Amount (₹) *</label>
-            <input id="payRupees" type="number" min="1" step="1" required aria-label="Amount in whole rupees" placeholder="Amount in whole rupees" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold" />
+            <input id="payRupees" type="number" min="0.01" step="0.01" required aria-label="Amount in whole rupees" placeholder="Amount in whole rupees" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold" />
           </div>
         </div>
         <div>
@@ -655,6 +656,19 @@
       return false;
     };
 
+    // Waivers reduce the balance but do not collect money. Preserve their amount separately.
+    function ledgerCollection(row) {
+      const amount = Number(row.amountPaise) || 0;
+      if (row.type === 'REVERSAL') return -amount / 100;
+      if (!row.type || row.type === 'PAYMENT') return amount / 100;
+      return 0;
+    }
+    function ledgerWaiver(row) { return row.type === 'WAIVER' ? (Number(row.amountPaise) || 0) / 100 : 0; }
+    function ledgerNotes(row) {
+      return row.type === 'WAIVER' ? ('WAIVER INR ' + ledgerWaiver(row).toFixed(2) + ' — ' + (row.notes || '')) :
+        row.type === 'REVERSAL' ? ('REVERSAL — ' + (row.notes || '')) : (row.notes || '');
+    }
+
     let appSheetTimer = null;
     function scheduleAutoSheetSync() {
       const cfg = state.school?.sheetsSyncConfig;
@@ -672,7 +686,7 @@
         const payments = [];
         Object.entries(state.school.payments || {}).forEach(([sk, pMap]) => {
           Object.values(pMap || {}).forEach((p) => {
-            if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, (Number(p.amountPaise) || 0) / 100, stuMap[sk]?.className || '', p.notes || '']);
+            if (p && typeof p === 'object') payments.push([p.receiptNo || '', p.paidDate || '', stuMap[sk]?.admNo || '', stuMap[sk]?.name || sk, ledgerCollection(p), stuMap[sk]?.className || '', ledgerNotes(p)]);
           });
         });
         const attendance = [];
@@ -717,7 +731,14 @@
     }
 
     // ===================== LIVE FIREBASE SUBSCRIPTIONS =====================
+    let licenseTimer = null;
+    let installationAuthInProgress = null;
+    function licenseExpired(expiresAt, serverOffset = 0) {
+      return expiresAt != null && (!Number.isFinite(expiresAt) || expiresAt <= Date.now() + serverOffset);
+    }
     function clearUnsubs() {
+      clearTimeout(licenseTimer);
+      licenseTimer = null;
       state.unsubs.forEach((fn) => { try { fn(); } catch {} });
       state.unsubs = [];
     }
@@ -726,11 +747,11 @@
       clearUnsubs();
       const base = `schools_platform_v1/schools/${state.schoolId}`;
 
-      const showPaused = async () => {
+      const showPaused = async (reason) => {
         clearUnsubs();
         await signOut(auth);
         const err = document.getElementById('loginError');
-        err.textContent = 'School access was revoked. Contact your school administrator.';
+        err.textContent = typeof reason === 'string' ? reason : 'School access was revoked. Contact your school administrator.';
         err.classList.remove('hidden');
       };
       if (founderWorkspace) {
@@ -745,6 +766,33 @@
         state.unsubs.push(onValue(ref(db, `${base}/status`), snap => {
           if (snap.val() === 'Paused') showPaused();
         }, showPaused));
+        const licenseSchool = state.schoolId, licenseUser = state.user.uid;
+        let expiresAt = null, offset = 0, deviceMode=false, deviceLicense=null, deviceLoaded=false;
+        const licenseSession = () => state.schoolId === licenseSchool && state.user?.uid === licenseUser;
+        const checkLicense = () => {
+          if (!licenseSession()) return;
+          clearTimeout(licenseTimer);
+          licenseTimer = null;
+          if(deviceMode && (!state.installationId || (deviceLoaded && (!deviceLicense?.enabled || licenseExpired(deviceLicense.expiresAt,offset))))) {
+            showPaused('This installation is not approved or its device license has expired.');return;
+          }
+          if (licenseExpired(expiresAt, offset)) {
+            showPaused('This school license has expired. Contact your school administrator.');
+            return;
+          }
+          const deadlines=[expiresAt,deviceMode&&deviceLoaded?deviceLicense?.expiresAt:null].filter(Number.isFinite);
+          if(deadlines.length)licenseTimer = setTimeout(checkLicense, Math.max(1,Math.min(1800000,Math.min(...deadlines)-Date.now()-offset)));
+        };
+        state.unsubs.push(onValue(ref(db, '.info/serverTimeOffset'), snap => {
+          offset = Number.isFinite(snap.val()) ? snap.val() : 0;
+          checkLicense();
+        }));
+        state.unsubs.push(onValue(ref(db, base + '/licenseExpiresAt'), snap => {
+          expiresAt = snap.val();
+          checkLicense();
+        }, showPaused));
+        state.unsubs.push(onValue(ref(db,base+'/installationEnforced'),snap=>{deviceMode=snap.val()===true;checkLicense();},showPaused));
+        if(state.installationId)state.unsubs.push(onValue(ref(db,base+'/licensedInstallations/'+state.installationId),snap=>{deviceLoaded=true;deviceLicense=snap.val();checkLicense();},showPaused));
         const accessChanged = async () => {
           clearUnsubs();
           await signOut(auth);
@@ -878,21 +926,34 @@
         bind('examDatesheet', 'examDatesheet');
         bind('libraryIssues', 'libraryIssues');
       } else {
-        bind('students', 'students');
+        if (state.role === 'teacher') {
+          let stopRoster = null;
+          state.unsubs.push(() => { if(stopRoster)stopRoster(); });
+          state.unsubs.push(onValue(ref(db, base+'/teacherRosterEnabled'), snap => {
+            if(stopRoster)stopRoster();
+            state.school.students={};
+            const rosterPath=snap.val()===true?'teacherRoster':'students';
+            stopRoster=onValue(ref(db,base+'/'+rosterPath), roster => {
+              state.school.students=roster.val()||{};
+              renderApp();
+            },()=>showToast('Unable to load the class roster. Contact the school administrator.','error'));
+          }));
+        } else bind('students', 'students');
         bind('timetable', 'timetable');
         bind('attendance', 'attendance');
-        bind('marks', 'marks');
+        if (state.role === 'admin' || state.role === 'teacher' || state.role === 'founder') bind('marks', 'marks');
         bind('staffCheckins', 'staffCheckins');
         bind('examDatesheet', 'examDatesheet');
         bind('studentLeaves', 'studentLeaves');
         bind('staffLeaves', 'staffLeaves');
-        bind('staff', 'staff');
-        bind('payroll', 'payroll');
+        if (state.role === 'admin') bind('staff', 'staff');
+        if (state.role === 'admin' || state.role === 'accountant') bind('payroll', 'payroll');
         bind('libraryBooks', 'libraryBooks');
         bind('libraryIssues', 'libraryIssues');
         bind('ptmSlots', 'ptmSlots');
         if (state.role === 'admin' || state.role === 'accountant') {
           bind('payments', 'payments'); bind('studentNotices', 'studentNotices');
+          state.unsubs.push(onValue(ref(db,base+'/moneySchemaVersion'),snap=>{state.school.moneySchemaVersion=snap.val()===2?2:1;}));
           bind('billedMonths', 'billedMonths'); bind('expenses', 'expenses');
           bind('ledgerEntries', 'ledgerEntries');
         }
@@ -1602,17 +1663,31 @@
         } catch (err) { showToast(err.message, 'error'); }
       });
       main.querySelectorAll('[data-admit-lead]').forEach((b) => b.addEventListener('click', async () => {
-        const lead = state.school.admissions?.[b.dataset.admitLead]; if (!lead) return;
-        const admNo = String(Math.floor(100 + Math.random() * 8999));
-        const stuId = `stu_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        const leadKey = b.dataset.admitLead, schoolId = state.schoolId, uid = state.user?.uid;
+        if (!uid || state.role !== 'admin' || !/^[A-Za-z0-9_-]+$/.test(leadKey)) return;
+        const sameSession = () => state.user?.uid === uid && state.schoolId === schoolId && state.role === 'admin';
+        const schoolRef = ref(db, 'schools_platform_v1/schools/' + schoolId);
+        const stuId = 'lead_' + leadKey;
+        const admNo = 'TMP-' + leadKey;
+        b.disabled = true;
         try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${stuId}`), {
-            id: stuId, admNo, name: lead.studentName, className: lead.targetClass, guardian: lead.parentName, phone: lead.phone,
-            monthlyFee: 0, transportFee: 0, feeBalance: 0, totalPaid: 0, feeStatus: 'Cleared', status: 'Active'
+          const leadRef = schoolRef.child('admissions').child(leadKey);
+          const lead = (await get(leadRef)).val();
+          if (!sameSession()) return;
+          if (!lead || lead.status === 'Closed') throw Error('This enquiry is no longer open.');
+          if (lead.status === 'Admitted') { showToast('This enquiry has already been admitted.'); return; }
+          // Stable keys and a single server-validated multipath write make retries safe.
+          await update(schoolRef, {
+            ['students/' + stuId]: {id:stuId, sourceAdmissionId:leadKey, admNo, name:lead.studentName,
+              className:lead.targetClass, guardian:lead.parentName || '', phone:lead.phone || '',
+              monthlyFee:0, transportFee:0, feeBalance:0, totalPaid:0, monthlyFeePaise:0,transportFeePaise:0,feeBalancePaise:0,totalPaidPaise:0, feeStatus:'Cleared', status:'Active'},
+            ['admissions/' + leadKey + '/status']:'Admitted',
+            ['admissions/' + leadKey + '/admittedStudentId']:stuId
           });
-          await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/admissions/${b.dataset.admitLead}`), { status: 'Admitted' });
-          showToast(`Admitted ${lead.studentName} (Temp Adm No: ${admNo} — edit anytime in Students)!`);
-        } catch (err) { showToast(err.message, 'error'); }
+          if (sameSession()) showToast('Student admitted. Assign the official admission number in Students.');
+        } catch (err) {
+          if (sameSession()) showToast('Admission not confirmed. Refresh the enquiry before retrying. ' + err.message, 'error');
+        } finally { if (b.isConnected) b.disabled = false; }
       }));
       main.querySelectorAll('[data-close-lead]').forEach((b) => b.addEventListener('click', async () => {
         try { await update(ref(db, `schools_platform_v1/schools/${state.schoolId}/admissions/${b.dataset.closeLead}`), { status: 'Closed' }); } catch (err) { showToast(err.message, 'error'); }
@@ -2014,10 +2089,13 @@
       bindBackCampus(main);
       document.getElementById('formAddExp')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!state.connected) { showToast('Reconnect before posting an expense. Nothing has been submitted.', 'error'); return; }
+        const amountPaise = Math.round(Number(document.getElementById('expAmt').value) * 100);
+        if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) { showToast('Enter a valid positive amount.', 'error'); return; }
         const id = `exp_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/expenses/${id}`), {
-            id, category: document.getElementById('expCat').value, amount: Number(document.getElementById('expAmt').value) || 0,
+            id, category: document.getElementById('expCat').value, amount: amountPaise / 100, amountPaise, actorUid: state.user.uid,
             title: document.getElementById('expTitle').value.trim(), date: todayIST(), createdAt: Date.now()
           });
           e.target.reset(); showToast('Expense recorded!');
@@ -2159,12 +2237,14 @@
       document.getElementById('formAddLedger')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const id = `lg_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
-        const amt = Number(document.getElementById('lgAmt').value) || 0;
-        if (amt <= 0) return;
+        if (!state.connected) { showToast('Reconnect before posting a voucher. Nothing has been submitted.', 'error'); return; }
+        const amountPaise = Math.round(Number(document.getElementById('lgAmt').value) * 100);
+        if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) { showToast('Enter a valid positive amount.', 'error'); return; }
+        const amt = amountPaise / 100;
         try {
           await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/ledgerEntries/${id}`), {
             id, kind: document.getElementById('lgKind').value, mode: document.getElementById('lgMode').value,
-            amount: amt, category: document.getElementById('lgCat').value.trim(), date: document.getElementById('lgDate').value,
+            amount: amt, amountPaise, actorUid:state.user.uid, category: document.getElementById('lgCat').value.trim(), date: document.getElementById('lgDate').value,
             title: document.getElementById('lgTitle').value.trim(), recordedBy: state.displayName || state.user.uid, createdAt: Date.now()
           });
           await writeAudit('LEDGER_ENTRY', id, { amt });
@@ -2425,7 +2505,8 @@
       const students = toArr(state.school.students).filter((s) => s.status !== 'Left');
       const box = todayCashBox();
       const records = state.school.attendance || {};
-      const todayMap = records[todayIST() + ' Afternoon'] || records[todayIST() + ' Morning'] || records[todayIST()] || {};
+      // Prefer the latest recorded meeting per pupil; an incomplete afternoon register must not erase morning marks.
+      const todayMap = {...(records[todayIST()] || {}), ...(records[todayIST() + ' Morning'] || {}), ...(records[todayIST() + ' Afternoon'] || {})};
       let present = 0, absent = 0;
       students.forEach((s) => { if (todayMap[s._key] === 'P') present++; else if (todayMap[s._key] === 'A') absent++; });
       const pct = students.length ? Math.round((present / students.length) * 100) : 0;
@@ -2819,15 +2900,15 @@
       XLSX.utils.book_append_sheet(wb, wsStu, 'Students & Fees');
 
       // Sheet 3: Payment Ledger
-      const payRows = [['Receipt No', 'Paid Date', 'Admission No', 'Student Name', 'Amount (INR)', 'Class', 'Mode / Notes']];
+      const payRows = [['Receipt No', 'Paid Date', 'Admission No', 'Student Name', 'Net Collections (INR)', 'Class', 'Mode / Notes', 'Entry Type', 'Waiver (INR)']];
       payments.forEach((p) => {
-        payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', (Number(p.amountPaise) || 0) / 100, p.stuClass || '', p.notes || '']);
+        payRows.push([p.receiptNo || '', p.paidDate || '', p.admNo || '', p.stuName || '', ledgerCollection(p), p.stuClass || '', p.notes || '', p.type || 'PAYMENT', ledgerWaiver(p)]);
       });
       if (payments.length) {
-        payRows.push(['TOTAL', '', '', { f: `COUNTA(A2:A${lastPayRow})` }, { f: `SUM(E2:E${lastPayRow})` }, '', '']);
+        payRows.push(['TOTAL', '', '', { f: `COUNTA(A2:A${lastPayRow})` }, { f: `SUM(E2:E${lastPayRow})` }, '', '', '', { f: `SUM(I2:I${lastPayRow})` }]);
       }
       const wsPay = XLSX.utils.aoa_to_sheet(payRows);
-      wsPay['!cols'] = [{ wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 24 }, { wch: 15 }, { wch: 10 }, { wch: 24 }];
+      wsPay['!cols'] = [{ wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 24 }, { wch: 22 }, { wch: 10 }, { wch: 24 }, { wch: 14 }, { wch: 16 }];
       XLSX.utils.book_append_sheet(wb, wsPay, 'Payment Ledger');
 
       // Sheet 4: Teachers & Timetable
@@ -2957,14 +3038,18 @@
         `;
         document.getElementById('btnGpsPunch')?.addEventListener('click', () => {
           if (!navigator.geolocation) { showToast('GPS is not supported on this device.', 'error'); return; }
+          if(state.role!=='teacher'||!state.connected){showToast('Connect as a teacher to check in.','error');return;}
+          if(!window.confirm('Share your current precise location with your school for staff attendance? Location is collected when you initiate check-in.'))return;
+          const actor=state.user.uid, schoolId=state.schoolId, name=state.displayName||state.user.email;
           setSyncPill('syncing');
           navigator.geolocation.getCurrentPosition(async (pos) => {
+            if(state.user?.uid!==actor||state.schoolId!==schoolId)return;
             const acc = Math.round(pos.coords.accuracy || 0);
             const loc = `GPS ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)} (±${acc}m)`;
-            const id = `sc_${today}_${state.user.uid}`;
+            const id = `sc_${today}_${actor}`;
             try {
-              await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/staffCheckins/${id}`), {
-                id, uid: state.user.uid, teacher: state.displayName || state.user.email, date: today, time: timeIST(), location: loc, accuracyMeters: acc
+              await set(ref(db, `schools_platform_v1/schools/${schoolId}/staffCheckins/${id}`), {
+                id, uid: actor, teacher: name, date: today, time: timeIST(), location: loc, accuracyMeters: acc
               });
               showToast('GPS check-in saved!');
             } catch (err) { showToast(err.message, 'error'); }
@@ -3188,7 +3273,7 @@
         if (auth.currentUser?.uid !== user.uid || state.schoolId !== school || !element.isConnected) return false;
         const current = rows?.[payment._key];
         if (current?.type === 'PAYMENT' && current.receiptNo === payment.receiptNo &&
-            current.amountPaise === payment.amountPaise && !receiptIsVoided(rows, payment)) return true;
+            current.amountPaise === payment.amountPaise && (current.paidDate || '') === (payment.paidDate || '') && !receiptIsVoided(rows, payment)) return true;
         showToast('This payment receipt is voided or unavailable. Reopen its history.', 'error');
       } catch {
         showToast('Connect to the internet to confirm this payment receipt before sharing or printing.', 'error');
@@ -3200,8 +3285,11 @@
       const item = document.querySelector('#docBody [data-payment-key]');
       if (!item) return true;
       const key = item.dataset.paymentKey, student = item.dataset.paymentStudent;
-      const payment = state.school.payments?.[student]?.[key];
-      return confirmPaymentReceipt(student, {...payment, _key:key}, item);
+      // Check the immutable values displayed in this document, not a newer cache entry.
+      if (!item.hasAttribute('data-payment-amount') || !item.hasAttribute('data-payment-receipt')) return false;
+      const amountPaise = Number(item.dataset.paymentAmount);
+      if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) return false;
+      return confirmPaymentReceipt(student, {type:'PAYMENT', _key:key, receiptNo:item.dataset.paymentReceipt, amountPaise, paidDate:item.dataset.paymentDate}, item);
     }
 
     function shareReceiptPngWhatsApp(stu, pay) {
@@ -3281,7 +3369,7 @@
           const amount = formatINR(Math.abs(Number(pay.amountPaise) || 0) / 100);
           state.lastDocText = [state.school.name, 'Fee receipt ' + pay.receiptNo, s.name, pay.paidDate, 'Amount paid: ' + amount].join('\n');
           document.getElementById('docBody').innerHTML = `
-            <section data-payment-student="${esc(stuKey)}" data-payment-key="${esc(pay._key)}" class="bg-white text-slate-900 border-2 border-[#0B1F3A] rounded-xl p-5 space-y-4" style="border:2px solid #0B1F3A;border-radius:12px;padding:22px">
+            <section data-payment-student="${esc(stuKey)}" data-payment-key="${esc(pay._key)}" data-payment-receipt="${esc(pay.receiptNo || '')}" data-payment-amount="${esc(pay.amountPaise)}" data-payment-date="${esc(pay.paidDate || '')}" class="bg-white text-slate-900 border-2 border-[#0B1F3A] rounded-xl p-5 space-y-4" style="border:2px solid #0B1F3A;border-radius:12px;padding:22px">
               <header class="text-center border-b-2 border-[#D4AF37] pb-3">
                 <h2 class="font-extrabold text-lg text-[#0B1F3A]">${esc(state.school.name || 'EduPulse School')}</h2>
                 <p class="text-xs tracking-widest font-bold text-[#8B6914]">OFFICIAL FEE RECEIPT</p>
@@ -3328,6 +3416,36 @@
       openModal('modalDoc');
     }
 
+    // Scoped device-local academic drafts. Never store passwords or financial data.
+    const academicDraftPrefix = 'edupulse-academic-draft-v1:';
+    function loadAcademicDraft(kind, key, fallback) {
+      try {
+        const record = JSON.parse(localStorage.getItem(academicDraftPrefix + kind + ':' + key));
+        if (record && Number.isFinite(record.savedAt) && Date.now() - record.savedAt < 7 * 86400000 &&
+            record.value && typeof record.value === 'object') return {...fallback,...record.value,pending:false};
+      } catch {}
+      return fallback;
+    }
+    function saveAcademicDraft(kind, key, value) {
+      try {
+        localStorage.setItem(academicDraftPrefix + kind + ':' + key, JSON.stringify({savedAt:Date.now(),value:{...value,pending:false}}));
+        return true;
+      } catch { return false; }
+    }
+    function removeAcademicDraft(kind, key) {
+      try { localStorage.removeItem(academicDraftPrefix + kind + ':' + key); } catch {}
+    }
+    function clearAcademicDrafts(uid) {
+      if (!uid) return;
+      try {
+        for (let i=localStorage.length-1;i>=0;i--) {
+          const key=localStorage.key(i);
+          if (!key?.startsWith(academicDraftPrefix)) continue;
+          const scope=JSON.parse(key.slice(key.indexOf(':',academicDraftPrefix.length)+1));
+          if (scope[0]===uid) localStorage.removeItem(key);
+        }
+      } catch {}
+    }
     const attendanceDrafts = new Map();
     function renderAttendance(main) {
       if (!state._attClassInit && state.role === 'teacher') { state.attClass = getTeacherDefaultClass(state.attClass); state._attClassInit = true; }
@@ -3336,7 +3454,7 @@
       const registerKey = state.attDate + ' ' + state.attMeeting;
       const schoolId = state.schoolId, actor = state.user?.uid, selectedClass = state.attClass;
       const draftKey = JSON.stringify([actor, schoolId, selectedClass, registerKey]);
-      const draft = attendanceDrafts.get(draftKey) || {marks:{}, pending:false};
+      const draft = attendanceDrafts.get(draftKey) || loadAcademicDraft('attendance',draftKey,{marks:{}, pending:false});
       attendanceDrafts.set(draftKey, draft);
       const savedDay = state.school.attendance?.[registerKey] || {};
       const unmarked = students.filter(s => !draft.marks[s._key] && !savedDay[s._key]).length;
@@ -3357,7 +3475,7 @@
               <button id="btnSaveAtt" type="button" ${students.length && !unmarked && access.allowed && !draft.pending && Object.keys(draft.marks).length ? '' : 'disabled'} class="px-3.5 py-2 rounded-xl text-xs font-bold ${access.allowed ? 'oxford-btn' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">Save</button>
             </div>
           </div>
-          <p role="status">${unmarked} unmarked of ${students.length} pupils</p><div class="space-y-2">
+          <p class="text-xs text-slate-500">Unsaved attendance can be restored on this device for seven days when local storage is available. Sign out to remove drafts.</p><p role="status">${unmarked} unmarked of ${students.length} pupils</p><div class="space-y-2">
             ${students.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No active students in Class ${esc(state.attClass)}. Ask the school admin to check enrolment.</p>` : students.map((s) => {
               const val = draft.marks[s._key] || savedDay[s._key] || '';
               const btn = (code, activeCls) => `<button type="button" data-att="${esc(s._key)}" data-val="${code}" class="w-9 h-9 rounded-xl text-xs font-extrabold transition ${val === code ? activeCls : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${code}</button>`;
@@ -3389,13 +3507,14 @@
         if (phone) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
         else copyText(msg, 'No phone saved — absentee message copied for WhatsApp!');
       }));
-      main.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => { draft.marks[b.dataset.att] = b.dataset.val; renderAttendance(main); }));
-      document.getElementById('btnAllP')?.addEventListener('click', () => { students.forEach((s) => { draft.marks[s._key] = 'P'; }); renderAttendance(main); });
+      main.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => { draft.marks[b.dataset.att] = b.dataset.val; saveAcademicDraft('attendance',draftKey,draft); renderAttendance(main); }));
+      document.getElementById('btnAllP')?.addEventListener('click', () => { students.forEach((s) => { draft.marks[s._key] = 'P'; }); saveAcademicDraft('attendance',draftKey,draft); renderAttendance(main); });
       const attendanceSave = main.querySelector('#btnSaveAtt');
       if (attendanceSave) attendanceSave.dataset.attendanceDraftKey = draftKey;
       attendanceSave?.addEventListener('click', async () => {
         if (!access.allowed) { showToast(`Only ${access.assignedTo} or Principal can save Class ${state.attClass} attendance.`, 'error'); return; }
         if (unmarked || !students.length || draft.pending || !Object.keys(draft.marks).length) return;
+        if (!state.connected) { showToast('Offline: reconnect and tap Save. Your attendance draft has not been submitted.', 'info'); return; }
         const eligible = new Set(students.map(student => student._key));
         const edits = Object.entries(draft.marks).filter(([id]) => eligible.has(id));
         if (!edits.length) return;
@@ -3414,6 +3533,7 @@
         try {
           await update(schoolRef, multiPatch);
           for (const [id,mark] of edits) if (draft.marks[id] === mark) delete draft.marks[id];
+          if (Object.keys(draft.marks).length) saveAcademicDraft('attendance',draftKey,draft); else removeAcademicDraft('attendance',draftKey);
           if (state.schoolId === schoolId && state.user?.uid === actor) {
             showToast('Attendance saved.');
             scheduleAutoSheetSync();
@@ -3437,14 +3557,16 @@
     function renderDiary(main) {
       if (!state._diaryClassInit && state.role === 'teacher') { state.diaryClass = getTeacherDefaultClass(state.diaryClass); state._diaryClassInit = true; }
       const draftKey = JSON.stringify([state.user.uid,state.schoolId,state.diaryClass,state.diaryDate]);
-      const draft = diaryDrafts.get(draftKey) || { cw:'', hw:'', subject:SUBJECTS[0], pending:false };
+      const draft = diaryDrafts.get(draftKey) || loadAcademicDraft('diary',draftKey,{ cw:'', hw:'', subject:SUBJECTS[0], pending:false, submission:null });
+      const diaryActor=state.user?.uid,diarySchool=state.schoolId,diaryClass=state.diaryClass,diaryDate=state.diaryDate;
+      const sameDiarySession=()=>state.user?.uid===diaryActor&&state.schoolId===diarySchool;
       diaryDrafts.set(draftKey,draft);
       const focused = document.activeElement;
       const cursor = ['dCw','dHw'].includes(focused?.id) ? [focused.id,focused.selectionStart,focused.selectionEnd] : null;
       const entries = toArr(state.school.diaries).filter((d) => d.className === state.diaryClass && d.date === state.diaryDate);
-      const myName = String(state.displayName || '').trim().toLowerCase();
       main.innerHTML = `
         <div class="space-y-4">
+          <p class="text-xs text-slate-500">Unsaved diary text can be restored on this device for seven days when local storage is available. Sign out to remove drafts. Reconnect before submitting.</p>
           <form id="formDiary" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3">
             <div class="grid grid-cols-3 gap-2">
               <select id="dCls" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.diaryClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
@@ -3464,7 +3586,7 @@
             ${entries.length === 0 ? `<p class="text-xs text-slate-400 text-center py-6">No subjects logged yet.</p>` : `
               <div class="divide-y divide-slate-100 dark:divide-slate-800">
                 ${entries.map((d) => {
-                  const canDel = state.role === 'admin' || !d.postedBy || String(d.postedBy).trim().toLowerCase() === myName;
+                  const canDel = state.role === 'admin' || d.postedByUid === state.user?.uid;
                   return `
                     <div class="py-2.5 flex justify-between gap-2 text-xs">
                       <div>
@@ -3487,10 +3609,12 @@
       cwInput.value = draft.cw;
       hwInput.value = draft.hw;
       subjectInput.value = draft.subject;
-      cwInput.oninput = () => { draft.cw = cwInput.value; };
-      hwInput.oninput = () => { draft.hw = hwInput.value; };
-      subjectInput.onchange = () => { draft.subject = subjectInput.value; };
-      for (const input of [cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = draft.pending;
+      cwInput.oninput = () => { draft.cw = cwInput.value; saveAcademicDraft('diary',draftKey,draft); };
+      hwInput.oninput = () => { draft.hw = hwInput.value; saveAcademicDraft('diary',draftKey,draft); };
+      subjectInput.onchange = () => { draft.subject = subjectInput.value; saveAcademicDraft('diary',draftKey,draft); };
+      for(const input of [cwInput,hwInput,subjectInput])input.disabled=draft.pending||!!draft.submission;
+      const diarySubmit=document.querySelector('#formDiary button[type="submit"]');
+      if(diarySubmit){diarySubmit.disabled=draft.pending;if(draft.submission)diarySubmit.textContent='Retry / confirm queued diary';}
       if (cursor && !draft.pending) {
         const input = document.getElementById(cursor[0]);
         input.focus({ preventScroll:true });
@@ -3503,22 +3627,34 @@
         const cw = document.getElementById('dCw').value.trim();
         const hw = document.getElementById('dHw').value.trim();
         if (!cw && !hw) { showToast('Enter classwork or homework.', 'error'); return; }
-        if (draft.pending) return;
-        draft.pending = true;
-        for (const input of [cwInput,hwInput,subjectInput,document.querySelector('#formDiary button')]) input.disabled = true;
-        const id = `d_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        if(draft.pending||!sameDiarySession())return;
+        if(!draft.submission){
+          const id=db.ref().push().key;
+          draft.submission={id,date:diaryDate,className:diaryClass,subject:subjectInput.value,classwork:cw||'—',homework:hw||'—',postedBy:state.displayName||state.role,postedByUid:diaryActor};
+        }
+        if(!saveAcademicDraft('diary',draftKey,draft)){
+          showToast('Device storage unavailable. Submission not attempted; free storage and retry.','error');return;
+        }
+        if(!state.connected){
+          showToast('Diary queued on this device. Reconnect and tap Retry to confirm.','info');renderDiary(main);return;
+        }
+        draft.pending=true;
+        const submission=draft.submission;
+        for(const input of [cwInput,hwInput,subjectInput,diarySubmit])if(input)input.disabled=true;
         setSyncPill('syncing');
         try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${id}`), {
-            id, date: state.diaryDate, className: state.diaryClass, subject: document.getElementById('dSub').value, classwork: cw || '—', homework: hw || '—', postedBy: state.displayName || state.role
-          });
-          diaryDrafts.delete(draftKey);
+          if(submission.postedByUid!==diaryActor||submission.className!==diaryClass||submission.date!==diaryDate||!/^[-_a-zA-Z0-9]+$/.test(submission.id))throw Error('Queued diary scope changed.');
+          const target=ref(db,'schools_platform_v1/schools/'+diarySchool+'/diaries/'+submission.id);
+          const matches=row=>row&&Object.keys(submission).every(k=>row[k]===submission[k]);
+          const existing=(await get(target)).val();
+          if(!sameDiarySession())return;
+          if(existing&&!matches(existing))throw Error('Diary entry changed. Review the published entry before retrying.');
+          if(!existing)await set(target,submission);
+          if(!sameDiarySession())return;
+          diaryDrafts.delete(draftKey);removeAcademicDraft('diary',draftKey);
           showToast('Classwork & Homework saved live!');
-        } catch (err) { showToast(err.message, 'error'); }
-        finally {
-          draft.pending = false;
-          if (state.user && state.activeTab === 'diary' && state.role !== 'parent') renderDiary(main);
-        }
+        }catch(err){if(sameDiarySession())showToast('Diary not confirmed; queued copy retained. '+err.message,'error');}
+        finally{draft.pending=false;if(sameDiarySession()&&state.activeTab==='diary'&&state.diaryClass===diaryClass&&state.diaryDate===diaryDate)renderDiary(main);}
       });
       main.querySelectorAll('[data-del-d]').forEach((b) => b.addEventListener('click', async () => {
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${b.dataset.delD}`)); showToast('Entry deleted.', 'info'); } catch (err) { showToast(err.message, 'error'); }
@@ -3634,6 +3770,7 @@
       showToast('9:16 Classwork & Homework PNG downloaded!');
     }
 
+    const marksDrafts = new Map();
     function renderMarks(main) {
       const allStudents = toArr(state.school.students).filter((s) => s.status !== 'Left');
       const filteredStudents = allStudents.filter((s) => state.examClass === 'ALL' || s.className === state.examClass);
@@ -3643,6 +3780,12 @@
       const activeStu = state.school.students?.[state.examStuKey] || null;
       const maxMarks = getTermMax(state.examTerm);
       const saved = state.school.marks?.[state.examStuKey]?.[state.examTerm] || {};
+      const actor=state.user?.uid, schoolId=state.schoolId, student=state.examStuKey, term=state.examTerm;
+      const draftKey=JSON.stringify([actor,schoolId,student,term]);
+      const draft=marksDrafts.get(draftKey)||loadAcademicDraft('marks',draftKey,{values:{},baseline:{},pending:false});
+      marksDrafts.set(draftKey,draft);
+      const display={...saved,...draft.values};
+      const remember=(sub,value)=>{if(draft.pending)return;if(!Object.hasOwn(draft.baseline,sub))draft.baseline[sub]=saved[sub]??null;draft.values[sub]=value;saveAcademicDraft('marks',draftKey,draft);};
       const isLocked = saved._locked === true;
       const canWrite = state.role === 'admin' || !isLocked;
 
@@ -3798,13 +3941,13 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             ${SUBJECTS.map((sub) => {
-              const isAb = saved[sub] === 'AB';
+              const isAb = display[sub] === 'AB';
               return `
                 <div class="bg-white dark:bg-slate-900 rounded-xl p-3 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                   <span class="text-xs font-semibold truncate">${esc(sub)}</span>
                   <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" data-ab-sub="${esc(sub)}" ${canWrite ? '' : 'disabled'} class="px-2 py-1.5 rounded-lg text-[11px] font-extrabold ${isAb ? 'bg-rose-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">AB</button>
-                    <input type="number" min="0" max="${maxMarks}" data-mk="${esc(sub)}" value="${isAb ? '' : (saved[sub] ?? '')}" ${(canWrite && !isAb) ? '' : 'disabled'} placeholder="0-${maxMarks}" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-bold" />
+                    <input type="number" min="0" max="${maxMarks}" data-mk="${esc(sub)}" value="${isAb ? '' : (display[sub] ?? '')}" ${(canWrite && !isAb) ? '' : 'disabled'} placeholder="0-${maxMarks}" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-bold" />
                   </div>
                 </div>
               `;
@@ -3831,22 +3974,33 @@
         const nowAb = !btn.classList.contains('bg-rose-600');
         btn.className = `px-2 py-1.5 rounded-lg text-[11px] font-extrabold ${nowAb ? 'bg-rose-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`;
         if (inp) { inp.disabled = nowAb; if (nowAb) inp.value = ''; }
+        remember(sub,nowAb?'AB':null);
       }));
+      main.querySelectorAll('[data-mk]').forEach(inp=>inp.addEventListener('input',()=>remember(inp.dataset.mk,inp.value.trim()===''?null:Math.min(maxMarks,Math.max(0,Number(inp.value)||0)))));
       document.getElementById('btnSaveMarks')?.addEventListener('click', async () => {
-        if (!state.examStuKey) return;
-        const rec = { _locked: isLocked };
-        SUBJECTS.forEach((sub) => {
-          const abBtn = main.querySelector(`[data-ab-sub="${CSS.escape(sub)}"]`);
-          const inp = main.querySelector(`[data-mk="${CSS.escape(sub)}"]`);
-          if (abBtn?.classList.contains('bg-rose-600')) { rec[sub] = 'AB'; }
-          else if (inp && inp.value.trim() !== '') { rec[sub] = Math.min(maxMarks, Math.max(0, Number(inp.value) || 0)); }
-        });
-        setSyncPill('syncing');
+        if(!student||draft.pending)return;
+        if(!state.connected){showToast('Draft retained on this device. Reconnect to save marks.','error');return;}
+        const edits={...draft.values}, baseline={...draft.baseline};
+        if(!Object.keys(edits).length){showToast('No unsaved marks.');return;}
+        const same=()=>state.user?.uid===actor&&state.schoolId===schoolId;
+        draft.pending=true;
         try {
-          await set(ref(db, `schools_platform_v1/schools/${state.schoolId}/marks/${state.examStuKey}/${state.examTerm}`), rec);
-          await writeAudit('SAVE_MARKS', `${state.examStuKey}_${state.examTerm}`);
-          showToast('Marks synced live!');
-        } catch (err) { showToast(err.message, 'error'); }
+          const markRef=ref(db,`schools_platform_v1/schools/${schoolId}/marks/${student}/${term}`);
+          await get(markRef);
+          const result=await runTransaction(markRef,current=>{
+            if(!same()||(current?._locked===true&&state.role!=='admin'))return;
+            const next={...(current||{})};
+            for(const [sub,value] of Object.entries(edits)){
+              if((next[sub]??null)!==baseline[sub]&&(next[sub]??null)!==value)return;
+              if(value===null)delete next[sub];else next[sub]=value;
+            }
+            return Object.keys(next).length?next:null;
+          });
+          if(!result.committed)throw Error('Marks changed or were locked. Draft retained; review before retrying.');
+          marksDrafts.delete(draftKey);removeAcademicDraft('marks',draftKey);
+          if(same()){await writeAudit('SAVE_MARKS',student+'_'+term);showToast('Marks synced live!');}
+        }catch(err){if(same())showToast(err.message,'error');}
+        finally{draft.pending=false;if(same()&&state.examStuKey===student&&state.examTerm===term&&main.isConnected)renderMarks(main);}
       });
       document.getElementById('btnToggleLock')?.addEventListener('click', async () => {
         try {
@@ -4339,10 +4493,10 @@
         const editKey = document.getElementById('stuEditKey').value;
         const admNo = document.getElementById('stuAdmNo').value.trim();
         const dup = toArr(state.school.students).some((s) => s._key !== editKey && String(s.admNo || '').trim().toLowerCase() === admNo.toLowerCase());
-        if (admNo && dup) { showToast('Admission number must be unique and non-empty.', 'error'); return; }
+        if (!admNo || dup) { showToast('Admission number must be unique and non-empty.', 'error'); return; }
         const key = editKey || `stu_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         const prev = (editKey && state.school.students?.[editKey]) || {};
-        const payload = {
+        let payload = {
           ...prev, id: key, admNo,
           name: document.getElementById('stuName').value.trim(),
           className: document.getElementById('stuClass').value,
@@ -4357,10 +4511,11 @@
         setSyncPill('syncing');
         try {
           const studentRef = ref(db, `schools_platform_v1/schools/${state.schoolId}/students/${key}`);
+          if(state.school.moneySchemaVersion===2)payload=studentMoneyFields(payload,prev,!editKey);
           if (editKey) {
             const patch = {};
             for (const [field, value] of Object.entries(payload)) {
-              if (field !== 'feeBalance' && field !== 'feeStatus' && value !== prev[field]) patch[field] = value;
+              if (!['feeBalance','feeStatus','feeBalancePaise','totalPaid','totalPaidPaise'].includes(field) && value !== prev[field]) patch[field] = value;
             }
             await update(studentRef, patch);
           } else {
@@ -4375,8 +4530,10 @@
         e.preventDefault();
         const stuKey = document.getElementById('payStuKey').value;
         const stu = state.school.students?.[stuKey]; if (!stu) return;
+        if (!state.connected) { showToast('Reconnect before collecting a fee. No payment was submitted.', 'error'); return; }
         const rupees = Number(document.getElementById('payRupees').value);
-        if (!Number.isSafeInteger(rupees * 100) || !Number.isInteger(rupees) || rupees <= 0) { showToast('Enter a positive whole-rupee amount.', 'error'); return; }
+        let amountPaise;
+        try{amountPaise=toExactPaise(rupees);if(amountPaise<=0)throw Error();}catch{showToast('Enter a positive amount with at most two decimal places.','error');return;}
         const btn = document.getElementById('btnPaySubmit');
         btn.disabled = true; setSyncPill('syncing');
         try {
@@ -4384,8 +4541,11 @@
           const payMode = document.getElementById('payMode').value || 'Cash';
           const payCat = document.getElementById('payCategory').value || 'Tuition';
           const notes = `[${payCat}${entryType === 'PAYMENT' ? ' • ' + payMode : ''}] ${document.getElementById('payNote').value.trim()}`.trim();
-          const request = feeRequest(e.target, db, { type: entryType, mode: payMode, category: payCat, amountPaise: rupees * 100, notes });
-          const receiptNo = await postSchoolFee(db, state.schoolId, stuKey, request, state.user.uid, todayIST());
+          const schoolId=state.schoolId,actor=state.user.uid;
+          const request=await feeRequest(e.target,db,{type:entryType,mode:payMode,category:payCat,amountPaise,notes},{school:schoolId,actor,student:stuKey});
+          if(state.schoolId!==schoolId||state.user?.uid!==actor)return;
+          const receiptNo=await postSchoolFee(db,schoolId,stuKey,request,actor,todayIST());
+          clearConfirmedFee(e.target,request);
           await writeAudit(entryType === 'WAIVER' ? 'RECORD_WAIVER' : 'RECORD_PAYMENT', stuKey, { receiptNo, rupees, payMode, payCat });
           closeModal('modalPay'); showToast(`${entryType === 'WAIVER' ? 'Waiver' : 'Receipt'} ${receiptNo} recorded!`);
         } catch (err) { showToast(err.message, 'error'); } finally { btn.disabled = false; }
@@ -4399,6 +4559,7 @@
         toArr(state.school.students).forEach((st) => {
           if (st.className === cls && st.status !== 'Left') {
             patch[`students/${st._key}/monthlyFee`] = amt;
+            if(state.school.moneySchemaVersion===2)patch[`students/${st._key}/monthlyFeePaise`]=toExactPaise(amt);
             count++;
           }
         });
@@ -4414,6 +4575,7 @@
 
       document.getElementById('formBillMonth').addEventListener('submit', async (e) => {
         e.preventDefault();
+        if(!state.connected){showToast('Reconnect before billing a month.','error');return;}
         const monthKey = document.getElementById('billMonthInput').value;
         if (!monthKey) return;
         if (state.school.billedMonths?.[monthKey]) {
@@ -4424,10 +4586,13 @@
         let count = 0;
         toArr(state.school.students).forEach((st) => {
           if (st.status === 'Left') return;
-          const addAmt = (Number(st.monthlyFee) || 0) + (Number(st.transportFee) || 0);
-          if (addAmt <= 0) return;
+          const canonical=state.school.moneySchemaVersion===2;
+          const addPaise=canonical?(st.monthlyFeePaise+st.transportFeePaise):0;
+          const addAmt = canonical?addPaise/100:(Number(st.monthlyFee) || 0) + (Number(st.transportFee) || 0);
+          if (!Number.isFinite(addAmt) || addAmt <= 0) return;
           const nextBal = firebase.database.ServerValue.increment(addAmt);
           patch[`students/${st._key}/feeBalance`] = nextBal;
+          if(canonical){patch[`students/${st._key}/feeBalancePaise`]=firebase.database.ServerValue.increment(addPaise);patch[`students/${st._key}/lastBillingMonth`]=monthKey;}
           patch[`students/${st._key}/feeStatus`] = 'Pending';
           count++;
         });
@@ -4557,14 +4722,57 @@
       });
     }
 
+    async function authorizeInstallation(user,schoolId,enforced,enrollment) {
+      if (!enforced && !enrollment) return {user,installationId:null};
+      const publicKey = window.AndroidBridge?.installationPublicKey?.();
+      if (!publicKey) {
+        if(enforced)throw Error('This school requires an approved EduPulse Android installation.');
+        return {user,installationId:null};
+      }
+      const same = () => auth.currentUser?.uid === user.uid;
+      const call = async (route,body) => {
+        const token=await user.getIdToken();
+        if(!same())throw Error('Sign-in changed.');
+        const result=await fetch('https://edupulse-pin-reset.onrender.com/'+route,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({schoolId,publicKey,...body})});
+        if(!result.ok)throw Error('Installation authorization could not be confirmed.');
+        return result.json();
+      };
+      try {
+        const offer=await call('beginInstallation',{});
+        if(offer.status==='pending') {
+          if(enforced)throw Error('Installation '+offer.installationId.slice(0,12)+' is pending Founder approval. Contact your school.');
+          showToast('Installation approval requested. Your existing access is unchanged.','info');
+          return {user,installationId:null};
+        }
+        if(offer.status!=='challenge'||!same()||!(/^[a-f0-9]{64}$/.test(offer.challenge||'')))throw Error('Invalid installation challenge.');
+        const signature=window.AndroidBridge?.signInstallationChallenge?.(offer.challenge);
+        if(!signature)throw Error('Unable to sign the installation challenge.');
+        const answer=await call('finishInstallation',{challenge:offer.challenge,signature});
+        if(!same()||answer.installationId!==offer.installationId||typeof answer.customToken!=='string')throw Error('Installation authorization changed.');
+        installationAuthInProgress=user.uid;
+        try {
+          const credential=await auth.signInWithCustomToken(answer.customToken);
+          if(credential.user?.uid!==user.uid)throw Error('Installation session mismatch.');
+          const token=await credential.user.getIdTokenResult();
+          if(token.claims.edupulseInstallationId!==offer.installationId||token.claims.edupulseInstallationSchool!==schoolId)throw Error('Installation session not confirmed.');
+          return {user:credential.user,installationId:offer.installationId};
+        } finally { installationAuthInProgress=null; }
+      } catch(err) {
+        if(enforced)throw err;
+        return {user,installationId:null};
+      }
+    }
+
     onAuthStateChanged(auth, async (user) => {
+      if(user && installationAuthInProgress===user.uid)return;
       if (!user) {
+        clearAcademicDrafts(state.user?.uid);
         if (founderWorkspace) { location.replace('../index.html'); return; }
         state.user = null; clearUnsubs(); clearTimeout(appSheetTimer); diaryDrafts.clear();
         document.getElementById('sheetStatus').textContent = '';
         state.school = JSON.parse(emptySchoolState);
-        attendanceDrafts.clear(); state._attClassInit = false; state._diaryClassInit = false;
-        state.studentId = ''; state.schoolId = ''; state.role = null;
+        attendanceDrafts.clear(); marksDrafts.clear(); state._attClassInit = false; state._diaryClassInit = false;
+        state.studentId = ''; state.schoolId = ''; state.role = null; state.installationId=null;
         document.getElementById('loginPasscode').value = '';
         document.getElementById('appShell').classList.add('hidden');
         document.getElementById('loginScreen').classList.remove('hidden');
@@ -4572,7 +4780,7 @@
         return;
       }
       try {
-        let roleData;
+        let roleData, installationId=null;
         if (founderWorkspace) {
           const schoolId = new URLSearchParams(location.search).get('school');
           const founder = await get(ref(db, 'founders/' + user.uid));
@@ -4592,17 +4800,29 @@
             err.classList.remove('hidden');
             return;
           }
-          const statusSnap = await get(ref(db, `schools_platform_v1/schools/${roleData.schoolId}/status`));
-          if (statusSnap.val() === 'Paused') {
+          const base = 'schools_platform_v1/schools/' + roleData.schoolId;
+          const [statusSnap, licenseSnap, offsetSnap, enforcedSnap, enrollmentSnap] = await Promise.all([
+            get(ref(db, base + '/status')), get(ref(db, base + '/licenseExpiresAt')), get(ref(db, '.info/serverTimeOffset')),
+            get(ref(db,base+'/installationEnforced')),get(ref(db,base+'/installationEnrollmentOpen'))
+          ]);
+          if (auth.currentUser !== undefined && auth.currentUser?.uid !== user.uid) return;
+          if (statusSnap.val() === 'Paused' || licenseExpired(licenseSnap.val(), Number.isFinite(offsetSnap.val()) ? offsetSnap.val() : 0)) {
             await signOut(auth);
             const err = document.getElementById('loginError');
-            err.textContent = 'This school workspace is currently paused.';
+            err.textContent = statusSnap.val() === 'Paused' ? 'This school workspace is currently paused.' : 'This school license has expired. Contact your school administrator.';
             err.classList.remove('hidden');
             return;
           }
+          try {
+            const approved=await authorizeInstallation(user,roleData.schoolId,enforcedSnap.val()===true,enrollmentSnap.val()===true);
+            user=approved.user; installationId=approved.installationId;
+          } catch(err) {
+            if(auth.currentUser?.uid===user.uid)await signOut(auth);
+            const e=document.getElementById('loginError');e.textContent=err.message;e.classList.remove('hidden');return;
+          }
         }
         if (auth.currentUser !== undefined && auth.currentUser?.uid !== user.uid) return;
-        state.user = user;
+        state.user = user; state.installationId=installationId;
         state.role = roleData.role;
         state.schoolId = roleData.schoolId;
         state.studentId = roleData.studentId || '';

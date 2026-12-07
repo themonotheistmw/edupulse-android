@@ -12,7 +12,7 @@ async function run() {
   const path = 'schools_platform_v1/schools/A';
   try {
     await env.withSecurityRulesDisabled(async c => c.database().ref().set({
-      founders:{owner:true},user_roles:{admin:{schoolId:'A',role:'admin'},teacher:{schoolId:'A',role:'teacher'},other:{schoolId:'A',role:'teacher'},a:{schoolId:'A',role:'accountant'},b:{schoolId:'B',role:'accountant'},p:{schoolId:'A',role:'parent',studentId:'s'}},
+      founders:{owner:true},user_roles:{admin:{schoolId:'A',role:'admin'},teacher:{schoolId:'A',role:'teacher'},other:{schoolId:'A',role:'teacher'},a:{schoolId:'A',role:'accountant'},b:{schoolId:'B',role:'accountant'},foreignAdmin:{schoolId:'B',role:'admin'},foreignTeacher:{schoolId:'B',role:'teacher'},p:{schoolId:'A',role:'parent',studentId:'s'}},
       schools_platform_v1:{schools:{A:{status:'Active',students:{s:{name:'Example',className:'8th',feeBalance:100,totalPaid:0},t:{name:'Second'}}}}},
       founder_passcode_vault:{fixture:true}
     }));
@@ -49,8 +49,13 @@ async function run() {
     await post(acct,'a',first);
     const student=()=>owner.ref(path+'/students/s').get().then(s=>s.val());
     assert.equal((await student()).feeBalance,50); assert.equal((await student()).totalPaid,50);
-    const third=req('three',75);await post(acct,'a',third);
-    const reverse={id:'rev_three',originalId:'three',type:'REVERSAL',amountPaise:7500,receiptNo:'REV-'+third.receiptNo};
+    // Database rules must reject excess money and waivers even from an old client.
+    await assert.rejects(post(acct,'a',req('excess',75)));
+    await assert.rejects(post(acct,'a',{id:'excess-waiver',type:'WAIVER',amountPaise:7500}));
+    assert.equal((await student()).feeBalance,50);
+    assert.equal((await student()).totalPaid,50);
+    const third=req('three',50);await post(acct,'a',third);
+    const reverse={id:'rev_three',originalId:'three',type:'REVERSAL',amountPaise:5000,receiptNo:'REV-'+third.receiptNo};
     await post(acct,'a',reverse);await post(acct,'a',reverse);
     assert.equal((await student()).feeBalance,50);assert.equal((await student()).totalPaid,50);
     await post(acct,'a',{id:'waiver',type:'WAIVER',amountPaise:1000});
@@ -66,6 +71,72 @@ async function run() {
     await admin.ref(path+'/classTeachers/8th').set('teacher');
     await admin.ref('user_roles').orderByChild('schoolId').equalTo('A').once('value');
     await assertFails(admin.ref('user_roles').once('value'));
+    // EP-001: the School client listens at the collection, while families read only their own child.
+    await admin.ref(path+'/marks').once('value');
+    await teacher.ref(path+'/marks').once('value');
+    await owner.ref(path+'/marks').once('value');
+    await assertFails(acct.ref(path+'/marks').once('value'));
+    await assertFails(env.authenticatedContext('b').database().ref(path+'/marks').once('value'));
+    for (const uid of ['foreignAdmin','foreignTeacher']) await assertFails(env.authenticatedContext(uid).database().ref(path+'/marks').once('value'));
+    for(const module of ['expenses','ledgerEntries']) {
+      const entry=acct.ref(path+'/'+module+'/fixture');
+      const record={id:'fixture',amount:25,amountPaise:2500,actorUid:'a',title:'Synthetic voucher',kind:'DEBIT'};
+      await entry.set(record);
+      await assertFails(entry.update({amount:30,amountPaise:3000}));
+      await assertFails(entry.remove());
+      await assertFails(admin.ref(path+'/'+module+'/fixture').remove());
+      await assertFails(teacher.ref(path+'/'+module).once('value'));
+      await assertFails(acct.ref(path+'/'+module+'/bad').set({...record,id:'bad',amountPaise:1}));
+    }
+    // Privacy mode is enabled only after the trusted projection synchronizer is deployed.
+    await teacher.ref(path+'/students').once('value');
+    await assertFails(teacher.ref(path+'/teacherRosterEnabled').set(true));
+    await env.withSecurityRulesDisabled(async operator=>{
+      await operator.database().ref(path).update({teacherRosterEnabled:true,teacherRoster:{s:{name:'Example',className:'8th'}}});
+    });
+    await assertFails(teacher.ref(path+'/students').once('value'));
+    await assertFails(teacher.ref(path+'/students/s/feeBalance').once('value'));
+    assert.deepEqual((await teacher.ref(path+'/teacherRoster/s').get()).val(),{name:'Example',className:'8th'});
+    await assertFails(env.authenticatedContext('foreignTeacher').database().ref(path+'/teacherRoster').once('value'));
+    await assertFails(teacher.ref(path+'/teacherRoster/s/feeBalance').set(123));
+    await admin.ref(path+'/students/s').once('value');
+    await acct.ref(path+'/students/s').once('value');
+    await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path+'/teacherRosterEnabled').set(false));
+    // Installation enforcement is opt-in, never a client-side boolean trust check.
+    const deviceId='a'.repeat(64);
+    await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path).update({
+      installationEnforced:true,licensedInstallations:{[deviceId]:{publicKey:'synthetic',enabled:true,expiresAt:Date.now()+60000}}
+    }));
+    await assertFails(teacher.ref(path+'/marks').once('value'));
+    await assertFails(admin.ref(path+'/students').once('value'));
+    const licensed=env.authenticatedContext('teacher',{edupulseInstallationId:deviceId,edupulseInstallationSchool:'A'}).database();
+    await licensed.ref(path+'/marks').once('value');
+    await assertFails(env.authenticatedContext('teacher',{edupulseInstallationId:deviceId,edupulseInstallationSchool:'B'}).database().ref(path+'/marks').once('value'));
+    await assertFails(licensed.ref(path+'/licensedInstallations/'+deviceId+'/enabled').set(false));
+    await owner.ref(path+'/licensedInstallations/'+deviceId+'/enabled').set(false);
+    await assertFails(licensed.ref(path+'/marks').once('value'));
+    await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path+'/installationEnforced').set(false));
+    const parentMarks = env.authenticatedContext('p').database().ref(path+'/marks');
+    await assertFails(parentMarks.once('value'));
+    await parentMarks.child('s').once('value');
+    await assertFails(parentMarks.child('t').once('value'));
+    // Teachers may maintain their own diaries, not impersonate other teachers.
+    const ownDiary=teacher.ref(path+'/diaries/own');
+    await ownDiary.set({postedByUid:'teacher',className:'8th',subject:'Maths'});
+    await assertFails(other.ref(path+'/diaries/own').remove());
+    await assertFails(other.ref(path+'/diaries/own').update({subject:'English'}));
+    await assertFails(teacher.ref(path+'/diaries/impersonated').set({postedByUid:'other'}));
+    await ownDiary.remove();
+    await admin.ref(path+'/diaries/legacy').set({postedBy:'Legacy Teacher'});
+    await assertFails(teacher.ref(path+'/diaries/legacy').remove());
+    await admin.ref(path+'/diaries/legacy').remove();
+    // Only an administrator/Founder can publish (lock) a term.
+    const term=teacher.ref(path+'/marks/s/Term 1');
+    await term.set({_locked:false,Maths:60});
+    await assertFails(term.update({_locked:true}));
+    await admin.ref(path+'/marks/s/Term 1/_locked').set(true);
+    await assertFails(term.update({Maths:70}));
+    await admin.ref(path+'/marks/s/Term 1').remove();
     const register = meeting => ({['attendance/2026-11-28 '+meeting+'/s']:meeting==='Morning'?'P':'A',
       ['attendanceByStudent/s/2026-11-28 '+meeting]:meeting==='Morning'?'P':'A'});
     await admin.ref(path+'/classTeachers/8th').remove();
@@ -131,11 +202,87 @@ async function run() {
     const recovered = (await recovery.once('value')).val();
     assert.deepEqual(recovered,closed);
     });
-    await owner.ref(path+'/status').set('Paused');
-    await assertFails(acct.ref(path+'/receiptCounter').set(200));
+    // Admission conversion must commit the linked record and state together, only once.
+    const leadKey='adm_fixture', linked='lead_'+leadKey;
+    await admin.ref(path+'/admissions/'+leadKey).set({studentName:'Synthetic pupil',targetClass:'8th',status:'Enquiry'});
+    const conversion={
+      ['students/'+linked]:{id:linked,sourceAdmissionId:leadKey,admNo:'TMP-'+leadKey,name:'Synthetic pupil',className:'8th'},
+      ['admissions/'+leadKey+'/status']:'Admitted',
+      ['admissions/'+leadKey+'/admittedStudentId']:linked
+    };
+    await assertFails(admin.ref(path+'/admissions/'+leadKey).update({status:'Admitted'}));
+    await assertFails(admin.ref(path+'/admissions/'+leadKey).update({status:'Admitted',admittedStudentId:linked}));
+    await admin.ref(path).update(conversion);
+    assert.equal((await admin.ref(path+'/admissions/'+leadKey+'/admittedStudentId').once('value')).val(),linked);
+    await assertFails(admin.ref(path).update(conversion));
+    assert.equal((await admin.ref(path+'/students/'+linked+'/name').once('value')).val(),'Synthetic pupil');
+    // Existing schools without a license field stay operational until the Founder opts in.
+    const entitlement=path+'/licenseExpiresAt';
+    const counter=acct.ref(path+'/receiptCounter');
+    const validCounter=(await owner.ref(path+'/receiptCounter').get()).val()+1;
+    await counter.set(validCounter);
+    await admin.ref(path+'/marks').once('value');
+    await assertFails(admin.ref(entitlement).set(Date.now()+86400000));
+    await assertFails(env.authenticatedContext('b').database().ref(entitlement).once('value'));
+    await env.withSecurityRulesDisabled(async operator => {
+      await operator.database().ref(entitlement).set(Date.now()-60000);
+    });
+    assert((await admin.ref(entitlement).once('value')).val()<Date.now());
+    await assertFails(admin.ref(path+'/marks').once('value'));
     await assertFails(teacher.ref(path).update(register('Morning')));
+    await assertFails(counter.set(validCounter+1));
+    await owner.ref(path+'/students').once('value'); // Founder retains recovery access.
+    const previousExpiresAt=(await owner.ref(entitlement).get()).val();
+    const licenseExpiresAt=Date.now()+86400000;
+    await assertFails(owner.ref(entitlement).set(licenseExpiresAt));
+    const licensePatch=(key,previous,expires)=>({licenseExpiresAt:expires,licenseChangeId:key,
+      ['auditLogs/'+key]:{actorUid:'owner',role:'founder',action:'SET_SCHOOL_LICENSE',target:'A',
+        details:{previousExpiresAt:previous,licenseExpiresAt:expires},recordedAt:{'.sv':'timestamp'}}});
+    await assertFails(owner.ref(path).update(licensePatch('stale_license',previousExpiresAt-1,licenseExpiresAt)));
+    await owner.ref(path).update(licensePatch('license_renewal',previousExpiresAt,licenseExpiresAt));
+    assert.equal((await owner.ref(path+'/auditLogs/license_renewal/details/licenseExpiresAt').get()).val(),licenseExpiresAt);
+    await assertFails(owner.ref(path).update(licensePatch('license_renewal',licenseExpiresAt,licenseExpiresAt+1000)));
+    await admin.ref(path+'/marks').once('value');
+    await teacher.ref(path+'/marks').once('value');
+    await owner.ref(path+'/status').set('Paused');
+    await assertFails(counter.set(validCounter+1));
+    await assertFails(teacher.ref(path).update(register('Morning')));
+    await assertFails(admin.ref(path+'/marks').once('value'));
+    await assertFails(teacher.ref(path+'/marks').once('value'));
     await assertFails(admin.ref(path+'/admissions/test').set({name:'test'}));
-    console.log('Passed vault isolation, school scoping, atomic payments, concurrent posts, retry, waiver and reversal checks.');
+    // A separate, synthetic v2 school validates integer math and legacy-client rejection.
+    const cpath='schools_platform_v1/schools/C';
+    await env.withSecurityRulesDisabled(async operator=>{
+      const db=operator.database();
+      await db.ref('user_roles/ca').set({schoolId:'C',role:'accountant'});
+      await db.ref('user_roles/cadmin').set({schoolId:'C',role:'admin'});
+      await db.ref(cpath).set({status:'Active',moneySchemaVersion:2,receiptCounter:100,students:{s:{
+        name:'Paise fixture',className:'8th',feeBalance:0.3,totalPaid:0,monthlyFee:0.1,transportFee:0.2,
+        feeBalancePaise:30,totalPaidPaise:0,monthlyFeePaise:10,transportFeePaise:20}}});
+    });
+    const ca=env.authenticatedContext('ca').database(), cadmin=env.authenticatedContext('cadmin').database();
+    const moneyPost=(details)=>ctx.postSchoolFee(ca,'C','s',details,'ca','2026-12-01');
+    const firstPaise={id:'p1',type:'PAYMENT',amountPaise:10};
+    const receipt=await moneyPost(firstPaise);
+    // A restarted process reconstructs the same intent without its allocated receipt number.
+    const counterBefore=(await owner.ref(cpath+'/receiptCounter').get()).val();
+    assert.equal(await moneyPost({id:'p1',type:'PAYMENT',amountPaise:10}),receipt);
+    assert.equal((await owner.ref(cpath+'/receiptCounter').get()).val(),counterBefore);
+    await moneyPost({id:'p2',type:'PAYMENT',amountPaise:20});
+    const cs=()=>owner.ref(cpath+'/students/s').get().then(s=>s.val());
+    assert.equal((await cs()).feeBalancePaise,0);assert.equal((await cs()).feeBalance,0);
+    assert.equal((await cs()).totalPaidPaise,30);assert.equal((await cs()).totalPaid,0.3);
+    await assertFails(cadmin.ref(cpath+'/students/s').update({feeBalance:50,feeBalancePaise:5000}));
+    await assertFails(cadmin.ref(cpath+'/students/s').remove());
+    await assert.rejects(moneyPost({id:'excess',type:'PAYMENT',amountPaise:1}));
+    await moneyPost({id:'rev_p1',type:'REVERSAL',amountPaise:10,originalId:'p1',receiptNo:'REV-'+firstPaise.receiptNo});
+    assert.equal((await cs()).feeBalancePaise,10);assert.equal((await cs()).totalPaidPaise,20);
+    await assertFails(cadmin.ref(cpath+'/students/s/feeBalance').set(1));
+    const canonicalBill={'students/s/feeBalance':{'.sv':{increment:0.3}},'students/s/feeBalancePaise':{'.sv':{increment:30}},'students/s/lastBillingMonth':'2026-12','billedMonths/2026-12':{billedBy:'cadmin',billedAt:1,count:1}};
+    await cadmin.ref(cpath).update(canonicalBill);
+    assert.equal((await cs()).feeBalancePaise,40);
+    await assertFails(cadmin.ref(cpath).update(canonicalBill));
+    console.log('Passed vault isolation, tenant and device scoping, append-only ledger, canonical paise, concurrent posting, retry, waiver and reversal checks.');
   } finally { await env.cleanup(); }
 }
 run().then(()=>process.exit(0), e=>{console.error(e);process.exit(1);});

@@ -76,15 +76,25 @@ const sdk = {initializeApp:client, auth:firebase.auth, database:firebase.databas
       await vault.set(original);
       const {guardedBatch} = require('./account-service/reset-batch.cjs');
       let sent = false;
+      let rejectedPreparationPaths = [];
       // The server compares the captured ciphertext when it commits the batch.
       // A fresh vault save wins, even against the worker's privileged connection.
       await assert.rejects(reset({...resetArgs,
         prepareWrite:async () => async () => {sent=true;},
-        commitBatch:async (...params) => { await vault.set(newer); return guardedBatch(...params); }
+        commitBatch:async (...params) => {
+          const changes = params.at(-1);
+          if (changes['credential_reset_locks/' + targetUid]?.phase === 'prepared') {
+            rejectedPreparationPaths = Object.keys(changes).filter(path => path.includes('/auditLogs/') || path.startsWith('credential_reset_versions/'));
+            await vault.set(newer);
+          }
+          return guardedBatch(...params);
+        }
       }));
       assert.equal(sent,false);
       assert.deepEqual((await vault.get()).val(),newer);
       assert.equal((await lock.get()).val(),null);
+      assert.equal(rejectedPreparationPaths.length, 2);
+      for (const path of rejectedPreparationPaths) assert.equal((await adminDb.ref(path).get()).val(),null, 'Rejected preparation leaked '+path);
       const resetSwitch = adminDb.ref('schools_platform_v1/appConfig/pinResetEnabled');
       await assert.rejects(reset({...resetArgs,
         prepareWrite:async () => async () => {sent=true;},

@@ -36,11 +36,4 @@ jobs:
           api-level: 34
           arch: x86_64
           script: python3 firebase/android-login-smoke.py
-      - name: Keep emulator-tested APKs for private review
-        uses: actions/upload-artifact@v4
-        with:
-          name: EduPulse-account-management-test-APKs
-          path: |
-            /tmp/school.apk
-            /tmp/founder.apk
-          retention-days: 14
+      # Production-configured debug APKs are intentionally not uploaded.
