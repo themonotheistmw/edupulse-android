@@ -18,7 +18,10 @@ function prepareSessionClose(school, ending, next, terminalClass, decisions, cla
     if (outcome === 'Promote') students[id] = { ...pupil, className: classes[position + 1] };
     if (outcome === 'Graduate' || outcome === 'Transfer') students[id] = { ...pupil, status:'Left', leavingReason:outcome, leavingSession:ending };
   }
-  return { ...school, students, archives:{ ...school.archives,[ending]:archive }, academicSession:next,
+  const projected = school.teacherRosterEnabled === true ? {
+    teacherRoster: Object.fromEntries(Object.entries(students).map(([id,pupil]) => [id,Object.fromEntries(["id","admNo","name","className","status","guardian","phone","routeId"].filter(k=>Object.hasOwn(pupil,k) && pupil[k]!=null).map(k=>[k,pupil[k]]))]))
+  } : {};
+  return { ...school, students, ...projected, archives:{ ...school.archives,[ending]:archive }, academicSession:next,
     terminalClass, marks:null,attendance:null,attendanceByStudent:null,diaries:null,examDatesheet:null };
 }
 
