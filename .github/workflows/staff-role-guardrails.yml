@@ -1,6 +1,7 @@
 name: EduPulse offline role and rule checks
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - 'founder/web/index.html'

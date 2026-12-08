@@ -35,6 +35,9 @@ def run(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
+# Install rules in the exact namespace addressed by both WebViews and the service.
+request("http://127.0.0.1:9000/.settings/rules.json?ns=demo-edupulse",
+        json.loads((ROOT/"firebase/database.rules.json").read_text()), "PUT", {"Authorization": "Bearer owner"})
 admin = sign_up("admin.qa01.sample@edupulse.app")
 founder = sign_up("founder@example.test")
 request("http://127.0.0.1:9000/.json?ns=demo-edupulse", {

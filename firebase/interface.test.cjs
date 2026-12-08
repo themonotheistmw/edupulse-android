@@ -79,6 +79,12 @@ async function test(file,school,workspace=false){
   assert.equal(archived.status,'Archived');
   assert.equal(archived.baseSalary,10);
   schoolDb.ref = queryRoles;
+  teacherRows.querySelectorAll = () => [];
+  staffRoles = {one:{displayName:'Example',role:'teacher',loginEmail:'one@example.test'}};
+  vm.runInContext("state.school.staff={a:{name:'Example',roleTitle:'Teacher',status:'Archived'},b:{name:'Example',roleTitle:'Teacher',status:'Active'}};state.school.timetable={Nursery:{Mon:{P1:{subject:'Archived math',teacher:'Example',teacherId:'a'},P2:{subject:'Ambiguous',teacher:'Example'}}}}",ctx);
+  await vm.runInContext('renderAdminHome(panel)',ctx);
+  assert.match(teacherRows.innerHTML,/No uniquely matched login/);
+  assert.doesNotMatch(teacherRows.innerHTML,/Subjects: Archived math|Subjects: Ambiguous/);
   vm.runInContext('state.school.staff={}',ctx);
   staffRoles = null;
   await vm.runInContext('renderAdminHome(panel)',ctx);
@@ -183,7 +189,59 @@ async function test(file,school,workspace=false){
   await ids.get('formFounderLogin').events.submit({preventDefault(){}});
   assert.deepEqual(attempt,['founder@example.test','testonly']);
   await authChange({uid:'test'});assert.equal(signOuts,1);assert.match(ids.get('loginErrorBox').textContent,/Access denied/);
+  ctx.URL=URL;
+  vm.runInContext(`state.user=auth.currentUser={uid:'founder',getIdToken:async()=>'fixture'};
+    state.schools={A:{students:{s1:{},s2:{}}}};
+    state.userRoles={a:{schoolId:'A',role:'parent',studentId:'s1',loginEmail:'a@example.test'},
+                     b:{schoolId:'A',role:'parent',studentId:'s2',loginEmail:'b@example.test'}};`,ctx);
+  const same=vm.runInContext('founderSession()',ctx);
+  const check=vm.runInContext('currentSlipPins',ctx);
+  const pins={a:'111111',b:'222222'};
+  let current={...pins}, versions={}, reads=0, changeAfterFirst=null, verified=0;
+  ctx.fetch=async (url,options)=>{
+    assert.equal(options.cache,'no-store'); assert.equal(options.redirect,'error');
+    if (typeof url !== 'string') {
+      assert.match(url.pathname,/credential_reset_versions\/A\.json$/);
+      reads++;
+      return {ok:true,json:async()=>structuredClone(reads===2 && changeAfterFirst ? changeAfterFirst : versions)};
+    }
+    const {email,password}=JSON.parse(options.body), uid=email.split('@')[0];
+    verified++;
+    return current[uid]===password ? {ok:true,status:200,json:async()=>({localId:uid})} :
+      {ok:false,status:400,json:async()=>({error:{message:'INVALID_LOGIN_CREDENTIALS'}})};
+  };
+  const verify=async()=>{reads=0;return {...await check('A',pins,same)}};
+  assert.deepEqual(await verify(),pins);
+  current.a='333333'; assert.deepEqual(await verify(),{b:pins.b});
+  reads=0;
+  assert.deepEqual({...await check('A',{a:['111111','333333','333333'],b:pins.b},same)},{a:'333333',b:pins.b});
+  reads=0;
+  const attemptsBefore=verified;
+  assert.deepEqual({...await check('A',{a:['111111','111111','111111']},same)},{});
+  assert.equal(verified-attemptsBefore,1);
+  current={...pins}; versions={a:{operation:'operation 1',phase:'pending'}};
+  assert.deepEqual(await verify(),{b:pins.b});
+  versions.a.phase='settled'; assert.deepEqual(await verify(),pins);
+  changeAfterFirst={a:{operation:'operation 2',phase:'settled'}};
+  assert.deepEqual(await verify(),{b:pins.b});
+  assert(verified>0);
+  let started,finish;
+  const waiting=new Promise(resolve=>{started=resolve;});
+  ctx.fetch=async()=>{started();await new Promise(resolve=>{finish=resolve;});return {ok:true,json:async()=>({})};};
+  const late=check('A',pins,same);
+  await waiting; vm.runInContext('state.credentialSession++',ctx); finish();
+  assert.deepEqual({...await late},{});
+  ctx.fetch=async()=>({ok:false,json:async()=>({})});
+  await assert.rejects(check('A',pins,vm.runInContext('founderSession()',ctx)), /Current PIN information is unavailable\./);
+
  }
  console.log(file+': startup and sign-in handlers passed');
 }
 (async()=>{await test('app/src/main/assets/index.html',true); await test('founder/web/index.html',false); await test('app/src/main/assets/index.html',true,true);})().catch(e=>{console.error(e);process.exitCode=1});
+
+// A session change while staging must stop issuance before the Auth request.
+assert.match(fs.readFileSync(require('node:path').join(__dirname,'../founder/web/index.html'),'utf8'), /const ticket = await vault\.stageParent\(key, generated, sameSession\);\s*if \(!sameSession\(\)\) break;\s*const passcode = ticket\.pin;/);
+
+// The recovery error must survive the School UI boundary.
+assert.match(fs.readFileSync(require('node:path').join(__dirname,'../app/src/main/assets/school-accounts.js'),'utf8'), /code:'school\/setup-unconfirmed'/);
+assert.match(fs.readFileSync(require('node:path').join(__dirname,'../app/src/main/assets/index.html'),'utf8'), /error\?\.code === 'school\/setup-unconfirmed' \? error\.message/);

@@ -1,7 +1,8 @@
 name: Android login screen checks
 on:
+  workflow_call:
   pull_request:
-    branches: [fix/327-management-rebased]
+    branches: [fix/327-management-rebased, fix/327-management-audit-dec02]
 permissions:
   contents: read
 jobs:
@@ -16,7 +17,12 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.13'
+      - name: Install API 36 build platform
+        run: |
+          sdk_manager=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)
+          test -x "$sdk_manager"
+          "$sdk_manager" --install 'platforms;android-36' 'build-tools;36.0.0'
       - name: Build both debug packages
         run: |
           gradle :app:assembleDebug

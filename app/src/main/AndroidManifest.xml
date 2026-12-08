@@ -25,6 +25,7 @@
 
     <application
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="false"
         android:icon="${launcherIcon}"
         android:roundIcon="${launcherIcon}"
         android:label="${launcherLabel}"

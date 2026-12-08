@@ -24,6 +24,8 @@ jobs:
           node-version: '22'
       - name: Exercise sign-in and diary drafts
         run: node firebase/interface.test.cjs
+      - name: Exercise reset failure, SDK and concurrency guardrails
+        run: node --test firebase/reset-reliability.test.cjs firebase/bundled-auth-regression.test.cjs
       - name: Verify safe staff recovery tool syntax
         run: node --check tools/reconcile-school-staff.cjs
       - name: Verify public APK update notification
@@ -58,7 +60,12 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.13'
+      - name: Install API 36 build platform
+        run: |
+          sdk_manager=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)
+          test -x "$sdk_manager"
+          "$sdk_manager" --install 'platforms;android-36' 'build-tools;36.0.0'
       - name: Build release APK
         run: gradle :app:assembleRelease -PedupulseFounder=${{ matrix.founder }}
       - name: Verify Founder rollover asset
@@ -106,8 +113,31 @@ jobs:
           path: EduPulse-${{ matrix.edition }}-3.2.9.apk
           if-no-files-found: error
 
+      - name: Build unsigned School Play candidate for verification
+        if: github.event_name == 'pull_request' && matrix.edition == 'School'
+        run: |
+          set -euo pipefail
+          gradle :app:bundleRelease -PedupulseFounder=false -PedupulsePlay=true
+          bundle=app/build/outputs/bundle/release/app-release.aab
+          test -s "$bundle"
+          unzip -p "$bundle" base/assets/index.html | cmp - app/src/main/assets/index.html
+          unzip -Z1 "$bundle" > "$RUNNER_TEMP/edupulse-school-bundle-entries.txt"
+          if grep '^base/assets/workspace/' "$RUNNER_TEMP/edupulse-school-bundle-entries.txt" > /dev/null; then
+            echo 'Unexpected Founder workspace in School bundle' >&2
+            exit 1
+          fi
+
+  release-account-acceptance:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.9]')
+    uses: ./.github/workflows/android-account-acceptance.yml
+  release-login-smoke:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.9]')
+    uses: ./.github/workflows/android-login-smoke.yml
+  release-role-guardrails:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.9]')
+    uses: ./.github/workflows/staff-role-guardrails.yml
   release:
-    needs: [build, firebase-tests]
+    needs: [build, firebase-tests, release-account-acceptance, release-login-smoke, release-role-guardrails]
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release v3.2.9]')
     runs-on: ubuntu-latest
     permissions:

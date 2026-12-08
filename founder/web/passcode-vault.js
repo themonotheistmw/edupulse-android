@@ -35,17 +35,48 @@ const FounderPasscodeVault = (() => {
       if(!tx.committed) throw Error('Vault setup changed. Unlock again.');
     }
     return {
-      async list() {
-        const data=(await root.child('entries').get()).val()||{};
+      async pendingParents() {
+        const entries = (await root.child('pendingParents').get()).val() || {};
+        const pending = {};
+        for (const [id,entry] of Object.entries(entries)) {
+          if (entry) pending[id] = await open(key,entry);
+        }
+        return pending;
+      },
+      async stageParent(id, proposed, sameSession) {
+        const cipher = await seal(key,proposed);
+        const entry = root.child('pendingParents').child(id);
+        const tx = await entry.transaction(current => sameSession() ? (current || cipher) : undefined, undefined, false);
+        if (!tx.committed || !sameSession()) throw Error('Founder session changed. Reopen logins.');
+        const stored = tx.snapshot.val();
+        return {pin:await open(key,stored), cipher:stored};
+      },
+      async finishParent(id, cipher, sameSession) {
+        const entry = root.child('pendingParents').child(id);
+        await entry.transaction(old => {
+          if (old == null) return null;
+          if (sameSession() && old.iv === cipher.iv && old.data === cipher.data) return null;
+        }, undefined, false);
+      },
+      async list(snapshot) {
+        const data=(snapshot || await root.child('entries').get()).val()||{};
         const result={};
         for (const [uid,item] of Object.entries(data)) {
           result[uid]={passcode:await open(key,item)};
         }
         return result;
       },
-      async save(uid,passcode) {
+      async save(uid,passcode,{onlyIfEmpty=false,sameSession=()=>true}={}) {
         if (!/^[A-Za-z0-9_-]+$/.test(uid)) throw Error('Invalid login identity.');
-        await root.child('entries/'+uid).set(await seal(key,passcode));
+        const value=await seal(key,passcode);
+        if (!sameSession()) return false;
+        const entry=root.child('entries/'+uid);
+        if (onlyIfEmpty) {
+          const result=await entry.transaction(current=>current === null && sameSession() ? value : undefined,undefined,false);
+          return result.committed;
+        }
+        await entry.set(value);
+        return true;
       },
       async remove(uid) { await root.child('entries/'+uid).remove(); }
     };
