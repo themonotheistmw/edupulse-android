@@ -53,11 +53,16 @@ const {initializeTestEnvironment,assertSucceeds,assertFails}=require('@firebase/
   await assertSucceeds(admin.ref(base).update(patch('admin','admin',makeId(),marks(60,missing))));
   assert.equal((await admin.ref(base+'/marks/s/Term 1/Math').once('value')).val(),null);
   console.log('PASS: marks conflict, locked marks and deletion');
-  await assertSucceeds(teacher.ref(base+'/diaries/current').set({academicSession:session,classwork:'Test'}));
+  // Use the same owner and record fields as the School app. Teacher writes
+  // without postedByUid are correctly denied by the existing ownership rule.
+  const diary=(id,academicSession,classwork)=>({id,academicSession,classwork,homework:'—',date:'2026-12-10',className:'7th',subject:'Math',postedBy:'Fixture teacher',postedByUid:'teacher'});
+  await assertFails(teacher.ref(base+'/diaries/forged').set({...diary('forged',session,'Forged owner'),postedByUid:'admin'}));
+  await assertSucceeds(teacher.ref(base+'/diaries/current').set(diary('current',session,'Test')));
+  await assertFails(unassigned.ref(base+'/diaries/current').set({...diary('current',session,'Other teacher'),postedByUid:'unassigned'}));
   await env.withSecurityRulesDisabled(c=>c.database().ref(base+'/academicSession').set('2027-28'));
   await assertFails(teacher.ref(base).update(patch('teacher','teacher',makeId(),att('A','L'))));
-  await assertFails(teacher.ref(base+'/diaries/stale').set({academicSession:session,classwork:'Old year'}));
-  await assertSucceeds(teacher.ref(base+'/diaries/next').set({academicSession:'2027-28',classwork:'New year'}));
+  await assertFails(teacher.ref(base+'/diaries/stale').set(diary('stale',session,'Old year')));
+  await assertSucceeds(teacher.ref(base+'/diaries/next').set(diary('next','2027-28','New year')));
   console.log('PASS: old-session writes rejected');
   console.log('ALL ACADEMIC RECEIPT AND PROMOTION RULE TESTS PASSED');
  }finally{await env.cleanup();}
