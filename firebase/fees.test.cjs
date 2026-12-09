@@ -207,7 +207,7 @@ async function run() {
     vm.runInContext(fs.readFileSync('../founder/web/school-export.js','utf8'),ctx);
     const exported = JSON.parse(JSON.stringify(ctx.createSchoolExport('A',{...closed,sheetsSyncConfig:{secret:'fixture'}},'test')));
     assert.equal(exported.school.sheetsSyncConfig,undefined);
-    const recovery = operator.database().ref('schools_platform_v1/schools/isolated-recovery-test');
+    const recovery = operatorRef.root.child('schools_platform_v1/schools/isolated-recovery-test');
     await recovery.set(exported.school);
     const recovered = (await recovery.once('value')).val();
     assert.deepEqual(recovered,closed);
