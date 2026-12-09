@@ -1,13 +1,13 @@
 // The Founder owns the school-level transaction. Replay uses the archived
 // session ID, so an interrupted close cannot advance a pupil twice.
 function prepareSessionClose(school, ending, next, terminalClass, decisions, classes, actor, timestamp) {
-  if (!school || !ending || !next || ending === next || /[.#$/\[\]]/.test(ending + next)) throw Error('Enter two different valid session names.');
+  if (!school || typeof ending!=='string' || typeof next!=='string' || !/^[A-Za-z0-9][A-Za-z0-9 _-]{0,79}$/.test(ending) || !/^[A-Za-z0-9][A-Za-z0-9 _-]{0,79}$/.test(next) || ending === next) throw Error('Enter two different valid session names.');
   if (school.archives?.[ending] || school.archives?.[next] || (school.academicSession && school.academicSession !== ending)) throw Error('The ending session is already archived or does not match the active session.');
   const roster = Object.entries(school.students || {}).filter(([, s]) => !['Left','Graduated','Transferred'].includes(s.status));
   if (!decisions || typeof decisions !== 'object' || Array.isArray(decisions) || roster.length !== Object.keys(decisions).length || roster.some(([id])=>!Object.hasOwn(decisions,id))) throw Error('The roster changed. Refresh the preview.');
   const index = classes.indexOf(terminalClass);
   if (index < 0) throw Error('Select the last class offered by this school.');
-  const archivalKeys = ['students','marks','payments','attendance','attendanceByStudent','diaries','billedMonths','examConfigs','classTeachers','examDatesheet','holidays','timetable'];
+  const archivalKeys = ['students','marks','payments','attendance','attendanceByStudent','diaries','billedMonths','examConfigs','classTeachers','examDatesheet','holidays','timetable','homeworkDone','studentLeaves','staffCheckins','staffLeaves','notices','studentNotices','expenses','ledgerEntries','payroll'];
   const archive = { session: ending, nextSession: next, archivedBy: actor, archivedAt: timestamp, decisions };
   for (const key of archivalKeys) if (school[key]) archive[key] = school[key];
   const students = { ...school.students };

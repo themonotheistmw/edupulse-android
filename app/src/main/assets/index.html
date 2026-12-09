@@ -2581,6 +2581,19 @@
     }
 
 
+
+    function recommendPromotion(record,required,max,pass,position,terminal){
+      if(!required.length||!Number.isFinite(max)||max<=0||!Number.isFinite(pass)||pass<0||pass>100||position<0||position>terminal)return '';
+      let failed=false;
+      for(const subject of required){
+        const v=record?.[subject];
+        if(v==='AB'){failed=true;continue;}
+        if(v===undefined||v===null||v===''||!Number.isFinite(Number(v))||Number(v)<0||Number(v)>max)return '';
+        if(Number(v)*100<pass*max)failed=true;
+      }
+      return failed?'Retain':position===terminal?'Graduate':'Promote';
+    }
+
     function openPromotionReview(){
       if(state.role!=='admin')return;
       const actor=state.user?.uid,schoolId=state.schoolId,box=document.getElementById('promotionReview');
@@ -2595,10 +2608,20 @@
       <label class="block">Next session <input name="next" class="w-full border rounded p-2 text-slate-900" required maxlength="80" value="${esc(plan.next||'')}"></label>
       <label class="block">Last class <select name="last" class="w-full border rounded p-2 text-slate-900">${opts(CLASSES,terminal)}</select></label>
       <label class="block">Review class <select id="promotionClass" class="w-full border rounded p-2 text-slate-900">${opts(['All',...CLASSES],'All')}</select></label>
+      <fieldset class="border rounded p-2 space-y-2"><legend>Optional marks-based recommendations</legend>
+      <label class="block">Term <select id="promotionTerm" class="w-full border rounded p-2 text-slate-900">${opts(TERMS,'Term 2')}</select></label>
+      <label class="block">Minimum % per required subject <input id="promotionPass" type="number" min="0" max="100" step="0.1" placeholder="Enter school policy" class="w-full border rounded p-2 text-slate-900"></label>
+      <div class="grid grid-cols-2 gap-1">${SUBJECTS.map(subject=>'<label class="flex items-start gap-1"><input type="checkbox" value="'+esc(subject)+'" data-required-subject>'+esc(subject)+'</label>').join('')}</div>
+      <button id="applyPromotionSuggestions" type="button" class="border rounded p-2 w-full">Apply recommendations to this class</button><p>Missing or invalid marks require manual review. Recommendations never close the session.</p></fieldset>
       <div id="promotionPupils" class="space-y-2"></div><button class="oxford-btn rounded p-2 w-full" type="submit">Send reviewed plan to Founder</button></form>
       <h4 class="font-bold">Previous academic sessions</h4><select id="archiveChoice" class="w-full border rounded p-2 text-slate-900"><option value="">Choose archived session</option>${Object.keys(archives).sort().reverse().map(key=>'<option value="'+esc(key)+'">'+esc(key)+'</option>').join('')}</select><div id="archiveDetails"></div></div>`;
       const form=document.getElementById('promotionPlanForm'),list=document.getElementById('promotionPupils'),filter=document.getElementById('promotionClass');
       const choices=Object.fromEntries(students.map(s=>[s._key,plan.choices?.[s._key]||'']));
+      function suggestion(p){
+        const term=document.getElementById('promotionTerm').value,input=document.getElementById('promotionPass');
+        const required=[...form.querySelectorAll('[data-required-subject]:checked')].map(el=>el.value);
+        return recommendPromotion(state.school.marks?.[p._key]?.[term],required,getTermMax(term),input.value.trim()===''?NaN:Number(input.value),CLASSES.indexOf(p.className),CLASSES.indexOf(form.elements.last.value));
+      }
       function renderRows(){
         const last=CLASSES.indexOf(form.elements.last.value);
         list.innerHTML=students.filter(s=>filter.value==='All'||s.className===filter.value).map(s=>{
@@ -2607,11 +2630,21 @@
           if(position===last&&last>=0)outcomes.unshift('Graduate');
           if(!outcomes.includes(choices[s._key]))choices[s._key]='';
           const marks=Object.entries(state.school.marks?.[s._key]||{}).map(([t,row])=>esc(t)+': '+Object.entries(row||{}).filter(([k])=>!k.startsWith('_')).map(([k,v])=>esc(k)+' '+esc(v)).join(' · ')).join('<br>');
-          return '<div class="p-2 border rounded break-words"><strong>'+esc(s.name)+' · '+esc(s.className)+'</strong><p>'+ (marks||'No recorded marks; review manually.')+'</p><select class="w-full p-2 border rounded text-slate-900" data-choice="'+esc(s._key)+'"><option value="">Choose outcome</option>'+opts(outcomes,choices[s._key])+'</select></div>';
+          return '<div class="p-2 border rounded break-words"><strong>'+esc(s.name)+' · '+esc(s.className)+'</strong><p>'+ (marks||'No recorded marks; review manually.')+'</p><p>Recommendation: '+esc(suggestion(s)||'Manual review')+'</p><select class="w-full p-2 border rounded text-slate-900" data-choice="'+esc(s._key)+'"><option value="">Choose outcome</option>'+opts(outcomes,choices[s._key])+'</select></div>';
         }).join('')||'<p>No pupils in this selection.</p>';
         list.querySelectorAll('[data-choice]').forEach(el=>el.onchange=()=>{choices[el.dataset.choice]=el.value;});
       }
       filter.onchange=renderRows;
+      document.getElementById('promotionTerm').onchange=renderRows;
+      document.getElementById('promotionPass').onchange=renderRows;
+      form.querySelectorAll('[data-required-subject]').forEach(el=>el.onchange=renderRows);
+      document.getElementById('applyPromotionSuggestions').onclick=()=>{
+        if(filter.value==='All'){showToast('Choose one class before applying its subject policy.','info');return;}
+        if(!window.confirm('Apply advisory outcomes to pupils with complete marks in this class? You can still change every outcome.'))return;
+        let count=0;
+        for(const p of students.filter(p=>p.className===filter.value)){const value=suggestion(p);if(value){choices[p._key]=value;count++;}}
+        renderRows();showToast(count+' recommendations applied for review.');
+      };
       form.elements.last.onchange=()=>{for(const id of Object.keys(choices))choices[id]='';renderRows();};
       renderRows();
       form.onsubmit=async e=>{
@@ -3826,7 +3859,7 @@
     function renderDiary(main) {
       if (!state._diaryClassInit && state.role === 'teacher') { state.diaryClass = getTeacherDefaultClass(state.diaryClass); state._diaryClassInit = true; }
       const draftKey = JSON.stringify([state.user.uid,state.schoolId,state.diaryClass,state.diaryDate]);
-      const draft = diaryDrafts.get(draftKey) || loadAcademicDraft('diary',draftKey,{ cw:'', hw:'', subject:SUBJECTS[0], pending:false, submission:null });
+      const draft = diaryDrafts.get(draftKey) || loadAcademicDraft('diary',draftKey,{ cw:'', hw:'', subject:SUBJECTS[0], pending:false, submission:null,session:null });
       const diaryActor=state.user?.uid,diarySchool=state.schoolId,diaryClass=state.diaryClass,diaryDate=state.diaryDate;
       const sameDiarySession=()=>state.user?.uid===diaryActor&&state.schoolId===diarySchool;
       diaryDrafts.set(draftKey,draft);
@@ -3835,7 +3868,7 @@
       const entries = toArr(state.school.diaries).filter((d) => d.className === state.diaryClass && d.date === state.diaryDate);
       main.innerHTML = `
         <div class="space-y-4">
-          <p class="text-xs text-slate-500">Unsaved diary text is retained on this device for seven days. Explicitly saved offline diary entries retry on reconnection within the same academic session. Signing out clears local drafts.</p>
+          <p class="text-xs text-slate-500">Unsaved diary text is retained on this device for seven days. Submitted offline entries remain queued until confirmed or discarded. Signing out clears local drafts.</p>
           <form id="formDiary" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3">
             <div class="grid grid-cols-3 gap-2">
               <select id="dCls" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.diaryClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
@@ -3878,9 +3911,10 @@
       cwInput.value = draft.cw;
       hwInput.value = draft.hw;
       subjectInput.value = draft.subject;
-      cwInput.oninput = () => { draft.cw = cwInput.value; saveAcademicDraft('diary',draftKey,draft); };
-      hwInput.oninput = () => { draft.hw = hwInput.value; saveAcademicDraft('diary',draftKey,draft); };
-      subjectInput.onchange = () => { draft.subject = subjectInput.value; saveAcademicDraft('diary',draftKey,draft); };
+      const rememberDiarySession=()=>{if(draft.session===null&&state.academicSessionLoaded)draft.session=state.school.academicSession;};
+      cwInput.oninput = () => { rememberDiarySession();draft.cw = cwInput.value; saveAcademicDraft('diary',draftKey,draft); };
+      hwInput.oninput = () => { rememberDiarySession();draft.hw = hwInput.value; saveAcademicDraft('diary',draftKey,draft); };
+      subjectInput.onchange = () => { rememberDiarySession();draft.subject = subjectInput.value; saveAcademicDraft('diary',draftKey,draft); };
       for(const input of [cwInput,hwInput,subjectInput])input.disabled=draft.pending||!!draft.submission;
       const diarySubmit=document.querySelector('#formDiary button[type="submit"]');
       if(diarySubmit){diarySubmit.disabled=draft.pending;if(draft.submission)diarySubmit.textContent='Retry / confirm queued diary';}
@@ -3900,6 +3934,10 @@
         if(draft.pending||!sameDiarySession())return;
         if(!draft.submission){
           if(!state.academicSessionLoaded){showToast('Academic session not verified. Retain this draft and reconnect first.','error');return;}
+          if(draft.session!==state.school.academicSession){
+            if(!state.connected||!window.confirm('This draft is from an earlier or unverified academic session. Review the date and text. Submit it to the current session?'))return;
+            draft.session=state.school.academicSession;
+          }
           const id=db.ref().push().key;
           draft.submission={id,date:diaryDate,className:diaryClass,subject:subjectInput.value,classwork:cw||'—',homework:hw||'—',postedBy:state.displayName||state.role,postedByUid:diaryActor,academicSession:state.school.academicSession};
         }

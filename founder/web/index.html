@@ -643,6 +643,11 @@
       state.unsubs = [];
     }
 
+    function preserveSessionReview(){
+      if(state.activeTab!=='backups')return false;
+      const form=document.getElementById('sessionClose'),roster=document.getElementById('sessionRoster');
+      return !!(form&&(form.contains(document.activeElement)||roster?.childElementCount));
+    }
     function startRealtimeListeners() {
       clearListeners();
 
@@ -658,7 +663,7 @@
           state.selectedSchoolCode = codes[0] || '';
         }
         if (state.connected) setSyncState('connected');
-        renderActiveView();
+        if(!preserveSessionReview())renderActiveView();
       }, (err) => {
         showSyncError(`Schools sync error: ${err.message}`);
       });
@@ -673,7 +678,7 @@
 
       const u4 = onValue(ref(db, 'schools_platform_v1/appConfig'), (snap) => {
         state.appConfig = snap.val() || { minAppVersion: '3.2.0' };
-        if (state.activeTab === 'backups') renderActiveView();
+        if (state.activeTab === 'backups' && !preserveSessionReview()) renderActiveView();
       });
 
       const u5 = onValue(ref(db, '.info/serverTimeOffset'), snap => {
@@ -2387,7 +2392,7 @@
           const fields = new FormData(closeForm);
           const ending = fields.get('ending').trim(), next = fields.get('next').trim(), last = fields.get('last');
           if(baseline.academicSession&&baseline.academicSession!==ending)throw Error('Ending session does not match the active session.');
-          if(baseline.archives?.[ending]||baseline.archives?.[next]||ending===next)throw Error('Choose distinct session names that have not already been archived.');
+          if(baseline.archives?.[ending]||baseline.archives?.[next]||ending===next||!(/^[A-Za-z0-9][A-Za-z0-9 _-]{0,79}$/).test(ending)||!(/^[A-Za-z0-9][A-Za-z0-9 _-]{0,79}$/).test(next))throw Error('Choose distinct valid session names that have not already been archived.');
           const plan=baseline.promotionPlan;
           const usePlan=plan?.ending===ending&&plan?.next===next&&plan?.last===last;
           const pupils = Object.entries(baseline.students || {}).filter(([,p]) => !['Left','Graduated','Transferred'].includes(p.status));
