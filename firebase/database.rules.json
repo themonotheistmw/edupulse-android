@@ -432,6 +432,48 @@
             "$other": {
               ".validate": false
             }
+          },
+          "academicReceipts": {
+            "$actorUid": {
+              ".read": "auth != null && auth.uid === $actorUid && ((((root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused' && (root.child('schools_platform_v1/schools').child($schoolId).child('installationEnforced').val() !== true || (auth != null && (root.child('founders').child(auth.uid).val() === true || (auth.token.edupulseInstallationId != null && auth.token.edupulseInstallationId.matches(/^[a-f0-9]{64}$/) && auth.token.edupulseInstallationSchool === $schoolId && root.child('schools_platform_v1/schools').child($schoolId).child('licensedInstallations').child(auth.token.edupulseInstallationId).child('enabled').val() === true && root.child('schools_platform_v1/schools').child($schoolId).child('licensedInstallations').child(auth.token.edupulseInstallationId).child('expiresAt').isNumber() && root.child('schools_platform_v1/schools').child($schoolId).child('licensedInstallations').child(auth.token.edupulseInstallationId).child('expiresAt').val() > now))))) && (!root.child('schools_platform_v1/schools').child($schoolId).child('licenseExpiresAt').exists() || (root.child('schools_platform_v1/schools').child($schoolId).child('licenseExpiresAt').isNumber() && root.child('schools_platform_v1/schools').child($schoolId).child('licenseExpiresAt').val() > now)))) && (auth != null && (root.child('founders').child(auth.uid).val() === true || (root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && (root.child('user_roles').child(auth.uid).child('role').val() === 'admin' || root.child('user_roles').child(auth.uid).child('role').val() === 'teacher')))))",
+              "$receiptId": {
+                ".write": "auth != null && auth.uid === $actorUid && ((((root.child('schools_platform_v1/schools').child($schoolId).child('status').val() !== 'Paused' && (root.child('schools_platform_v1/schools').child($schoolId).child('installationEnforced').val() !== true || (auth != null && (root.child('founders').child(auth.uid).val() === true || (auth.token.edupulseInstallationId != null && auth.token.edupulseInstallationId.matches(/^[a-f0-9]{64}$/) && auth.token.edupulseInstallationSchool === $schoolId && root.child('schools_platform_v1/schools').child($schoolId).child('licensedInstallations').child(auth.token.edupulseInstallationId).child('enabled').val() === true && root.child('schools_platform_v1/schools').child($schoolId).child('licensedInstallations').child(auth.token.edupulseInstallationId).child('expiresAt').isNumber() && root.child('schools_platform_v1/schools').child($schoolId).child('licensedInstallations').child(auth.token.edupulseInstallationId).child('expiresAt').val() > now))))) && (!root.child('schools_platform_v1/schools').child($schoolId).child('licenseExpiresAt').exists() || (root.child('schools_platform_v1/schools').child($schoolId).child('licenseExpiresAt').isNumber() && root.child('schools_platform_v1/schools').child($schoolId).child('licenseExpiresAt').val() > now)))) && (auth != null && (root.child('founders').child(auth.uid).val() === true || (root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId && (root.child('user_roles').child(auth.uid).child('role').val() === 'admin' || root.child('user_roles').child(auth.uid).child('role').val() === 'teacher'))))) && !data.exists() && newData.exists()",
+                ".validate": "$receiptId.matches(/^[A-Za-z0-9_-]{20}$/) && newData.hasChildren(['kind','session','target','term','className','edits']) && newData.child('session').isString() && (root.child('schools_platform_v1/schools').child($schoolId).child('academicSession').exists() ? newData.child('session').val() === root.child('schools_platform_v1/schools').child($schoolId).child('academicSession').val() : newData.child('session').val() === '') && newData.child('target').isString() && newData.child('term').isString() && newData.child('className').isString() && ((newData.child('kind').val() === 'attendance' && newData.child('target').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2} (Morning|Afternoon)$/) && newData.child('term').val() === '') || (newData.child('kind').val() === 'marks' && newData.child('target').val().matches(/^[A-Za-z0-9_-]{1,128}$/) && newData.child('term').val().matches(/^(F1|F2|F3|Term 1|Term 2)$/)))",
+                "kind": {
+                  ".validate": true
+                },
+                "session": {
+                  ".validate": true
+                },
+                "target": {
+                  ".validate": true
+                },
+                "term": {
+                  ".validate": true
+                },
+                "className": {
+                  ".validate": true
+                },
+                "edits": {
+                  ".validate": "newData.hasChildren()",
+                  "$editKey": {
+                    ".validate": "newData.hasChildren(['before','after']) && ((newData.parent().parent().child('kind').val() === 'attendance' && $editKey.matches(/^[A-Za-z0-9_-]{1,128}$/) && root.child('schools_platform_v1/schools').child($schoolId).child('students').child($editKey).exists() && root.child('schools_platform_v1/schools').child($schoolId).child('students').child($editKey).child('className').val() === newData.parent().parent().child('className').val() && root.child('schools_platform_v1/schools').child($schoolId).child('students').child($editKey).child('status').val() !== 'Left' && (newData.child('after').val() === 'P' || newData.child('after').val() === 'A' || newData.child('after').val() === 'L') && (newData.child('before').val() === '__MISSING__' ? !root.child('schools_platform_v1/schools').child($schoolId).child('attendance').child(newData.parent().parent().child('target').val()).child($editKey).exists() : root.child('schools_platform_v1/schools').child($schoolId).child('attendance').child(newData.parent().parent().child('target').val()).child($editKey).val() === newData.child('before').val()) && newData.parent().parent().parent().parent().parent().child('attendance').child(newData.parent().parent().child('target').val()).child($editKey).val() === newData.child('after').val() && newData.parent().parent().parent().parent().parent().child('attendanceByStudent').child($editKey).child(newData.parent().parent().child('target').val()).val() === newData.child('after').val()) || (newData.parent().parent().child('kind').val() === 'marks' && ($editKey === 'English' || $editKey === 'Math' || $editKey === 'Science' || $editKey === 'Social Science' || $editKey === 'Urdu' || $editKey === 'Kashmiri' || $editKey === 'Computer Science' || $editKey === 'Islamic Studies' || $editKey === 'Arabic' || $editKey === 'Alquran') && root.child('schools_platform_v1/schools').child($schoolId).child('students').child(newData.parent().parent().child('target').val()).exists() && root.child('schools_platform_v1/schools').child($schoolId).child('students').child(newData.parent().parent().child('target').val()).child('className').val() === newData.parent().parent().child('className').val() && root.child('schools_platform_v1/schools').child($schoolId).child('students').child(newData.parent().parent().child('target').val()).child('status').val() !== 'Left' && (newData.child('after').val() === 'AB' || newData.child('after').val() === '__MISSING__' || (newData.child('after').isNumber() && newData.child('after').val() >= 0 && newData.child('after').val() <= 500)) && (newData.child('before').val() === '__MISSING__' ? !root.child('schools_platform_v1/schools').child($schoolId).child('marks').child(newData.parent().parent().child('target').val()).child(newData.parent().parent().child('term').val()).child($editKey).exists() : root.child('schools_platform_v1/schools').child($schoolId).child('marks').child(newData.parent().parent().child('target').val()).child(newData.parent().parent().child('term').val()).child($editKey).val() === newData.child('before').val()) && (newData.child('after').val() === '__MISSING__' ? !newData.parent().parent().parent().parent().parent().child('marks').child(newData.parent().parent().child('target').val()).child(newData.parent().parent().child('term').val()).child($editKey).exists() : newData.parent().parent().parent().parent().parent().child('marks').child(newData.parent().parent().child('target').val()).child(newData.parent().parent().child('term').val()).child($editKey).val() === newData.child('after').val())))",
+                    "before": {
+                      ".validate": true
+                    },
+                    "after": {
+                      ".validate": true
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  }
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            }
           }
         }
       }

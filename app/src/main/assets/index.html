@@ -873,7 +873,7 @@
       state.unsubs.push(onValue(ref(db, '.info/connected'), (snap) => {
         state.connected = Boolean(snap.val());
         setSyncPill(state.connected ? 'connected' : 'offline');
-        if(state.connected)void syncStoredDiaries();
+        if(state.connected){void syncStoredDiaries();void syncStoredReceipts();}
       }));
 
       state.unsubs.push(onValue(ref(db, 'schools_platform_v1/appConfig/minAppVersion'), (snap) => {
@@ -901,7 +901,7 @@
       state.unsubs.push(onValue(ref(db,base+'/academicSession'),snap=>{
         state.school.academicSession=typeof snap.val()==='string'?snap.val():'';
         state.academicSessionLoaded=true;
-        if(state.connected)void syncStoredDiaries();
+        if(state.connected){void syncStoredDiaries();void syncStoredReceipts();}
       },()=>{state.academicSessionLoaded=false;}));
       bind('name', 'name');
       bind('meta', 'meta');
@@ -3570,7 +3570,7 @@
     function loadAcademicDraft(kind, key, fallback) {
       try {
         const record = JSON.parse(localStorage.getItem(academicDraftPrefix + kind + ':' + key));
-        if (record && Number.isFinite(record.savedAt) && Date.now() - record.savedAt < 7 * 86400000 &&
+        if (record && Number.isFinite(record.savedAt) && (record.value?.submission || Date.now() - record.savedAt < 7 * 86400000) &&
             record.value && typeof record.value === 'object') return {...fallback,...record.value,pending:false};
       } catch {}
       return fallback;
@@ -3598,6 +3598,84 @@
         }
       } catch {}
     }
+
+    const missingAcademicValue='__MISSING__';
+    const encodeAcademicValue=value=>value==null?missingAcademicValue:value;
+    function receiptEqual(a,b){
+      if(a===b)return true;
+      if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+      const keys=Object.keys(a);
+      return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&receiptEqual(a[k],b[k]));
+    }
+    function academicReceiptPatch(actor,id,receipt,role){
+      const patch={['academicReceipts/'+actor+'/'+id]:receipt};
+      for(const [key,edit] of Object.entries(receipt.edits)){
+        if(receipt.kind==='attendance'){
+          patch['attendance/'+receipt.target+'/'+key]=edit.after;
+          patch['attendanceByStudent/'+key+'/'+receipt.target]=edit.after;
+        }else{
+          patch['marks/'+receipt.target+'/'+receipt.term+'/'+key]=edit.after===missingAcademicValue?null:edit.after;
+        }
+      }
+      patch['auditLogs/'+id]={actorUid:actor,role,action:receipt.kind==='attendance'?'SAVE_ATTENDANCE':'SAVE_MARKS',target:receipt.target,details:{count:Object.keys(receipt.edits).length,session:receipt.session},recordedAt:serverTimestamp()};
+      return patch;
+    }
+    let receiptSyncRunning=false;
+    function receiptMap(kind){return kind==='attendance'?attendanceDrafts:marksDrafts;}
+    async function publishAcademicReceipt(kind,key,draft){
+      const [actor,schoolId,scope,detail]=JSON.parse(key),submission=draft.submission;
+      const same=()=>state.user?.uid===actor&&state.schoolId===schoolId&&['admin','teacher'].includes(state.role)&&state.academicSessionLoaded;
+      if(!submission||draft.pending||!same()||!state.connected)return false;
+      const {id,receipt}=submission;
+      if(!/^[A-Za-z0-9_-]{20}$/.test(id||'')||receipt?.kind!==kind||typeof receipt.session!=='string'||!receipt.edits||!Object.keys(receipt.edits).length||
+        (kind==='attendance'?(receipt.className!==scope||receipt.target!==detail):(receipt.target!==scope||receipt.term!==detail)))throw Error('Queued academic submission is invalid; review it before retrying.');
+      draft.pending=true;receiptMap(kind).set(key,draft);
+      try{
+        const root=ref(db,'schools_platform_v1/schools/'+schoolId);
+        const existing=(await get(root.child('academicReceipts/'+actor+'/'+id))).val();
+        if(!same()||!state.connected)return false;
+        if(existing){
+          if(!receiptEqual(existing,receipt))throw Error('Submission ID conflict. Queued copy retained.');
+        }else{
+          if(receipt.session!==state.school.academicSession)throw Error('Academic session changed. Queued copy retained; do not resubmit it to the new year.');
+          await update(root,academicReceiptPatch(actor,id,receipt,founderWorkspace?'founder':state.role));
+        }
+        if(!same())return false;
+        receiptMap(kind).delete(key);removeAcademicDraft(kind,key);
+        return true;
+      }finally{draft.pending=false;}
+    }
+    async function syncStoredReceipts(){
+      if(receiptSyncRunning||!state.connected||!state.academicSessionLoaded||!state.user||!['admin','teacher'].includes(state.role)||founderWorkspace)return;
+      receiptSyncRunning=true;
+      const actor=state.user.uid,schoolId=state.schoolId;
+      try{
+        const keys=[];
+        for(let i=0;i<localStorage.length;i++){
+          const k=localStorage.key(i);
+          for(const kind of ['attendance','marks']){
+            const prefix=academicDraftPrefix+kind+':';
+            if(k?.startsWith(prefix))keys.push([kind,k.slice(prefix.length)]);
+          }
+        }
+        for(const [kind,key] of keys){
+          if(!state.connected||state.user?.uid!==actor||state.schoolId!==schoolId)break;
+          let scope;try{scope=JSON.parse(key);}catch{continue;}
+          if(!Array.isArray(scope)||scope[0]!==actor||scope[1]!==schoolId)continue;
+          const draft=receiptMap(kind).get(key)||loadAcademicDraft(kind,key,{pending:false,submission:null});
+          if(!draft.submission||draft.pending)continue;
+          try{if(await publishAcademicReceipt(kind,key,draft))showToast((kind==='attendance'?'Attendance':'Marks')+' synchronized.');}
+          catch{if(state.user?.uid===actor&&state.schoolId===schoolId)showToast('Queued '+kind+' not confirmed. Open the register to review possible changes.','error');}
+        }
+      }catch{if(state.user?.uid===actor&&state.schoolId===schoolId)showToast('Local academic queue unavailable.','error');}
+      finally{receiptSyncRunning=false;if(state.user?.uid===actor&&state.schoolId===schoolId&&['attendance','marks'].includes(state.activeTab))scheduleSchoolRender();}
+    }
+    function discardAcademicQueue(kind,key,draft,render){
+      if(draft.pending)return;
+      if(!window.confirm('Discard the local queued copy? If a previous submission reached the server, it will not be undone.'))return;
+      receiptMap(kind).delete(key);removeAcademicDraft(kind,key);render();
+    }
+
     const attendanceDrafts = new Map();
     function renderAttendance(main) {
       if (!state._attClassInit && state.role === 'teacher') { state.attClass = getTeacherDefaultClass(state.attClass); state._attClassInit = true; }
@@ -3606,9 +3684,15 @@
       const registerKey = state.attDate + ' ' + state.attMeeting;
       const schoolId = state.schoolId, actor = state.user?.uid, selectedClass = state.attClass;
       const draftKey = JSON.stringify([actor, schoolId, selectedClass, registerKey]);
-      const draft = attendanceDrafts.get(draftKey) || loadAcademicDraft('attendance',draftKey,{marks:{}, pending:false});
+      const draft = attendanceDrafts.get(draftKey) || loadAcademicDraft('attendance',draftKey,{marks:{},baseline:{},pending:false,submission:null,session:null});
       attendanceDrafts.set(draftKey, draft);
       const savedDay = state.school.attendance?.[registerKey] || {};
+      const rememberAttendance=(id,mark)=>{
+        if(draft.pending||draft.submission)return;
+        if(!Object.hasOwn(draft.baseline,id))draft.baseline[id]=savedDay[id]??null;
+        if(draft.session===null&&state.academicSessionLoaded)draft.session=state.school.academicSession;
+        draft.marks[id]=mark;
+      };
       const unmarked = students.filter(s => !draft.marks[s._key] && !savedDay[s._key]).length;
       const holidayToday = state.school.holidays?.[state.attDate];
       main.innerHTML = `
@@ -3627,7 +3711,7 @@
               <button id="btnSaveAtt" type="button" ${students.length && !unmarked && access.allowed && !draft.pending && Object.keys(draft.marks).length ? '' : 'disabled'} class="px-3.5 py-2 rounded-xl text-xs font-bold ${access.allowed ? 'oxford-btn' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">Save</button>
             </div>
           </div>
-          <p class="text-xs text-slate-500">Unsaved attendance can be restored on this device for seven days when local storage is available. Sign out to remove drafts.</p><p role="status">${unmarked} unmarked of ${students.length} pupils</p><div class="space-y-2">
+          <p class="text-xs text-slate-500">Unsaved attendance drafts are retained locally for seven days. Explicitly saved offline registers retry when connected; queued copies stay until confirmed or discarded.</p><p role="status">${unmarked} unmarked of ${students.length} pupils · ${draft.pending?'Syncing':draft.submission?'Queued — not yet confirmed':Object.keys(draft.marks).length?'Local draft':'No pending edits'}</p>${draft.submission||Object.keys(draft.marks).length?'<button type="button" id="discardAttendance" class="border rounded p-2 text-xs">Discard local draft</button>':''}<div class="space-y-2">
             ${students.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No active students in Class ${esc(state.attClass)}. Ask the school admin to check enrolment.</p>` : students.map((s) => {
               const val = draft.marks[s._key] || savedDay[s._key] || '';
               const btn = (code, activeCls) => `<button type="button" data-att="${esc(s._key)}" data-val="${code}" class="w-9 h-9 rounded-xl text-xs font-extrabold transition ${val === code ? activeCls : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${code}</button>`;
@@ -3659,48 +3743,31 @@
         if (phone) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
         else copyText(msg, 'No phone saved — absentee message copied for WhatsApp!');
       }));
-      main.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => { draft.marks[b.dataset.att] = b.dataset.val; saveAcademicDraft('attendance',draftKey,draft); renderAttendance(main); }));
-      document.getElementById('btnAllP')?.addEventListener('click', () => { students.forEach((s) => { draft.marks[s._key] = 'P'; }); saveAcademicDraft('attendance',draftKey,draft); renderAttendance(main); });
+      main.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => { rememberAttendance(b.dataset.att,b.dataset.val); saveAcademicDraft('attendance',draftKey,draft); renderAttendance(main); }));
+      document.getElementById('btnAllP')?.addEventListener('click', () => { students.forEach((s) => rememberAttendance(s._key,'P')); saveAcademicDraft('attendance',draftKey,draft); renderAttendance(main); });
       const attendanceSave = main.querySelector('#btnSaveAtt');
       if (attendanceSave) attendanceSave.dataset.attendanceDraftKey = draftKey;
+      document.getElementById('discardAttendance')?.addEventListener('click',()=>discardAcademicQueue('attendance',draftKey,draft,()=>renderAttendance(main)));
+      for(const el of main.querySelectorAll('[data-att],#btnAllP'))if(draft.pending||draft.submission)el.disabled=true;
       attendanceSave?.addEventListener('click', async () => {
-        if (!access.allowed) { showToast(`Only ${access.assignedTo} or Principal can save Class ${state.attClass} attendance.`, 'error'); return; }
-        if (unmarked || !students.length || draft.pending || !Object.keys(draft.marks).length) return;
-        if (!state.connected) {
-          if(saveAcademicDraft('attendance',draftKey,draft))
-            showToast('Attendance saved on this device only. Reconnect and tap Save to submit.', 'info');
-          return;
-        }
-        const eligible = new Set(students.map(student => student._key));
-        const edits = Object.entries(draft.marks).filter(([id]) => eligible.has(id));
-        if (!edits.length) return;
-        const multiPatch = {};
-        for (const [id, mark] of edits) {
-          multiPatch[`attendance/${registerKey}/${id}`] = mark;
-          multiPatch[`attendanceByStudent/${id}/${registerKey}`] = mark;
-        }
-        const schoolRef = ref(db, `schools_platform_v1/schools/${schoolId}`);
-        const auditKey = schoolRef.child('auditLogs').push().key;
-        multiPatch['auditLogs/' + auditKey] = {actorUid:actor, role:founderWorkspace ? 'founder' : state.role,
-          action:'SAVE_ATTENDANCE', target:registerKey + '_' + selectedClass, details:{count:edits.length}, recordedAt:serverTimestamp()};
-        draft.pending = true;
-        attendanceSave.disabled = true;
-        setSyncPill('syncing');
-        try {
-          await update(schoolRef, multiPatch);
-          for (const [id,mark] of edits) if (draft.marks[id] === mark) delete draft.marks[id];
-          if (Object.keys(draft.marks).length) saveAcademicDraft('attendance',draftKey,draft); else removeAcademicDraft('attendance',draftKey);
-          if (state.schoolId === schoolId && state.user?.uid === actor) {
-            showToast('Attendance saved.');
-            scheduleAutoSheetSync();
+        if(!access.allowed||draft.pending)return;
+        if(!draft.submission){
+          if(unmarked||!students.length||!Object.keys(draft.marks).length)return;
+          if(!state.academicSessionLoaded||draft.session!==state.school.academicSession){showToast('Review or discard this draft: its academic session is not verified.','error');return;}
+          const eligible=new Set(students.map(p=>p._key));
+          const edits={};
+          for(const [id,mark] of Object.entries(draft.marks)){
+            if(!eligible.has(id)||!Object.hasOwn(draft.baseline,id)){showToast('Roster or draft changed. Discard and review this register again.','error');return;}
+            edits[id]={before:encodeAcademicValue(draft.baseline[id]),after:mark};
           }
-        } catch {
-          if (state.schoolId === schoolId && state.user?.uid === actor) showToast('Attendance could not be confirmed. Your selections are still here.', 'error');
-        } finally {
-          draft.pending = false;
-          if (main.isConnected && main.querySelector('#btnSaveAtt')?.dataset.attendanceDraftKey === draftKey &&
-              state.schoolId === schoolId && state.user?.uid === actor) renderAttendance(main);
+          draft.submission={id:db.ref().push().key,receipt:{kind:'attendance',session:draft.session,target:registerKey,term:'',className:selectedClass,edits}};
         }
+        if(!saveAcademicDraft('attendance',draftKey,draft)){draft.submission=null;return;}
+        if(!state.connected){showToast('Attendance queued on this device.','info');renderAttendance(main);return;}
+        attendanceSave.disabled=true;setSyncPill('syncing');
+        try{if(await publishAcademicReceipt('attendance',draftKey,draft)){showToast('Attendance saved.');scheduleAutoSheetSync();}}
+        catch{showToast('Attendance not confirmed. Another change or session transition may have occurred. Review the register before retrying.','error');}
+        finally{if(state.schoolId===schoolId&&state.user?.uid===actor&&main.querySelector('#btnSaveAtt')?.dataset.attendanceDraftKey===draftKey)renderAttendance(main);}
       });
       document.getElementById('btnCopyAbs')?.addEventListener('click', () => {
         const abs = students.filter((s) => (draft.marks[s._key] || savedDay[s._key]) === 'A');
@@ -3817,6 +3884,7 @@
       for(const input of [cwInput,hwInput,subjectInput])input.disabled=draft.pending||!!draft.submission;
       const diarySubmit=document.querySelector('#formDiary button[type="submit"]');
       if(diarySubmit){diarySubmit.disabled=draft.pending;if(draft.submission)diarySubmit.textContent='Retry / confirm queued diary';}
+      if(draft.submission){const discard=document.createElement('button');discard.type='button';discard.className='border rounded p-2 text-xs';discard.textContent='Discard local queued diary';discard.disabled=draft.pending;discard.onclick=()=>{if(!draft.pending&&window.confirm('Discard local queued copy? Published entries are not undone.')){diaryDrafts.delete(draftKey);removeAcademicDraft('diary',draftKey);renderDiary(main);}};document.getElementById('formDiary').appendChild(discard);}
       if (cursor && !draft.pending) {
         const input = document.getElementById(cursor[0]);
         input.focus({ preventScroll:true });
@@ -3975,10 +4043,10 @@
       const saved = state.school.marks?.[state.examStuKey]?.[state.examTerm] || {};
       const actor=state.user?.uid, schoolId=state.schoolId, student=state.examStuKey, term=state.examTerm;
       const draftKey=JSON.stringify([actor,schoolId,student,term]);
-      const draft=marksDrafts.get(draftKey)||loadAcademicDraft('marks',draftKey,{values:{},baseline:{},pending:false});
+      const draft=marksDrafts.get(draftKey)||loadAcademicDraft('marks',draftKey,{values:{},baseline:{},pending:false,submission:null,session:null});
       marksDrafts.set(draftKey,draft);
       const display={...saved,...draft.values};
-      const remember=(sub,value)=>{if(draft.pending)return;if(!Object.hasOwn(draft.baseline,sub))draft.baseline[sub]=saved[sub]??null;draft.values[sub]=value;saveAcademicDraft('marks',draftKey,draft);};
+      const remember=(sub,value)=>{if(draft.pending||draft.submission)return;if(!Object.hasOwn(draft.baseline,sub))draft.baseline[sub]=saved[sub]??null;if(draft.session===null&&state.academicSessionLoaded)draft.session=state.school.academicSession;draft.values[sub]=value;saveAcademicDraft('marks',draftKey,draft);};
       const isLocked = saved._locked === true;
       const canWrite = state.role === 'admin' || !isLocked;
 
@@ -4127,7 +4195,7 @@
               <div class="flex gap-1.5">
                 ${activeStu ? `<button id="btnMarksCardPng" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800">Card PNG</button>` : ''}
                 ${state.role === 'admin' ? `<button id="btnToggleLock" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300">${isLocked ? 'Unlock' : 'Lock Term'}</button>` : ''}
-                ${canWrite ? `<button id="btnSaveMarks" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold oxford-btn">Save Marks</button>` : ''}
+                ${canWrite ? `<button id="btnSaveMarks" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold oxford-btn" ${draft.pending?'disabled':''}>${draft.submission?'Retry queued marks':'Save Marks'}</button>` : ''}${draft.submission||Object.keys(draft.values).length?'<button id="discardMarks" type="button" class="border rounded p-2 text-xs">Discard local draft</button>':''}
               </div>
             </div>
           </div>
@@ -4162,6 +4230,7 @@
         } catch (err) { showToast(err.message, 'error'); }
       });
       main.querySelectorAll('[data-ab-sub]').forEach((btn) => btn.addEventListener('click', () => {
+        if(draft.pending||draft.submission)return;
         const sub = btn.dataset.abSub;
         const inp = main.querySelector(`[data-mk="${CSS.escape(sub)}"]`);
         const nowAb = !btn.classList.contains('bg-rose-600');
@@ -4170,34 +4239,28 @@
         remember(sub,nowAb?'AB':null);
       }));
       main.querySelectorAll('[data-mk]').forEach(inp=>inp.addEventListener('input',()=>remember(inp.dataset.mk,inp.value.trim()===''?null:Math.min(maxMarks,Math.max(0,Number(inp.value)||0)))));
+      document.getElementById('discardMarks')?.addEventListener('click',()=>discardAcademicQueue('marks',draftKey,draft,()=>renderMarks(main)));
+      if(draft.pending||draft.submission)for(const el of main.querySelectorAll('[data-mk],[data-ab-sub]'))el.disabled=true;
       document.getElementById('btnSaveMarks')?.addEventListener('click', async () => {
-        if(!student||draft.pending)return;
-        if(!state.connected){
-          if(saveAcademicDraft('marks',draftKey,draft))
-            showToast('Marks saved on this device only. Reconnect and review before submitting.','info');
-          return;
-        }
-        const edits={...draft.values}, baseline={...draft.baseline};
-        if(!Object.keys(edits).length){showToast('No unsaved marks.');return;}
+        if(!student||draft.pending||!canWrite)return;
         const same=()=>state.user?.uid===actor&&state.schoolId===schoolId;
-        draft.pending=true;
-        try {
-          const markRef=ref(db,`schools_platform_v1/schools/${schoolId}/marks/${student}/${term}`);
-          await get(markRef);
-          const result=await runTransaction(markRef,current=>{
-            if(!same()||(current?._locked===true&&state.role!=='admin'))return;
-            const next={...(current||{})};
-            for(const [sub,value] of Object.entries(edits)){
-              if((next[sub]??null)!==baseline[sub]&&(next[sub]??null)!==value)return;
-              if(value===null)delete next[sub];else next[sub]=value;
-            }
-            return Object.keys(next).length?next:null;
-          });
-          if(!result.committed)throw Error('Marks changed or were locked. Draft retained; review before retrying.');
-          marksDrafts.delete(draftKey);removeAcademicDraft('marks',draftKey);
-          if(same()){await writeAudit('SAVE_MARKS',student+'_'+term);showToast('Marks synced live!');}
-        }catch(err){if(same())showToast(err.message,'error');}
-        finally{draft.pending=false;if(same()&&state.examStuKey===student&&state.examTerm===term&&main.isConnected)renderMarks(main);}
+        if(!draft.submission){
+          if(!Object.keys(draft.values).length){showToast('No unsaved marks.');return;}
+          if(!state.academicSessionLoaded||draft.session!==state.school.academicSession){showToast('Review or discard this draft: its academic session is not verified.','error');return;}
+          const pupil=state.school.students?.[student];
+          if(!pupil){showToast('Student no longer available.','error');return;}
+          const edits={};
+          for(const [sub,value] of Object.entries(draft.values)){
+            if(!Object.hasOwn(draft.baseline,sub)){showToast('Draft baseline unavailable. Discard and review marks again.','error');return;}
+            edits[sub]={before:encodeAcademicValue(draft.baseline[sub]),after:encodeAcademicValue(value)};
+          }
+          draft.submission={id:db.ref().push().key,receipt:{kind:'marks',session:draft.session,target:student,term,className:pupil.className,edits}};
+        }
+        if(!saveAcademicDraft('marks',draftKey,draft)){draft.submission=null;return;}
+        if(!state.connected){showToast('Marks queued on this device.','info');renderMarks(main);return;}
+        try{if(await publishAcademicReceipt('marks',draftKey,draft))showToast('Marks synced live!');}
+        catch{if(same())showToast('Marks not confirmed. Records may have changed or been locked. Local copy retained.','error');}
+        finally{if(same()&&state.examStuKey===student&&state.examTerm===term&&main.isConnected)renderMarks(main);}
       });
       document.getElementById('btnToggleLock')?.addEventListener('click', async () => {
         try {
