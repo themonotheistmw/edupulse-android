@@ -35,6 +35,26 @@
       #modalDoc { position: static !important; background: transparent !important; display: block !important; padding: 0 !important; }
       #printCard { max-height: none !important; overflow: visible !important; box-shadow: none !important; border: none !important; max-width: 100% !important; padding: 0 !important; }
     }
+
+    /* Responsive dialog boundaries; leave document print styles unchanged. */
+    @media screen {
+      [id^="modal"].fixed { overflow-y: auto; overscroll-behavior: contain; }
+      [id^="modal"].fixed > :first-child, dialog {
+        box-sizing: border-box; min-width: 0; max-width: calc(100vw - 2rem);
+        max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem);
+        overflow-y: auto; overscroll-behavior: contain;
+      }
+      [id^="modal"].fixed input, [id^="modal"].fixed select, [id^="modal"].fixed textarea,
+      dialog input, dialog select, dialog textarea { min-width: 0; max-width: 100%; }
+    }
+    @media screen and (max-width: 480px) {
+      [id^="modal"].fixed > :first-child .flex.justify-end, dialog .flex.justify-end { flex-wrap: wrap; }
+      form select, form input, form textarea { min-width: 0; max-width: 100%; }
+      #attMeeting, #attCls, #attDt { max-width: 100%; min-width: 0; }
+      #inspectorSchoolSelect { display: block; width: 100%; max-width: 100%; min-width: 0; }
+      #sessionClose label { display: block; min-width: 0; overflow-wrap: anywhere; }
+      #sessionClose input, #sessionClose select { width: 100%; max-width: 100%; }
+    }
   </style>
 </head>
 <body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
@@ -1143,16 +1163,30 @@
       return String(term || '').startsWith('F') ? 20 : 100;
     }
 
+    const attendanceStatsCache = new WeakMap();
     function computeStudentAttStats(stuKey) {
       let p = 0, a = 0, l = 0;
       if (state.role === 'parent') {
         const hist = state.school.attendanceByStudent?.[stuKey] || {};
         Object.values(hist).forEach((v) => { if (v === 'P') p++; else if (v === 'A') a++; else if (v === 'L') l++; });
       } else {
-        Object.values(state.school.attendance || {}).forEach((dayObj) => {
-          const v = dayObj?.[stuKey];
-          if (v === 'P') p++; else if (v === 'A') a++; else if (v === 'L') l++;
-        });
+        const records = state.school.attendance;
+        if (records && typeof records === 'object') {
+          let index = attendanceStatsCache.get(records);
+          if (!index) {
+            index = new Map();
+            for (const day of Object.values(records)) {
+              for (const [id, mark] of Object.entries(day || {})) {
+                if (!['P','A','L'].includes(mark)) continue;
+                const row = index.get(id) || {p:0,a:0,l:0};
+                row[mark.toLowerCase()]++;
+                index.set(id,row);
+              }
+            }
+            attendanceStatsCache.set(records,index);
+          }
+          ({p=0,a=0,l=0} = index.get(stuKey) || {});
+        }
       }
       const total = p + a + l;
       const pct = total ? Math.round((p / total) * 100) : 0;
@@ -3482,12 +3516,12 @@
           ${holidayToday ? `<div class="rounded-2xl p-3 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-xs font-bold text-amber-800 dark:text-amber-200">Holiday on ${esc(state.attDate)}: ${esc(holidayToday.title)}</div>` : ''}
           ${!access.allowed ? `<div class="rounded-2xl p-3.5 bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300">Locked: Class ${esc(state.attClass)} attendance is assigned to ${esc(access.assignedTo)}. Only the assigned Class Teacher or Principal can enter attendance here.</div>` : ''}
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2 min-w-0 max-w-full">
               <select id="attMeeting" aria-label="Attendance meeting" class="rounded-xl text-xs"><option ${state.attMeeting === 'Morning' ? 'selected' : ''}>Morning</option><option ${state.attMeeting === 'Afternoon' ? 'selected' : ''}>Afternoon</option></select>
               <select aria-label="Class" id="attCls" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.attClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
               <input aria-label="Register date" id="attDt" type="date" value="${esc(state.attDate)}" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold" />
             </div>
-            <div class="flex gap-1.5">
+            <div class="flex flex-wrap gap-1.5 min-w-0 max-w-full">
               <button id="btnAllP" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Present All</button>
               <button id="btnCopyAbs" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300">Copy absentees</button>
               <button id="btnSaveAtt" type="button" ${students.length && !unmarked && access.allowed && !draft.pending && Object.keys(draft.marks).length ? '' : 'disabled'} class="px-3.5 py-2 rounded-xl text-xs font-bold ${access.allowed ? 'oxford-btn' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">Save</button>

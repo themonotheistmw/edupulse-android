@@ -29,6 +29,26 @@
     .oxford-btn:hover { background: #132F57; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 9999px; }
+
+    /* Responsive dialog boundaries; leave document print styles unchanged. */
+    @media screen {
+      [id^="modal"].fixed { overflow-y: auto; overscroll-behavior: contain; }
+      [id^="modal"].fixed > :first-child, dialog {
+        box-sizing: border-box; min-width: 0; max-width: calc(100vw - 2rem);
+        max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem);
+        overflow-y: auto; overscroll-behavior: contain;
+      }
+      [id^="modal"].fixed input, [id^="modal"].fixed select, [id^="modal"].fixed textarea,
+      dialog input, dialog select, dialog textarea { min-width: 0; max-width: 100%; }
+    }
+    @media screen and (max-width: 480px) {
+      [id^="modal"].fixed > :first-child .flex.justify-end, dialog .flex.justify-end { flex-wrap: wrap; }
+      form select, form input, form textarea { min-width: 0; max-width: 100%; }
+      #attMeeting, #attCls, #attDt { max-width: 100%; min-width: 0; }
+      #inspectorSchoolSelect { display: block; width: 100%; max-width: 100%; min-width: 0; }
+      #sessionClose label { display: block; min-width: 0; overflow-wrap: anywhere; }
+      #sessionClose input, #sessionClose select { width: 100%; max-width: 100%; }
+    }
   </style>
 </head>
 <body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
@@ -1059,9 +1079,9 @@
       root.innerHTML = `
         <div class="space-y-5">
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
               <label for="inspectorSchoolSelect" class="text-xs font-semibold uppercase text-slate-500">School</label>
-              <select id="inspectorSchoolSelect" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold">
+              <select id="inspectorSchoolSelect" class="min-w-0 max-w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold">
                 ${codes.map((c) => `<option value="${esc(c)}" ${c === code ? 'selected' : ''}>${esc(c)} — ${esc(state.schools[c].name || c)}</option>`).join('')}
               </select>
             </div>
@@ -2349,8 +2369,17 @@
           const ending = fields.get('ending').trim(), next = fields.get('next').trim(), last = fields.get('last');
           const pupils = Object.entries(baseline.students || {}).filter(([,p]) => !['Left','Graduated','Transferred'].includes(p.status));
           rosterBox.innerHTML = `<h4>${esc(code)} · ${esc(ending)} to ${esc(next)}</h4><p>Review results and choose an outcome for every pupil.</p>` +
-            pupils.map(([id,p]) => `<label class="block">${esc(p.name)} · ${esc(p.className)} · ${Object.keys(baseline.marks?.[id] || {}).length} recorded terms
-            <select data-outcome="${esc(id)}"><option value="">Choose outcome</option>${['Retain','Promote','Graduate','Transfer'].map(v => '<option>'+v+'</option>').join('')}</select></label>`).join('') +
+            pupils.map(([id,p]) => {
+              const pos=CLASSES.indexOf(p.className), terminal=CLASSES.indexOf(last);
+              const options=['Retain','Transfer'];
+              if(pos>=0 && pos<terminal) options.unshift('Promote');
+              if(pos===terminal && terminal>=0) options.unshift('Graduate');
+              const terms=Object.entries(baseline.marks?.[id]||{}).map(([term,record])=>{
+                const entries=Object.entries(record||{}).filter(([k,v])=>!k.startsWith('_') && (typeof v==='number'||typeof v==='string'));
+                return '<div class="text-xs break-words"><strong>'+esc(term)+':</strong> '+(entries.length?entries.map(([subject,value])=>esc(subject)+' '+esc(value)).join(' · '):'No marks recorded')+'</div>';
+              }).join('');
+              return `<div class="p-3 my-2 rounded-xl border border-slate-300 dark:border-slate-700 min-w-0"><label class="block font-semibold break-words">${esc(p.name)} · ${esc(p.className)}<select class="block w-full mt-2 p-2 rounded border dark:bg-slate-800" data-outcome="${esc(id)}"><option value="">Choose outcome</option>${options.map(v=>'<option>'+v+'</option>').join('')}</select></label>${terms||'<p class="text-xs">No examination marks recorded. Review manually.</p>'}</div>`;
+            }).join('') +
             '<button type="button" id="confirmClose" class="oxford-btn p-2">Submit reviewed outcomes</button>';
           document.getElementById('confirmClose').onclick = async event => {
             const btn = event.currentTarget; btn.disabled = true;
