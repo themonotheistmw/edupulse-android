@@ -49,6 +49,17 @@
       #sessionClose label { display: block; min-width: 0; overflow-wrap: anywhere; }
       #sessionClose input, #sessionClose select { width: 100%; max-width: 100%; }
     }
+
+    @media screen and (max-width:480px) {
+      #mainContent .flex, #promotionReview .flex { min-width:0; }
+      #mainContent .grid > *, #promotionReview > *, #sessionRoster > * { min-width:0; }
+      #mainContent input[type="date"], #mainContent select { min-width:0; max-width:100%; }
+      #formDiary > .grid { grid-template-columns: minmax(0,1fr); }
+      #promotionReview, #archiveDetails, #sessionRoster { overflow-wrap:anywhere; }
+      #promotionReview button, #sessionRoster button { min-height:44px; }
+      #mainContent .flex.gap-2:has(#inpStuSearch) { flex-wrap:wrap; }
+      #mainContent .flex.gap-2:has(#inpStuSearch) #inpStuSearch { min-width:100%; }
+    }
   </style>
 </head>
 <body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
@@ -65,7 +76,7 @@
             <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center font-extrabold text-lg">EP</div>
             <div>
               <h1 class="text-lg font-extrabold tracking-tight">EduPulse Founder</h1>
-              <p class="text-xs text-[#F5D77F]">Private Multi-School Control • v3.2.13</p>
+              <p class="text-xs text-[#F5D77F]">Private Multi-School Control • v3.2.14</p>
             </div>
           </div>
           <button id="btnLoginTheme" type="button" aria-label="Toggle theme" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition">
@@ -2356,7 +2367,15 @@
       const closeForm = document.getElementById('sessionClose');
       const rosterBox = document.getElementById('sessionRoster');
       const schoolSelect = document.getElementById('exportSchool');
-      schoolSelect.onchange = () => { rosterBox.replaceChildren(); };
+      const resetSessionForm=()=>{
+        rosterBox.replaceChildren();
+        const sc=state.schools[schoolSelect.value]||{},plan=sc.promotionPlan||{};
+        closeForm.elements.ending.value=sc.academicSession||plan.ending||'';
+        closeForm.elements.next.value=plan.next||'';
+        closeForm.elements.last.value=plan.last||sc.terminalClass||'8th';
+      };
+      schoolSelect.onchange=resetSessionForm;
+      resetSessionForm();
       closeForm.onsubmit = async e => {
         e.preventDefault();
         const code = schoolSelect.value;
@@ -2367,8 +2386,12 @@
           if (!baseline) throw Error('School unavailable.');
           const fields = new FormData(closeForm);
           const ending = fields.get('ending').trim(), next = fields.get('next').trim(), last = fields.get('last');
+          if(baseline.academicSession&&baseline.academicSession!==ending)throw Error('Ending session does not match the active session.');
+          if(baseline.archives?.[ending]||baseline.archives?.[next]||ending===next)throw Error('Choose distinct session names that have not already been archived.');
+          const plan=baseline.promotionPlan;
+          const usePlan=plan?.ending===ending&&plan?.next===next&&plan?.last===last;
           const pupils = Object.entries(baseline.students || {}).filter(([,p]) => !['Left','Graduated','Transferred'].includes(p.status));
-          rosterBox.innerHTML = `<h4>${esc(code)} · ${esc(ending)} to ${esc(next)}</h4><p>Review results and choose an outcome for every pupil.</p>` +
+          rosterBox.innerHTML = `<h4>${esc(code)} · ${esc(ending)} to ${esc(next)}</h4><p>Review results and choose an outcome for every pupil. ${usePlan?'School plan loaded for review; verify each selection.':'No matching school plan; review manually.'}</p>` +
             pupils.map(([id,p]) => {
               const pos=CLASSES.indexOf(p.className), terminal=CLASSES.indexOf(last);
               const options=['Retain','Transfer'];
@@ -2378,7 +2401,7 @@
                 const entries=Object.entries(record||{}).filter(([k,v])=>!k.startsWith('_') && (typeof v==='number'||typeof v==='string'));
                 return '<div class="text-xs break-words"><strong>'+esc(term)+':</strong> '+(entries.length?entries.map(([subject,value])=>esc(subject)+' '+esc(value)).join(' · '):'No marks recorded')+'</div>';
               }).join('');
-              return `<div class="p-3 my-2 rounded-xl border border-slate-300 dark:border-slate-700 min-w-0"><label class="block font-semibold break-words">${esc(p.name)} · ${esc(p.className)}<select class="block w-full mt-2 p-2 rounded border dark:bg-slate-800" data-outcome="${esc(id)}"><option value="">Choose outcome</option>${options.map(v=>'<option>'+v+'</option>').join('')}</select></label>${terms||'<p class="text-xs">No examination marks recorded. Review manually.</p>'}</div>`;
+              return `<div class="p-3 my-2 rounded-xl border border-slate-300 dark:border-slate-700 min-w-0"><label class="block font-semibold break-words">${esc(p.name)} · ${esc(p.className)}<select class="block w-full mt-2 p-2 rounded border dark:bg-slate-800" data-outcome="${esc(id)}"><option value="">Choose outcome</option>${options.map(v=>'<option '+(usePlan&&plan.choices?.[id]===v?'selected':'')+'>'+v+'</option>').join('')}</select></label>${terms||'<p class="text-xs">No examination marks recorded. Review manually.</p>'}</div>`;
             }).join('') +
             '<button type="button" id="confirmClose" class="oxford-btn p-2">Submit reviewed outcomes</button>';
           document.getElementById('confirmClose').onclick = async event => {
@@ -2402,7 +2425,7 @@
                 headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
                 body:JSON.stringify({schoolId:code,ending,next,last,choices,hash})});
               if(!result.ok)throw Error('Session close was not confirmed. Refresh the school records and review the archive before retrying.');
-              if(sameSession())showToast('Session archived and next session opened.');
+              if(sameSession()){rosterBox.replaceChildren();showToast('Session archived and next session opened.');}
             } catch(err) { showToast(err.message,'error'); } finally { btn.disabled = false; }
           };
         } catch(err) { showToast(err.message,'error'); }

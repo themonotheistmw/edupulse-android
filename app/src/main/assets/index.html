@@ -55,6 +55,17 @@
       #sessionClose label { display: block; min-width: 0; overflow-wrap: anywhere; }
       #sessionClose input, #sessionClose select { width: 100%; max-width: 100%; }
     }
+
+    @media screen and (max-width:480px) {
+      #mainContent .flex, #promotionReview .flex { min-width:0; }
+      #mainContent .grid > *, #promotionReview > *, #sessionRoster > * { min-width:0; }
+      #mainContent input[type="date"], #mainContent select { min-width:0; max-width:100%; }
+      #formDiary > .grid { grid-template-columns: minmax(0,1fr); }
+      #promotionReview, #archiveDetails, #sessionRoster { overflow-wrap:anywhere; }
+      #promotionReview button, #sessionRoster button { min-height:44px; }
+      #mainContent .flex.gap-2:has(#inpStuSearch) { flex-wrap:wrap; }
+      #mainContent .flex.gap-2:has(#inpStuSearch) #inpStuSearch { min-width:100%; }
+    }
   </style>
 </head>
 <body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
@@ -451,7 +462,7 @@
         <button type="button" data-close="modalPromote" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-900 dark:text-amber-200 space-y-1">
-        <p>Review each pupil with their marks before starting a new session. The Founder can review outcomes and close the year in Backups &amp; Version.</p>
+        <p>Prepare a promotion plan and review archived sessions. Only the Founder can confirm the final year-end transaction. Existing records are not changed by preparing a plan.</p>
         <div id="promotionReview"></div>
       </div>
     </div>
@@ -506,7 +517,7 @@
     const serverTimestamp = () => firebase.database.ServerValue.TIMESTAMP;
 
     const founderWorkspace = location.pathname?.endsWith('/workspace/index.html') === true;
-    const APP_VERSION = window.AndroidBridge?.installedVersion?.() || '3.2.13';
+    const APP_VERSION = window.AndroidBridge?.installedVersion?.() || '3.2.14';
     if (!founderWorkspace && typeof watchSchoolReleases === 'function') watchSchoolReleases(APP_VERSION);
     const CLASSES = ['Nursery', 'LKG', 'UKG', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
     const SUBJECTS = ['English', 'Math', 'Science', 'Social Science', 'Urdu', 'Kashmiri', 'Computer Science', 'Islamic Studies', 'Arabic', 'Alquran'];
@@ -546,12 +557,14 @@
       studentId: '',
       displayName: '',
       activeTab: 'home',
-      school: { name: '', meta: '', status: 'Active', students: {}, timetable: {}, attendance: {}, attendanceByStudent: {}, diaries: {}, marks: {}, payments: {}, staffCheckins: {}, homeworkDone: {}, notices: {}, studentNotices: {}, sheetsSyncConfig: null, billedMonths: {}, examConfigs: {}, holidays: {}, archives: {}, classTeachers: {}, parentMessages: {}, examDatesheet: {}, admissions: {}, studentLeaves: {}, staffLeaves: {}, staff: {}, payroll: {}, transport: {}, libraryBooks: {}, libraryIssues: {}, ptmSlots: {}, gatePasses: {}, expenses: {}, ledgerEntries: {} },
+      school: { name: '', meta: '', academicSession: '', promotionPlan: {}, status: 'Active', students: {}, timetable: {}, attendance: {}, attendanceByStudent: {}, diaries: {}, marks: {}, payments: {}, staffCheckins: {}, homeworkDone: {}, notices: {}, studentNotices: {}, sheetsSyncConfig: null, billedMonths: {}, examConfigs: {}, holidays: {}, archives: {}, classTeachers: {}, parentMessages: {}, examDatesheet: {}, admissions: {}, studentLeaves: {}, staffLeaves: {}, staff: {}, payroll: {}, transport: {}, libraryBooks: {}, libraryIssues: {}, ptmSlots: {}, gatePasses: {}, expenses: {}, ledgerEntries: {} },
       connected: false,
+      academicSessionLoaded: false,
       unsubs: [],
       // UI filters
       stuSearch: '',
       stuClass: 'ALL',
+      stuPage: 0,
       feeFilter: 'ALL',
       feeClass: 'ALL',
       attClass: '6th',
@@ -770,7 +783,15 @@
     function licenseExpired(expiresAt, serverOffset = 0) {
       return expiresAt != null && (!Number.isFinite(expiresAt) || expiresAt <= Date.now() + serverOffset);
     }
+    let schoolRenderTimer=null;
+    function scheduleSchoolRender(){
+      if(schoolRenderTimer!==null)return;
+      const actor=state.user?.uid,school=state.schoolId;
+      schoolRenderTimer=setTimeout(()=>{schoolRenderTimer=null;if(state.user?.uid===actor&&state.schoolId===school&&actor)renderApp();},16);
+    }
     function clearUnsubs() {
+      clearTimeout(schoolRenderTimer); schoolRenderTimer=null;
+      state.academicSessionLoaded=false;
       clearTimeout(licenseTimer);
       licenseTimer = null;
       state.unsubs.forEach((fn) => { try { fn(); } catch {} });
@@ -852,6 +873,7 @@
       state.unsubs.push(onValue(ref(db, '.info/connected'), (snap) => {
         state.connected = Boolean(snap.val());
         setSyncPill(state.connected ? 'connected' : 'offline');
+        if(state.connected)void syncStoredDiaries();
       }));
 
       state.unsubs.push(onValue(ref(db, 'schools_platform_v1/appConfig/minAppVersion'), (snap) => {
@@ -872,10 +894,15 @@
         state.unsubs.push(onValue(source, (snap) => {
           state.school[targetKey] = snap.val() || (typeof state.school[targetKey] === 'string' ? '' : {});
           if (state.connected) setSyncPill('connected');
-          renderApp();
+          scheduleSchoolRender();
         }));
       };
 
+      state.unsubs.push(onValue(ref(db,base+'/academicSession'),snap=>{
+        state.school.academicSession=typeof snap.val()==='string'?snap.val():'';
+        state.academicSessionLoaded=true;
+        if(state.connected)void syncStoredDiaries();
+      },()=>{state.academicSessionLoaded=false;}));
       bind('name', 'name');
       bind('meta', 'meta');
       bind('diaries', 'diaries');
@@ -996,7 +1023,7 @@
         }
         if (state.role === 'admin') {
           bind('sheetsSyncConfig', 'sheetsSyncConfig');
-          bind('archives', 'archives'); bind('parentMessages', 'parentMessages');
+          bind('archives', 'archives'); bind('promotionPlan','promotionPlan'); bind('parentMessages', 'parentMessages');
           bind('admissions', 'admissions'); bind('transport', 'transport');
           bind('gatePasses', 'gatePasses');
         }
@@ -2553,6 +2580,70 @@
       }
     }
 
+
+    function openPromotionReview(){
+      if(state.role!=='admin')return;
+      const actor=state.user?.uid,schoolId=state.schoolId,box=document.getElementById('promotionReview');
+      const plan=state.school.promotionPlan||{};
+      const students=toArr(state.school.students).filter(s=>!['Left','Graduated','Transferred'].includes(s.status));
+      const archives=state.school.archives||{};
+      const opts=(items,selected)=>items.map(x=>'<option '+(x===selected?'selected':'')+'>'+esc(x)+'</option>').join('');
+      const ending=state.school.academicSession||plan.ending||'';
+      const terminal=plan.last||'8th';
+      box.innerHTML=`<div class="space-y-3"><p>Current session: <strong>${esc(state.school.academicSession||'Not initialized')}</strong></p>
+      <form id="promotionPlanForm" class="space-y-2"><label class="block">Ending session <input name="ending" class="w-full border rounded p-2 text-slate-900" required maxlength="80" value="${esc(ending)}" ${state.school.academicSession?'readonly':''}></label>
+      <label class="block">Next session <input name="next" class="w-full border rounded p-2 text-slate-900" required maxlength="80" value="${esc(plan.next||'')}"></label>
+      <label class="block">Last class <select name="last" class="w-full border rounded p-2 text-slate-900">${opts(CLASSES,terminal)}</select></label>
+      <label class="block">Review class <select id="promotionClass" class="w-full border rounded p-2 text-slate-900">${opts(['All',...CLASSES],'All')}</select></label>
+      <div id="promotionPupils" class="space-y-2"></div><button class="oxford-btn rounded p-2 w-full" type="submit">Send reviewed plan to Founder</button></form>
+      <h4 class="font-bold">Previous academic sessions</h4><select id="archiveChoice" class="w-full border rounded p-2 text-slate-900"><option value="">Choose archived session</option>${Object.keys(archives).sort().reverse().map(key=>'<option value="'+esc(key)+'">'+esc(key)+'</option>').join('')}</select><div id="archiveDetails"></div></div>`;
+      const form=document.getElementById('promotionPlanForm'),list=document.getElementById('promotionPupils'),filter=document.getElementById('promotionClass');
+      const choices=Object.fromEntries(students.map(s=>[s._key,plan.choices?.[s._key]||'']));
+      function renderRows(){
+        const last=CLASSES.indexOf(form.elements.last.value);
+        list.innerHTML=students.filter(s=>filter.value==='All'||s.className===filter.value).map(s=>{
+          const position=CLASSES.indexOf(s.className),outcomes=['Retain','Transfer'];
+          if(position>=0&&position<last)outcomes.unshift('Promote');
+          if(position===last&&last>=0)outcomes.unshift('Graduate');
+          if(!outcomes.includes(choices[s._key]))choices[s._key]='';
+          const marks=Object.entries(state.school.marks?.[s._key]||{}).map(([t,row])=>esc(t)+': '+Object.entries(row||{}).filter(([k])=>!k.startsWith('_')).map(([k,v])=>esc(k)+' '+esc(v)).join(' · ')).join('<br>');
+          return '<div class="p-2 border rounded break-words"><strong>'+esc(s.name)+' · '+esc(s.className)+'</strong><p>'+ (marks||'No recorded marks; review manually.')+'</p><select class="w-full p-2 border rounded text-slate-900" data-choice="'+esc(s._key)+'"><option value="">Choose outcome</option>'+opts(outcomes,choices[s._key])+'</select></div>';
+        }).join('')||'<p>No pupils in this selection.</p>';
+        list.querySelectorAll('[data-choice]').forEach(el=>el.onchange=()=>{choices[el.dataset.choice]=el.value;});
+      }
+      filter.onchange=renderRows;
+      form.elements.last.onchange=()=>{for(const id of Object.keys(choices))choices[id]='';renderRows();};
+      renderRows();
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        if(!state.connected||!state.academicSessionLoaded){showToast('Connect to verify the active academic session first.','error');return;}
+        const ending=form.elements.ending.value.trim(),next=form.elements.next.value.trim(),last=form.elements.last.value;
+        if(!ending||!next||ending===next||/[.#$\/\[\]]/.test(ending+next)||archives[ending]||archives[next]||students.some(s=>!choices[s._key])){showToast('Check both session names and choose an outcome for every student.','error');return;}
+        if(!window.confirm('Send this plan to Founder for final review? No student records will be changed yet.'))return;
+        const button=form.querySelector('button[type="submit"]');button.disabled=true;
+        try{
+          if(state.user?.uid!==actor||state.schoolId!==schoolId||state.role!=='admin')throw Error('Sign-in changed.');
+          await set(ref(db,'schools_platform_v1/schools/'+schoolId+'/promotionPlan'),{ending,next,last,choices,actorUid:actor,reviewedAt:serverTimestamp()});
+          if(state.user?.uid===actor&&state.schoolId===schoolId)showToast('Promotion plan saved for Founder review.');
+        }catch(err){showToast(err.message||'Plan not saved.','error');}finally{button.disabled=false;}
+      };
+      const archiveChoice=document.getElementById('archiveChoice');
+      archiveChoice.onchange=()=>{
+        const a=archives[archiveChoice.value],details=document.getElementById('archiveDetails');
+        if(!a){details.textContent='';return;}
+        const roster=Object.entries(a.students||{});
+        details.innerHTML='<p><strong>'+esc(a.session||archiveChoice.value)+'</strong> → '+esc(a.nextSession||'—')+' · '+roster.length+' pupils</p><label class="block">Archived pupil <select id="archivedPupil" class="w-full border rounded p-2 text-slate-900">'+roster.map(([id,p])=>'<option value="'+esc(id)+'">'+esc(p.name)+' · '+esc(p.className)+'</option>').join('')+'</select></label><div id="archivePupilDetails"></div>';
+        const select=document.getElementById('archivedPupil'),out=document.getElementById('archivePupilDetails');
+        function showPupil(){
+          const id=select.value,p=a.students?.[id];if(!p){out.textContent='No archived pupils.';return;}
+          const rows=(obj)=>Object.entries(obj||{}).map(([k,v])=>'<p class="break-words">'+esc(k)+': '+esc(typeof v==='object'?JSON.stringify(v):v)+'</p>').join('')||'<p>No records.</p>';
+          out.innerHTML='<p>Outcome: '+esc(a.decisions?.[id]||'—')+'</p><h5 class="font-bold">Marks</h5>'+rows(a.marks?.[id])+'<h5 class="font-bold">Attendance</h5>'+rows(a.attendanceByStudent?.[id])+'<h5 class="font-bold">Payments</h5>'+rows(a.payments?.[id]);
+        }
+        select.onchange=showPupil;showPupil();
+      };
+      openModal('modalPromote');
+    }
+
     async function renderAdminHome(main) {
       const students = toArr(state.school.students).filter((s) => s.status !== 'Left');
       const box = todayCashBox();
@@ -2649,7 +2740,7 @@
           else if (kind === 'modal') {
             if (target === 'classTeachers') openClassTeachersModal();
             else if (target === 'holidays') { document.getElementById('holDate').value = todayIST(); renderHolidayModalList(); openModal('modalHolidays'); }
-            else if (target === 'promote') { document.getElementById('promotionReview').innerHTML = toArr(state.school.students).filter(st => st.status !== 'Left').map(st => '<p>' + esc(st.className) + ' · ' + esc(st.name) + '</p>').join(''); openModal('modalPromote'); }
+            else if (target === 'promote') { openPromotionReview(); }
           } else if (kind === 'action' && target === 'excel') exportSchoolExcel();
         }));
         return;
@@ -3151,6 +3242,9 @@
       const students = toArr(state.school.students);
       const q = state.stuSearch.trim().toLowerCase();
       const list = students.filter((s) => (state.stuClass === 'ALL' || s.className === state.stuClass) && (!q || (s.name || '').toLowerCase().includes(q) || String(s.admNo || '').toLowerCase().includes(q)));
+      const pageSize=50,pageCount=Math.max(1,Math.ceil(list.length/pageSize));
+      state.stuPage=Math.max(0,Math.min(state.stuPage||0,pageCount-1));
+      const page=list.slice(state.stuPage*pageSize,(state.stuPage+1)*pageSize);
 
       main.innerHTML = `
         <div class="space-y-3">
@@ -3163,7 +3257,7 @@
             <button id="btnNewStu" type="button" class="px-3.5 py-2.5 rounded-xl oxford-btn text-xs font-bold shrink-0">+ Add</button>
           </div>
           <div class="space-y-2">
-            ${list.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No students found.</p>` : list.map((s) => `
+            ${list.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No students found.</p>` : page.map((s) => `
               <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
                 <div class="min-w-0">
                   <div class="flex items-center gap-2"><span class="font-mono text-[11px] font-bold text-emerald-600">${esc(s.admNo || '—')}</span><span class="font-bold text-sm truncate">${esc(s.name)}</span>${s.status === 'Left' ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Left</span>' : ''}</div>
@@ -3180,11 +3274,14 @@
         </div>
       `;
 
+      main.insertAdjacentHTML('beforeend',`<div class="flex flex-wrap items-center justify-between gap-2 p-2"><button id="stuPrev" type="button" class="oxford-btn rounded p-2" ${state.stuPage===0?'disabled':''}>Previous</button><span>${list.length} students · Page ${state.stuPage+1} of ${pageCount}</span><button id="stuNext" type="button" class="oxford-btn rounded p-2" ${state.stuPage+1===pageCount?'disabled':''}>Next</button></div>`);
+      document.getElementById('stuPrev').onclick=()=>{state.stuPage--;renderStudents(main);};
+      document.getElementById('stuNext').onclick=()=>{state.stuPage++;renderStudents(main);};
       document.getElementById('inpStuSearch')?.addEventListener('input', (e) => {
-        state.stuSearch = e.target.value; renderStudents(main);
+        state.stuSearch = e.target.value; state.stuPage=0; renderStudents(main);
         const inp = document.getElementById('inpStuSearch'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
       });
-      document.getElementById('selStuClass')?.addEventListener('change', (e) => { state.stuClass = e.target.value; renderStudents(main); });
+      document.getElementById('selStuClass')?.addEventListener('change', (e) => { state.stuClass = e.target.value; state.stuPage=0; renderStudents(main); });
       document.getElementById('btnNewStu')?.addEventListener('click', () => {
         document.getElementById('modalStudentTitle').textContent = 'New Admission';
         document.getElementById('stuEditKey').value = '';
@@ -3612,6 +3709,52 @@
       });
     }
 
+
+    let diarySyncRunning=false;
+    async function publishQueuedDiary(key,draft){
+      const submission=draft.submission, scope=JSON.parse(key);
+      const [actor,schoolId,cls,date]=scope;
+      const same=()=>state.user?.uid===actor&&state.schoolId===schoolId&&['admin','teacher'].includes(state.role)&&state.academicSessionLoaded;
+      if(!submission||draft.pending||!same()||!state.connected)return false;
+      if(submission.postedByUid!==actor||submission.className!==cls||submission.date!==date||!/^[-_a-zA-Z0-9]+$/.test(submission.id)||typeof submission.academicSession!=='string'||submission.academicSession!==state.school.academicSession)throw Error('Queued diary belongs to a different or unverified academic session. Review it before submitting.');
+      draft.pending=true;
+      diaryDrafts.set(key,draft);
+      try{
+        const target=ref(db,'schools_platform_v1/schools/'+schoolId+'/diaries/'+submission.id);
+        const result=await runTransaction(target,current=>{
+          if(!same()||submission.academicSession!==state.school.academicSession)return;
+          if(current&&Object.keys(submission).some(k=>current[k]!==submission[k]))return;
+          return current||submission;
+        });
+        if(!result.committed)throw Error('Diary changed or session ended. Queued copy retained.');
+        if(!same())return false;
+        diaryDrafts.delete(key);removeAcademicDraft('diary',key);
+        return true;
+      }finally{draft.pending=false;}
+    }
+    async function syncStoredDiaries(){
+      if(diarySyncRunning||!state.connected||!state.academicSessionLoaded||!state.user||!['admin','teacher'].includes(state.role)||founderWorkspace)return;
+      diarySyncRunning=true;
+      const actor=state.user.uid,schoolId=state.schoolId;
+      try{
+        const keys=[];
+        for(let i=0;i<localStorage.length;i++){
+          const k=localStorage.key(i),prefix=academicDraftPrefix+'diary:';
+          if(k?.startsWith(prefix))keys.push(k.slice(prefix.length));
+        }
+        for(const key of keys){
+          if(!state.connected||state.user?.uid!==actor||state.schoolId!==schoolId)break;
+          let scope;try{scope=JSON.parse(key);}catch{continue;}
+          if(!Array.isArray(scope)||scope[0]!==actor||scope[1]!==schoolId)continue;
+          const draft=diaryDrafts.get(key)||loadAcademicDraft('diary',key,{submission:null,pending:false});
+          if(!draft.submission||draft.pending||typeof draft.submission.academicSession!=='string')continue;
+          try{if(await publishQueuedDiary(key,draft))showToast('Queued classwork/homework synchronized.');}
+          catch(err){if(state.user?.uid===actor&&state.schoolId===schoolId)showToast(err.message||'Queued diary requires review.','error');}
+        }
+      }catch{if(state.user?.uid===actor&&state.schoolId===schoolId)showToast('Local diary queue unavailable.','error');}
+      finally{diarySyncRunning=false;if(state.user?.uid===actor&&state.schoolId===schoolId&&state.activeTab==='diary')scheduleSchoolRender();}
+    }
+
     const diaryDrafts = new Map();
     function renderDiary(main) {
       if (!state._diaryClassInit && state.role === 'teacher') { state.diaryClass = getTeacherDefaultClass(state.diaryClass); state._diaryClassInit = true; }
@@ -3625,7 +3768,7 @@
       const entries = toArr(state.school.diaries).filter((d) => d.className === state.diaryClass && d.date === state.diaryDate);
       main.innerHTML = `
         <div class="space-y-4">
-          <p class="text-xs text-slate-500">Unsaved diary text can be restored on this device for seven days when local storage is available. Sign out to remove drafts. Reconnect before submitting.</p>
+          <p class="text-xs text-slate-500">Unsaved diary text is retained on this device for seven days. Explicitly saved offline diary entries retry on reconnection within the same academic session. Signing out clears local drafts.</p>
           <form id="formDiary" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3">
             <div class="grid grid-cols-3 gap-2">
               <select id="dCls" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.diaryClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
@@ -3688,32 +3831,23 @@
         if (!cw && !hw) { showToast('Enter classwork or homework.', 'error'); return; }
         if(draft.pending||!sameDiarySession())return;
         if(!draft.submission){
+          if(!state.academicSessionLoaded){showToast('Academic session not verified. Retain this draft and reconnect first.','error');return;}
           const id=db.ref().push().key;
-          draft.submission={id,date:diaryDate,className:diaryClass,subject:subjectInput.value,classwork:cw||'—',homework:hw||'—',postedBy:state.displayName||state.role,postedByUid:diaryActor};
+          draft.submission={id,date:diaryDate,className:diaryClass,subject:subjectInput.value,classwork:cw||'—',homework:hw||'—',postedBy:state.displayName||state.role,postedByUid:diaryActor,academicSession:state.school.academicSession};
         }
         if(!saveAcademicDraft('diary',draftKey,draft)){
           showToast('Device storage unavailable. Submission not attempted; free storage and retry.','error');return;
         }
         if(!state.connected){
-          showToast('Diary queued on this device. Reconnect and tap Retry to confirm.','info');renderDiary(main);return;
+          showToast('Diary saved locally. It will retry when connection returns.','info');renderDiary(main);return;
         }
-        draft.pending=true;
-        const submission=draft.submission;
         for(const input of [cwInput,hwInput,subjectInput,diarySubmit])if(input)input.disabled=true;
         setSyncPill('syncing');
         try {
-          if(submission.postedByUid!==diaryActor||submission.className!==diaryClass||submission.date!==diaryDate||!/^[-_a-zA-Z0-9]+$/.test(submission.id))throw Error('Queued diary scope changed.');
-          const target=ref(db,'schools_platform_v1/schools/'+diarySchool+'/diaries/'+submission.id);
-          const matches=row=>row&&Object.keys(submission).every(k=>row[k]===submission[k]);
-          const existing=(await get(target)).val();
-          if(!sameDiarySession())return;
-          if(existing&&!matches(existing))throw Error('Diary entry changed. Review the published entry before retrying.');
-          if(!existing)await set(target,submission);
-          if(!sameDiarySession())return;
-          diaryDrafts.delete(draftKey);removeAcademicDraft('diary',draftKey);
-          showToast('Classwork & Homework saved live!');
+          if(typeof draft.submission.academicSession!=='string')throw Error('Older queued diary requires manual review. Copy the text before clearing the draft.');
+          if(await publishQueuedDiary(draftKey,draft))showToast('Classwork & Homework saved live!');
         }catch(err){if(sameDiarySession())showToast('Diary not confirmed; queued copy retained. '+err.message,'error');}
-        finally{draft.pending=false;if(sameDiarySession()&&state.activeTab==='diary'&&state.diaryClass===diaryClass&&state.diaryDate===diaryDate)renderDiary(main);}
+        finally{if(sameDiarySession()&&state.activeTab==='diary'&&state.diaryClass===diaryClass&&state.diaryDate===diaryDate)renderDiary(main);}
       });
       main.querySelectorAll('[data-del-d]').forEach((b) => b.addEventListener('click', async () => {
         try { await remove(ref(db, `schools_platform_v1/schools/${state.schoolId}/diaries/${b.dataset.delD}`)); showToast('Entry deleted.', 'info'); } catch (err) { showToast(err.message, 'error'); }
@@ -4474,6 +4608,10 @@
         exitButton.setAttribute('aria-label', 'Back to Founder');
       }
       exitButton.addEventListener('click', async () => {
+        if(!founderWorkspace){
+          let pending=false;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k?.startsWith(academicDraftPrefix))continue;const scope=JSON.parse(k.slice(k.indexOf(':',academicDraftPrefix.length)+1));if(scope[0]===state.user?.uid){pending=true;break;}}}catch{}
+          if(pending&&!window.confirm('Signing out clears local academic drafts on this device. Sign out anyway?'))return;
+        }
         clearUnsubs();
         if (founderWorkspace) location.replace('../index.html');
         else await signOut(auth);
