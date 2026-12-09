@@ -3482,7 +3482,10 @@
       try {
         localStorage.setItem(academicDraftPrefix + kind + ':' + key, JSON.stringify({savedAt:Date.now(),value:{...value,pending:false}}));
         return true;
-      } catch { return false; }
+      } catch {
+        showToast('Device storage unavailable. This draft is not protected against app restart. Free storage before leaving this screen.', 'error');
+        return false;
+      }
     }
     function removeAcademicDraft(kind, key) {
       try { localStorage.removeItem(academicDraftPrefix + kind + ':' + key); } catch {}
@@ -3566,7 +3569,11 @@
       attendanceSave?.addEventListener('click', async () => {
         if (!access.allowed) { showToast(`Only ${access.assignedTo} or Principal can save Class ${state.attClass} attendance.`, 'error'); return; }
         if (unmarked || !students.length || draft.pending || !Object.keys(draft.marks).length) return;
-        if (!state.connected) { showToast('Offline: reconnect and tap Save. Your attendance draft has not been submitted.', 'info'); return; }
+        if (!state.connected) {
+          if(saveAcademicDraft('attendance',draftKey,draft))
+            showToast('Attendance saved on this device only. Reconnect and tap Save to submit.', 'info');
+          return;
+        }
         const eligible = new Set(students.map(student => student._key));
         const edits = Object.entries(draft.marks).filter(([id]) => eligible.has(id));
         if (!edits.length) return;
@@ -4031,7 +4038,11 @@
       main.querySelectorAll('[data-mk]').forEach(inp=>inp.addEventListener('input',()=>remember(inp.dataset.mk,inp.value.trim()===''?null:Math.min(maxMarks,Math.max(0,Number(inp.value)||0)))));
       document.getElementById('btnSaveMarks')?.addEventListener('click', async () => {
         if(!student||draft.pending)return;
-        if(!state.connected){showToast('Draft retained on this device. Reconnect to save marks.','error');return;}
+        if(!state.connected){
+          if(saveAcademicDraft('marks',draftKey,draft))
+            showToast('Marks saved on this device only. Reconnect and review before submitting.','info');
+          return;
+        }
         const edits={...draft.values}, baseline={...draft.baseline};
         if(!Object.keys(edits).length){showToast('No unsaved marks.');return;}
         const same=()=>state.user?.uid===actor&&state.schoolId===schoolId;
@@ -4774,6 +4785,15 @@
       });
     }
 
+    // A read deadline is safe: it does not cancel or retry any write.
+    function verificationDeadline(promise, milliseconds=20000) {
+      let timer;
+      const limit=new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(Error('School access verification timed out. Check your internet connection and sign in again.')),milliseconds);
+      });
+      return Promise.race([promise,limit]).finally(()=>clearTimeout(timer));
+    }
+
     async function authorizeInstallation(user,schoolId,enforced,enrollment) {
       if (!enforced && !enrollment) return {user,installationId:null};
       const publicKey = window.AndroidBridge?.installationPublicKey?.();
@@ -4783,11 +4803,19 @@
       }
       const same = () => auth.currentUser?.uid === user.uid;
       const call = async (route,body) => {
-        const token=await user.getIdToken();
+        const token=await verificationDeadline(user.getIdToken());
         if(!same())throw Error('Sign-in changed.');
-        const result=await fetch('https://edupulse-pin-reset.onrender.com/'+route,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({schoolId,publicKey,...body})});
-        if(!result.ok)throw Error('Installation authorization could not be confirmed.');
-        return result.json();
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),20000);
+        try {
+          const result=await fetch('https://edupulse-pin-reset.onrender.com/'+route,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({schoolId,publicKey,...body}),signal:controller.signal});
+          if(!result.ok)throw Error('Installation authorization could not be confirmed.');
+          return await result.json();
+        } catch(err) {
+          if(err?.name==='AbortError')throw Error('Installation service timed out. Check your connection and retry sign-in.');
+          throw err;
+        } finally {clearTimeout(timer);}
+
       };
       try {
         const offer=await call('beginInstallation',{});
@@ -4835,15 +4863,15 @@
         let roleData, installationId=null;
         if (founderWorkspace) {
           const schoolId = new URLSearchParams(location.search).get('school');
-          const founder = await get(ref(db, 'founders/' + user.uid));
+          const founder = await verificationDeadline(get(ref(db, 'founders/' + user.uid)));
           if (founder.val() !== true || !schoolId || /[.#$\[\]\/\x00-\x1f\x7f]/.test(schoolId)) {
             location.replace('../index.html'); return;
           }
-          const name = await get(ref(db, `schools_platform_v1/schools/${schoolId}/name`));
+          const name = await verificationDeadline(get(ref(db, `schools_platform_v1/schools/${schoolId}/name`)));
           if (!name.exists()) { location.replace('../index.html'); return; }
           roleData = {role: 'admin', displayName: 'Founder', schoolId};
         } else {
-          const roleSnap = await get(ref(db, `user_roles/${user.uid}`));
+          const roleSnap = await verificationDeadline(get(ref(db, `user_roles/${user.uid}`)));
           roleData = roleSnap.val();
           if (!roleData?.schoolId || !['admin', 'teacher', 'accountant', 'parent'].includes(roleData.role) || (roleData.role === 'parent' && !roleData.studentId)) {
             await signOut(auth);
@@ -4853,10 +4881,10 @@
             return;
           }
           const base = 'schools_platform_v1/schools/' + roleData.schoolId;
-          const [statusSnap, licenseSnap, offsetSnap, enforcedSnap, enrollmentSnap] = await Promise.all([
+          const [statusSnap, licenseSnap, offsetSnap, enforcedSnap, enrollmentSnap] = await verificationDeadline(Promise.all([
             get(ref(db, base + '/status')), get(ref(db, base + '/licenseExpiresAt')), get(ref(db, '.info/serverTimeOffset')),
             get(ref(db,base+'/installationEnforced')),get(ref(db,base+'/installationEnrollmentOpen'))
-          ]);
+          ]));
           if (auth.currentUser !== undefined && auth.currentUser?.uid !== user.uid) return;
           if (statusSnap.val() === 'Paused' || licenseExpired(licenseSnap.val(), Number.isFinite(offsetSnap.val()) ? offsetSnap.val() : 0)) {
             await signOut(auth);
@@ -4885,6 +4913,7 @@
         subscribeSchool();
         renderApp();
       } catch (err) {
+        if(auth.currentUser !== undefined && auth.currentUser?.uid !== user.uid)return;
         const errEl = document.getElementById('loginError');
         errEl.textContent = err.message || 'Unable to verify school access.';
         errEl.classList.remove('hidden');
