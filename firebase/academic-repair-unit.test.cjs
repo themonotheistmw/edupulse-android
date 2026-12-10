@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const {test}=require('node:test');
 const {prepareSessionClose}=require('./account-service/session-close.js');
-const source=fs.readFileSync('../app/src/main/assets/index.html','utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../app/src/main/assets/index.html'),'utf8');
 function section(start,end,extras,ret){const a=source.indexOf(start),b=source.indexOf(end,a);assert(a>=0&&b>a);return vm.runInNewContext(source.slice(a,b)+';'+ret,extras);}
 test('marks recommendation handles threshold, graduation, absence and incomplete data',()=>{
  const f=section('    function recommendPromotion','    function openPromotionReview',{},'recommendPromotion');
