@@ -1,0 +1,21 @@
+name: Prepare local Android acceptance tools
+on:
+  push:
+    branches: [qa/3.2.14-device-verification]
+    paths: [.github/workflows/qa-emulator-tools.yml]
+permissions: {}
+jobs:
+  provision:
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 60
+    steps:
+      - name: Install Android SDK test tools under existing SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$HOME/Android/Sdk"
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" 'emulator' 'system-images;android-34;default;x86_64' 'system-images;android-36;google_apis;x86_64' </dev/null
+          test -x "$sdk/emulator/emulator"
+          test -s "$sdk/system-images/android-34/default/x86_64/system.img"
+          test -s "$sdk/system-images/android-36/google_apis/x86_64/system.img"
+          "$sdk/emulator/emulator" -accel-check
