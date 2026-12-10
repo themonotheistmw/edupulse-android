@@ -46,7 +46,11 @@ for edition in School Founder; do
   fi
   "$GRADLE" --offline --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1536m -Dfile.encoding=UTF-8" --console=plain :app:clean "-PedupulseFounder=$founder"
   mkdir -p app/build/generated/uiVendorAssets/ui-vendor
-  cp "$VENDOR/"* app/build/generated/uiVendorAssets/ui-vendor/
+  if [[ -d "$VENDOR" ]]; then
+    cp -R "$VENDOR/." app/build/generated/uiVendorAssets/ui-vendor/
+  fi
+  # Fetch missing or stale UI files using Gradle's pinned URLs and SHA-256 checks.
+  "$GRADLE" --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1536m -Dfile.encoding=UTF-8" --console=plain :app:prepareUiVendor "-PedupulseFounder=$founder"
   "$GRADLE" --offline --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1536m -Dfile.encoding=UTF-8" --console=plain :app:assembleDebug "-PedupulseFounder=$founder"
   apk="$OUT/EduPulse-$edition-3.2.14-debug.apk"
   cp app/build/outputs/apk/debug/app-debug.apk "$apk"
