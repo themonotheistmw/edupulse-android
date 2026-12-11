@@ -121,7 +121,7 @@ async function feeRequest(form, db, details, scope) {
   let local=null;
   try{const raw=localStorage.getItem(key);if(raw)local=JSON.parse(raw);}catch{throw Error('Local payment recovery is unreadable. Contact your administrator before collecting again.');}
   if(local&&!valid(local))throw Error('Invalid local payment recovery record. Contact your administrator.');
-  const server=(await pointer.get()).val();
+  let server=(await pointer.get()).val();
   if(server&&!valid(server))throw Error('Invalid server payment recovery record.');
   let pending=server||local;
   if(server&&local&&server.id!==local.id){
@@ -140,6 +140,13 @@ async function feeRequest(form, db, details, scope) {
     else if(pending.digest===digest){chosen={id:pending.id,digest};}
     else{
       if(!window.confirm('The previous collection is unconfirmed. Continue ONLY if no money was retained or the full amount has been returned. This permanently cancels that receipt identity.'))throw Error('Re-enter the original details to reconcile the previous collection.');
+      // Migrate a pre-upgrade local-only identity before cancelling it. The
+      // server rule requires the operator to own the pending recovery pointer.
+      if(!server){
+        const tx=await pointer.transaction(v=>v==null?{id:pending.id,digest:pending.digest,createdAt:firebase.database.ServerValue.TIMESTAMP}:undefined,undefined,false);
+        if(!tx.committed||tx.snapshot.val()?.id!==pending.id)throw Error('Another device changed this collection. Review and retry.');
+        server=tx.snapshot.val();
+      }
       try{await cancel(pending.id).set({actorUid:scope.actor,recordedAt:firebase.database.ServerValue.TIMESTAMP,reason:'NO_CASH_RETAINED'});}
       catch(err){
         const actual=(await receipt(pending.id).get()).val();

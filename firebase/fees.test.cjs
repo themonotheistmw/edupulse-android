@@ -76,11 +76,13 @@ async function run() {
     await recover.set({id:'cancelled_fee',digest:'a'.repeat(64),createdAt:Date.now()});
     await assertFails(recover.set({id:'replacement',digest:'b'.repeat(64),createdAt:Date.now()}));
     await assertFails(teacherClient.ref(path+'/feeRecovery/a/s').once('value'));
+    await assertFails(acct.ref(path+'/feeCancellations/s/not_owned').set({actorUid:'a',recordedAt:Date.now(),reason:'NO_CASH_RETAINED'}));
     await acct.ref(path+'/feeCancellations/s/cancelled_fee').set({actorUid:'a',recordedAt:Date.now(),reason:'NO_CASH_RETAINED'});
     await assert.rejects(post(acct,'a',req('cancelled_fee',1)),/cancelled/);
     assert.equal((await owner.ref(path+'/receiptCounter').get()).val(),sequenceBefore);
     await recover.set({id:'replacement',digest:'b'.repeat(64),createdAt:Date.now()});
     await assertFails(acct.ref(path+'/feeCancellations/s/one').set({actorUid:'a',recordedAt:Date.now(),reason:'NO_CASH_RETAINED'}));
+    await assertFails(teacherClient.ref(path+'/auditLogs/fake_fee').set({actorUid:'teacher',role:'teacher',action:'RECORD_PAYMENT',target:'s',recordedAt:Date.now(),details:{paymentId:'fake',receiptNo:'fake',amountPaise:100}}));
     await env.withSecurityRulesDisabled(async operator => {
       await operator.database().ref(path+'/payments/s/legacy').set({type:'PAYMENT',amountPaise:250,receiptNo:'old'});
     });
