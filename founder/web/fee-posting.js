@@ -34,22 +34,24 @@ async function postSchoolFee(db, school, student, request, actor, day) {
     (row.originalId||'') === (request.originalId||'') && (!reversing || row.receiptNo === request.receiptNo);
   // Recover a confirmed transaction before consuming another receipt number.
   const confirmed=await existing();
-  if(same(confirmed))return confirmed.receiptNo;
+  if(same(confirmed)){request.receiptNo=confirmed.receiptNo;return confirmed.receiptNo;}
   if(confirmed)throw Error('This receipt identity is already in use.');
-  if (!request.receiptNo) {
-    const current=(await studentRef.get()).val();
-    if(!current)throw Error('Student record unavailable.');
-    if(!reversing && (canonical?request.amountPaise>current.feeBalancePaise:request.amountPaise/100>Number(current.feeBalance||0)))throw Error('Amount exceeds the outstanding balance.');
-    const count = await schoolRef.child('receiptCounter').transaction(n => (Number(n) || 100) + 1);
-    if(!count.committed)throw Error('Receipt allocation was not confirmed.');
-    const prefix = request.type === 'WAIVER' ? 'WVR' : school.split('-')[0];
-    request.receiptNo = prefix + '-' + day.slice(0, 4) + '-' + count.snapshot.val();
-  }
-  for (let attempt = 0; attempt < 3; attempt++) {
+  if(!/^[A-Za-z0-9_-]{1,120}$/.test(request.id||'')||!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('Invalid receipt identity or date.');
+  const founder=(await db.ref('founders/'+actor).get()).val()===true;
+  const role=founder?'founder':(await db.ref('user_roles/'+actor).get()).val()?.role;
+  if(!['founder','admin','accountant'].includes(role))throw Error('Fee collection is not authorized.');
+  const cancellation=schoolRef.child('feeCancellations').child(student).child(request.id);
+  const counterRef=schoolRef.child('receiptCounter');
+  for (let attempt = 0; attempt < 8; attempt++) {
     const saved = await existing();
-    if (same(saved)) return saved.receiptNo;
+    if (same(saved)){request.receiptNo=saved.receiptNo;return saved.receiptNo;}
     if (saved) throw Error('This receipt has already been processed.');
-    const current = (await studentRef.get()).val();
+    if((await cancellation.get()).exists())throw Error('This collection was cancelled. Start a new collection only after reconciling the cash.');
+    const [studentSnap,counterSnap]=await Promise.all([studentRef.get(),counterRef.get()]);
+    const current=studentSnap.val(),rawCounter=counterSnap.val(),counter=rawCounter==null?100:rawCounter;
+    if(!reversing&&(!Number.isSafeInteger(counter)||counter<100||counter>=Number.MAX_SAFE_INTEGER))throw Error('Receipt counter requires a review.');
+    const sequence=reversing?null:counter+1;
+    const receiptNo=reversing?request.receiptNo:(request.type==='WAIVER'?'WVR-':'')+school+'-'+day.slice(0,4)+'-'+sequence;
     if (!current) throw Error('Student record unavailable.');
     const before = Number(current.feeBalance || 0);
     const paid = Number(current.totalPaid || 0);
@@ -74,55 +76,94 @@ async function postSchoolFee(db, school, student, request, actor, day) {
     if(canonical)applied=appliedPaise/100;
     const balance = canonical?balancePaise/100:reversing ? before + applied : before - applied;
     const total = canonical?paidPaise/100:reversing ? Math.max(0, paid - amount) : request.type === 'PAYMENT' ? paid + amount : paid;
-    const payment = { ...request, recordedBy: actor, paidDate: day, recordedAt: firebase.database.ServerValue.TIMESTAMP,
+    const auditId=schoolRef.child('auditLogs').push().key;
+    const payment = { ...request, receiptNo, auditId, recordedBy: actor, paidDate: day, recordedAt: firebase.database.ServerValue.TIMESTAMP,
       previousBalance: current.feeBalance ?? null, previousPaid: current.totalPaid ?? null,
       balanceApplied: applied, balanceAfter: balance, paidAfter: total };
     if(canonical)Object.assign(payment,{previousBalancePaise:current.feeBalancePaise,previousPaidPaise:current.totalPaidPaise,balanceAppliedPaise:appliedPaise,balanceAfterPaise:balancePaise,paidAfterPaise:paidPaise});
-    const patch = { ['payments/' + student + '/' + request.id]: payment };
+    if(!reversing)payment.receiptSequence=sequence;
+    const patch = { ['payments/' + student + '/' + request.id]: payment,
+      ['auditLogs/'+auditId]:{actorUid:actor,role,action:reversing?'REVERSE_PAYMENT':request.type==='WAIVER'?'RECORD_WAIVER':'RECORD_PAYMENT',target:student,recordedAt:firebase.database.ServerValue.TIMESTAMP,details:{paymentId:request.id,receiptNo,amountPaise:request.amountPaise}},
+      ['receiptNumbers/'+receiptNo]:{studentId:student,paymentId:request.id} };
+    if(!reversing){patch.receiptCounter=sequence;patch.receiptAllocation={studentId:student,paymentId:request.id,sequence};}
     const fields = { feeBalance: balance, totalPaid: total, feeStatus: balance === 0 ? 'Paid' : 'Pending', lastFeeEntry: request.id };
     if(canonical)Object.assign(fields,{feeBalancePaise:balancePaise,totalPaidPaise:paidPaise});
-    if (request.type === 'PAYMENT') Object.assign(fields, { lastPaymentAmount: amount, receiptNo: request.receiptNo, paidDate: day });
+    if (request.type === 'PAYMENT') Object.assign(fields, { lastPaymentAmount: amount, receiptNo, paidDate: day });
     for (const [field, value] of Object.entries(fields)) patch['students/' + student + '/' + field] = value;
     try {
       await schoolRef.update(patch);
-      return request.receiptNo;
+      request.receiptNo=receiptNo;
+      return receiptNo;
     } catch (err) {
       const confirmed=await existing();
-      if (same(confirmed)) return confirmed.receiptNo;
-      const latest = (await studentRef.get()).val();
-      if (!latest || (latest.feeBalance === current.feeBalance && latest.totalPaid === current.totalPaid)) throw err;
+      if (same(confirmed)){request.receiptNo=confirmed.receiptNo;return confirmed.receiptNo;}
+      if(confirmed)throw Error('This receipt identity is already in use.');
+      if((await cancellation.get()).exists())throw Error('This collection has been cancelled.');
+      const [latestSnap,latestCounter]=await Promise.all([studentRef.get(),counterRef.get()]);
+      const latest=latestSnap.val();
+      if (!latest || (latest.feeBalance === current.feeBalance && latest.totalPaid === current.totalPaid && (reversing||latestCounter.val()===rawCounter))) throw err;
     }
   }
   throw Error('Another fee entry changed the balance. Retry this payment.');
 }
 
-// Persist only a scoped receipt identity and a digest, not financial notes or passwords.
-// A retry after process death reuses the exact same receipt ID. No automatic cash replay.
+// The server remembers an actor's unresolved collection across devices. No raw
+// financial notes or PINs are stored in the recovery record. A cancellation is
+// a permanent tombstone, so a delayed original write cannot later post cash.
 async function feeRequest(form, db, details, scope) {
-  const intent=JSON.stringify(details);
-  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(intent))),b=>b.toString(16).padStart(2,'0')).join('');
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(details)))),b=>b.toString(16).padStart(2,'0')).join('');
   const key='edupulse-fee-recovery-v1:'+JSON.stringify([scope.actor,scope.school,scope.student]);
-  const raw=localStorage.getItem(key);
-  let pending=raw?JSON.parse(raw):null;
-  if(pending&&pending.digest!==digest){
-    // Different amounts are not silently treated as retries of the old cash collection.
-    const saved=(await db.ref('schools_platform_v1/schools/'+scope.school+'/payments/'+scope.student+'/'+pending.id).get()).val();
-    if(!saved)throw Error('A previous collection for this pupil is unconfirmed. Re-enter its original details and reconcile it before collecting again.');
-    if(!window.confirm('Previous receipt '+saved.receiptNo+' was recorded. Confirm that this is a separate new collection.'))throw Error('New collection cancelled.');
-    localStorage.removeItem(key);pending=null;
+  const school=db.ref('schools_platform_v1/schools/'+scope.school);
+  const pointer=school.child('feeRecovery').child(scope.actor).child(scope.student);
+  const receipt=id=>school.child('payments').child(scope.student).child(id);
+  const cancel=id=>school.child('feeCancellations').child(scope.student).child(id);
+  const valid=p=>p&&/^[A-Za-z0-9_-]{1,120}$/.test(p.id||'')&&/^[a-f0-9]{64}$/.test(p.digest||'');
+  let local=null;
+  try{const raw=localStorage.getItem(key);if(raw)local=JSON.parse(raw);}catch{throw Error('Local payment recovery is unreadable. Contact your administrator before collecting again.');}
+  if(local&&!valid(local))throw Error('Invalid local payment recovery record. Contact your administrator.');
+  const server=(await pointer.get()).val();
+  if(server&&!valid(server))throw Error('Invalid server payment recovery record.');
+  let pending=server||local;
+  if(server&&local&&server.id!==local.id){
+    const old=(await receipt(local.id).get()).val(),voided=(await cancel(local.id).get()).exists();
+    if(!old&&!voided)throw Error('An older local receipt needs administrator reconciliation before collecting again.');
   }
-  if(!pending){
-    const current=(await db.ref('schools_platform_v1/schools/'+scope.school+'/students/'+scope.student).get()).val();
+  let chosen=null;
+  if(pending){
+    const saved=(await receipt(pending.id).get()).val(),voided=(await cancel(pending.id).get()).exists();
+    if(saved){
+      if(saved.recordedBy!==scope.actor)throw Error('Receipt recovery identity mismatch.');
+      if(window.confirm('Receipt '+saved.receiptNo+' is already recorded. Is this a separate new collection? Select Cancel to avoid collecting twice.'))pending=null;
+      else if((server||local).digest===digest){chosen={id:(server||local).id,digest};}
+      else throw Error('Previous receipt confirmed. No new collection was submitted.');
+    }else if(voided){pending=null;}
+    else if(pending.digest===digest){chosen={id:pending.id,digest};}
+    else{
+      if(!window.confirm('The previous collection is unconfirmed. Continue ONLY if no money was retained or the full amount has been returned. This permanently cancels that receipt identity.'))throw Error('Re-enter the original details to reconcile the previous collection.');
+      try{await cancel(pending.id).set({actorUid:scope.actor,recordedAt:firebase.database.ServerValue.TIMESTAMP,reason:'NO_CASH_RETAINED'});}
+      catch(err){
+        const actual=(await receipt(pending.id).get()).val();
+        if(actual)throw Error('The previous receipt was recorded as '+actual.receiptNo+'. Review it before collecting again.');
+        if(!(await cancel(pending.id).get()).exists())throw err;
+      }
+      pending=null;
+    }
+  }
+  if(!chosen){
+    const current=(await school.child('students').child(scope.student).get()).val();
     if(!current||details.amountPaise>toExactPaise(Number(current.feeBalance||0)))throw Error('Amount exceeds the outstanding balance.');
-    pending={digest,id:db.ref().push().key};
-    localStorage.setItem(key,JSON.stringify(pending));
+    chosen={digest,id:db.ref().push().key};
   }
-  if(!/^[A-Za-z0-9_-]+$/.test(pending.id||''))throw Error('Unrecognized payment recovery record.');
-  form._feeKey=key;form._feeRequest={...details,id:pending.id};
+  if(!server||server.id!==chosen.id){
+    const record={...chosen,createdAt:firebase.database.ServerValue.TIMESTAMP};
+    const tx=await pointer.transaction(v=>(v?.id||null)===(server?.id||null)?record:undefined,undefined,false);
+    if(!tx.committed||tx.snapshot.val()?.id!==chosen.id)throw Error('Another device changed this collection. Review the latest receipt and retry.');
+  }
+  localStorage.setItem(key,JSON.stringify(chosen));
+  form._feeKey=key;form._feeRequest={...details,id:chosen.id};
   return form._feeRequest;
 }
 function clearConfirmedFee(form,request) {
-  // Clear only the precise attempt that received a confirmed receipt.
   try{
     const key=form._feeKey;
     if(key&&JSON.parse(localStorage.getItem(key))?.id===request.id)localStorage.removeItem(key);

@@ -60,7 +60,27 @@ async function run() {
     assert.equal((await student()).feeBalance,50);assert.equal((await student()).totalPaid,50);
     await post(acct,'a',{id:'waiver',type:'WAIVER',amountPaise:1000});
     assert.equal((await student()).feeBalance,40);assert.equal((await student()).totalPaid,50);
-    assert.equal(Object.keys((await owner.ref(path+'/payments/s').get()).val()).length,5);
+    const booked=(await owner.ref(path+'/payments/s').get()).val();
+    assert.equal(Object.keys(booked).length,5);
+    assert.equal(new Set(Object.values(booked).map(p=>p.receiptNo)).size,5);
+    for(const payment of Object.values(booked)){
+      const audit=(await owner.ref(path+'/auditLogs/'+payment.auditId).get()).val();
+      assert.equal(audit.details.paymentId,payment.id);
+      assert.equal(audit.details.amountPaise,payment.amountPaise);
+      assert.equal((await owner.ref(path+'/receiptNumbers/'+payment.receiptNo).get()).val().paymentId,payment.id);
+    }
+    const sequenceBefore=(await owner.ref(path+'/receiptCounter').get()).val();
+    await assert.rejects(post(acct,'a',req('invalid_excess',1000)));
+    assert.equal((await owner.ref(path+'/receiptCounter').get()).val(),sequenceBefore);
+    const recover=acct.ref(path+'/feeRecovery/a/s');
+    await recover.set({id:'cancelled_fee',digest:'a'.repeat(64),createdAt:Date.now()});
+    await assertFails(recover.set({id:'replacement',digest:'b'.repeat(64),createdAt:Date.now()}));
+    await assertFails(teacherClient.ref(path+'/feeRecovery/a/s').once('value'));
+    await acct.ref(path+'/feeCancellations/s/cancelled_fee').set({actorUid:'a',recordedAt:Date.now(),reason:'NO_CASH_RETAINED'});
+    await assert.rejects(post(acct,'a',req('cancelled_fee',1)),/cancelled/);
+    assert.equal((await owner.ref(path+'/receiptCounter').get()).val(),sequenceBefore);
+    await recover.set({id:'replacement',digest:'b'.repeat(64),createdAt:Date.now()});
+    await assertFails(acct.ref(path+'/feeCancellations/s/one').set({actorUid:'a',recordedAt:Date.now(),reason:'NO_CASH_RETAINED'}));
     await env.withSecurityRulesDisabled(async operator => {
       await operator.database().ref(path+'/payments/s/legacy').set({type:'PAYMENT',amountPaise:250,receiptNo:'old'});
     });
@@ -243,7 +263,7 @@ async function run() {
     const entitlement=path+'/licenseExpiresAt';
     const counter=acct.ref(path+'/receiptCounter');
     const validCounter=(await owner.ref(path+'/receiptCounter').get()).val()+1;
-    await counter.set(validCounter);
+    await assertFails(counter.set(validCounter));
     await admin.ref(path+'/marks').once('value');
     await assertFails(admin.ref(entitlement).set(Date.now()+86400000));
     await assertFails(env.authenticatedContext('b').database().ref(entitlement).once('value'));

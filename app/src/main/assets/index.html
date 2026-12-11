@@ -4852,7 +4852,6 @@
           if(state.schoolId!==schoolId||state.user?.uid!==actor)return;
           const receiptNo=await postSchoolFee(db,schoolId,stuKey,request,actor,todayIST());
           clearConfirmedFee(e.target,request);
-          await writeAudit(entryType === 'WAIVER' ? 'RECORD_WAIVER' : 'RECORD_PAYMENT', stuKey, { receiptNo, rupees, payMode, payCat });
           closeModal('modalPay'); showToast(`${entryType === 'WAIVER' ? 'Waiver' : 'Receipt'} ${receiptNo} recorded!`);
         } catch (err) { showToast(err.message, 'error'); } finally { btn.disabled = false; }
       });
@@ -4928,7 +4927,6 @@
           const request = { id: 'rev_' + originalId, originalId, type: 'REVERSAL', receiptNo: 'REV-' + origRcp,
             amountPaise: paise, notes: `Reversal of ${origRcp}: ${reason}` };
           await postSchoolFee(db, state.schoolId, stuKey, request, state.user.uid, todayIST());
-          await writeAudit('VOID_RECEIPT', stuKey, { origRcp, rupees, reason });
           closeModal('modalVoid');
           showToast(`Reversed ${origRcp} and updated the student balance.`);
         } catch (err) { showToast(err.message, 'error'); }
