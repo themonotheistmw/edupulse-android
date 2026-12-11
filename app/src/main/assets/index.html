@@ -794,7 +794,7 @@
     function scheduleSchoolRender(){
       if(schoolRenderTimer!==null)return;
       const actor=state.user?.uid,school=state.schoolId;
-      schoolRenderTimer=setTimeout(()=>{schoolRenderTimer=null;if(state.user?.uid===actor&&state.schoolId===school&&actor)renderApp();},16);
+      schoolRenderTimer=setTimeout(()=>{schoolRenderTimer=null;if(state.user?.uid===actor&&state.schoolId===school&&actor)renderApp();},80);
     }
     let schoolSubscriptionEpoch=0;
     const schoolReadErrors=new Set();
@@ -887,7 +887,7 @@
             location.reload();
           } else if (state.displayName !== (next.displayName || '')) {
             state.displayName = next.displayName || '';
-            renderApp();
+            scheduleSchoolRender();
           }
         }, accessChanged));
       }
@@ -942,14 +942,14 @@
         state.school.holidays = snap.val() || {};
         if (state.connected) setSyncPill('connected');
         renderHolidayModalList();
-        renderApp();
+        scheduleSchoolRender();
       }));
 
       if (state.role === 'parent') {
         const sid = state.studentId;
         const slots = ref(db,base + '/ptmSlots');
         let className, stopOpenSlots, open = {}, booked = {};
-        const displaySlots = () => { state.school.ptmSlots = { ...open,...booked }; renderApp(); };
+        const displaySlots = () => { state.school.ptmSlots = { ...open,...booked }; scheduleSchoolRender(); };
         state.unsubs.push(watch(slots.orderByChild('bookedByStudentId').equalTo(sid), snap => {
           booked = snap.val() || {}; displaySlots();
         }));
@@ -978,39 +978,39 @@
             if (subscribedRoute) stopRoute = watch(ref(db, base + '/transport/' + subscribedRoute), route => {
               if (routeId !== subscribedRoute) return;
               state.school.transport = route.exists() ? { [subscribedRoute]: route.val() } : {};
-              renderApp();
+              scheduleSchoolRender();
             });
           }
           if (state.connected) setSyncPill('connected');
-          renderApp();
+          scheduleSchoolRender();
         }));
         state.unsubs.push(watch(ref(db, `${base}/attendanceByStudent/${sid}`), (snap) => {
           state.school.attendanceByStudent = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleSchoolRender();
         }));
         state.unsubs.push(watch(ref(db, `${base}/homeworkDone/${sid}`), (snap) => {
           state.school.homeworkDone = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleSchoolRender();
         }));
         state.unsubs.push(watch(ref(db, `${base}/marks/${sid}`), (snap) => {
           state.school.marks = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleSchoolRender();
         }));
         state.unsubs.push(watch(ref(db, `${base}/payments/${sid}`), (snap) => {
           state.school.payments = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleSchoolRender();
         }));
         state.unsubs.push(watch(ref(db, `${base}/studentNotices/${sid}`), (snap) => {
           state.school.studentNotices = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleSchoolRender();
         }));
         state.unsubs.push(watch(ref(db, `${base}/parentMessages/${sid}`), (snap) => {
           state.school.parentMessages = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleSchoolRender();
         }));
         state.unsubs.push(watch(ref(db, `${base}/studentLeaves/${sid}`), (snap) => {
           state.school.studentLeaves = { [sid]: snap.val() || {} };
-          renderApp();
+          scheduleSchoolRender();
         }));
         bind('timetable', 'timetable');
         bind('examDatesheet', 'examDatesheet');
@@ -1023,13 +1023,13 @@
             if(stopRoster)stopRoster();
             state.school.students={};
             if(snap.val()!==true){
-              renderApp();
+              scheduleSchoolRender();
               showToast('The restricted class roster needs Founder migration before teachers can access student records.','error');
               return;
             }
             stopRoster=watch(ref(db,base+'/teacherRoster'), roster => {
               state.school.students=roster.val()||{};
-              renderApp();
+              scheduleSchoolRender();
             },()=>showToast('Unable to load the class roster. Contact the school administrator.','error'));
           }));
         } else {
@@ -3059,7 +3059,23 @@
       });
     }
 
+    // Bound expensive workbook construction on budget phones. No records are
+    // silently omitted; large datasets need a separate segmented export.
+    function workbookWithinBudget(school){
+      let rows=0,chars=0;
+      const stack=[school.students||{},school.payments||{},school.timetable||{},school.staffCheckins||{},school.attendance||{}];
+      while(stack.length){
+        const value=stack.pop();
+        if(value&&typeof value==='object'){
+          for(const key of Object.keys(value)){if(++rows>180000)return false;chars+=key.length;stack.push(value[key]);}
+        }else if(typeof value==='string'){chars+=value.length;}
+        if(chars>4000000||stack.length>180000)return false;
+      }
+      return true;
+    }
+
     function buildWorkbookBase64(schoolObj, schoolCode) {
+      if(!workbookWithinBudget(schoolObj)){showToast('This dataset is too large for a safe mobile workbook export. Use the Founder backup for the complete records.','error');return null;}
       if (typeof XLSX === 'undefined') { showToast('Excel library not loaded (needs internet once).', 'error'); return null; }
       const wb = XLSX.utils.book_new();
       const students = toArr(schoolObj.students);
@@ -3143,13 +3159,15 @@
     }
 
     function exportSchoolExcel() {
-      const b64 = buildWorkbookBase64(state.school, state.schoolId);
-      if (!b64) return;
+      let b64;
+      try{b64=buildWorkbookBase64(state.school,state.schoolId);}catch(err){showToast('Workbook creation failed. No file was saved. '+err.message,'error');return;}
+      if(!b64)return;
+      if(b64.length>13981016){showToast('Workbook exceeds the Android 10 MB file limit. Use a backup instead.','error');return;}
       const fname = `EduPulse_${state.schoolId}_Report_${todayIST()}.xlsx`;
       const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
       if (window.AndroidBridge?.saveFile) {
         window.AndroidBridge.saveFile(fname, b64, mime, true);
-        showToast(`Saved ${fname} to Downloads!`);
+        showToast('Export requested. Android will confirm whether the file was saved.','info');
         return;
       }
       const a = document.createElement('a');
@@ -3392,6 +3410,9 @@
         return clsOk && filOk;
       });
       const totalDue = students.reduce((a, s) => a + (Number(s.feeBalance) || 0), 0);
+      const pageSize=50,pageCount=Math.max(1,Math.ceil(students.length/pageSize));
+      state.feePage=Math.max(0,Math.min(state.feePage||0,pageCount-1));
+      const page=students.slice(state.feePage*pageSize,(state.feePage+1)*pageSize);
 
       main.innerHTML = `
         <div class="space-y-3">
@@ -3416,7 +3437,7 @@
             </div>
           </div>
 
-          ${students.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No fee records match this filter.</p>` : students.map((s) => {
+          ${students.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No fee records match this filter.</p>` : page.map((s) => {
             const bal = Number(s.feeBalance) || 0;
             const receipts = toArr(state.school.payments?.[s._key]);
             return `
@@ -3435,8 +3456,11 @@
           }).join('')}
         </div>
       `;
-      main.querySelectorAll('[data-ff]').forEach((b) => b.addEventListener('click', () => { state.feeFilter = b.dataset.ff; renderFees(main); }));
-      document.getElementById('selFeeClass')?.addEventListener('change', (e) => { state.feeClass = e.target.value; renderFees(main); });
+      main.insertAdjacentHTML('beforeend',`<div class="flex flex-wrap justify-between items-center gap-2 p-2"><button type="button" id="feePrev" class="oxford-btn rounded p-2" ${state.feePage===0?'disabled':''}>Previous</button><span>${students.length} students · Page ${state.feePage+1} of ${pageCount}</span><button type="button" id="feeNext" class="oxford-btn rounded p-2" ${state.feePage+1===pageCount?'disabled':''}>Next</button></div>`);
+      document.getElementById('feePrev').onclick=()=>{state.feePage--;renderFees(main);};
+      document.getElementById('feeNext').onclick=()=>{state.feePage++;renderFees(main);};
+      main.querySelectorAll('[data-ff]').forEach((b) => b.addEventListener('click', () => { state.feePage=0;state.feeFilter = b.dataset.ff; renderFees(main); }));
+      document.getElementById('selFeeClass')?.addEventListener('change', (e) => { state.feePage=0;state.feeClass = e.target.value; renderFees(main); });
       document.getElementById('btnOpenBulkFee')?.addEventListener('click', () => openModal('modalBulkFee'));
       document.getElementById('btnOpenBillMonth')?.addEventListener('click', () => {
         document.getElementById('billMonthInput').value = todayIST().slice(0, 7);

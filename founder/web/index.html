@@ -638,7 +638,15 @@
     }
 
     // ===================== REAL-TIME SUBSCRIPTIONS =====================
+    let founderRenderTimer=null,founderListenerEpoch=0;
+    function scheduleFounderRender(){
+      if(founderRenderTimer!==null)return;
+      const epoch=founderListenerEpoch,uid=state.user?.uid;
+      founderRenderTimer=setTimeout(()=>{founderRenderTimer=null;if(uid&&uid===state.user?.uid&&epoch===founderListenerEpoch&&!preserveSessionReview())renderActiveView();},100);
+    }
     function clearListeners() {
+      founderListenerEpoch++;
+      clearTimeout(founderRenderTimer);founderRenderTimer=null;
       state.unsubs.forEach((fn) => { try { fn(); } catch {} });
       state.unsubs = [];
     }
@@ -650,40 +658,43 @@
     }
     function startRealtimeListeners() {
       clearListeners();
+      const epoch=founderListenerEpoch,uid=state.user?.uid;
+      const current=()=>epoch===founderListenerEpoch&&uid===state.user?.uid;
+      const watch=(source,callback,error)=>onValue(source,snap=>{if(current())callback(snap);},err=>{if(current()){if(error)error(err);else showSyncError('School synchronization interrupted. Reconnect to review.');}});
 
-      const u1 = onValue(ref(db, '.info/connected'), (snap) => {
+      const u1 = watch(ref(db, '.info/connected'), (snap) => {
         state.connected = Boolean(snap.val());
         setSyncState(state.connected ? 'connected' : 'offline');
       });
 
-      const u2 = onValue(ref(db, 'schools_platform_v1/schools'), (snap) => {
+      const u2 = watch(ref(db, 'schools_platform_v1/schools'), (snap) => {
         state.schools = snap.val() || {};
         const codes = Object.keys(state.schools);
         if (!state.selectedSchoolCode || !state.schools[state.selectedSchoolCode]) {
           state.selectedSchoolCode = codes[0] || '';
         }
         if (state.connected) setSyncState('connected');
-        if(!preserveSessionReview())renderActiveView();
+        if(!preserveSessionReview())scheduleFounderRender();
       }, (err) => {
         showSyncError(`Schools sync error: ${err.message}`);
       });
 
-      const u3 = onValue(ref(db, 'user_roles'), (snap) => {
+      const u3 = watch(ref(db, 'user_roles'), (snap) => {
         state.userRoles = snap.val() || {};
         if (state.connected) setSyncState('connected');
-        if (state.activeTab === 'roles' && !state.isBulkGenerating) renderActiveView();
+        if (state.activeTab === 'roles' && !state.isBulkGenerating) scheduleFounderRender();
       }, (err) => {
         showSyncError(`Roles sync error: ${err.message}`);
       });
 
-      const u4 = onValue(ref(db, 'schools_platform_v1/appConfig'), (snap) => {
+      const u4 = watch(ref(db, 'schools_platform_v1/appConfig'), (snap) => {
         state.appConfig = snap.val() || { minAppVersion: '3.2.0' };
-        if (state.activeTab === 'backups' && !preserveSessionReview()) renderActiveView();
+        if (state.activeTab === 'backups' && !preserveSessionReview()) scheduleFounderRender();
       });
 
-      const u5 = onValue(ref(db, '.info/serverTimeOffset'), snap => {
+      const u5 = watch(ref(db, '.info/serverTimeOffset'), snap => {
         licenseServerOffset = Number.isFinite(snap.val()) ? snap.val() : 0;
-        if (state.activeTab === 'schools' || state.activeTab === 'overview') renderActiveView();
+        if (state.activeTab === 'schools' || state.activeTab === 'overview') scheduleFounderRender();
       });
       state.unsubs.push(u1, u2, u3, u4, u5);
     }
@@ -1013,7 +1024,23 @@
       }));
     }
 
+    // Bound expensive workbook construction on budget phones. No records are
+    // silently omitted; large datasets need a separate segmented export.
+    function workbookWithinBudget(school){
+      let rows=0,chars=0;
+      const stack=[school.students||{},school.payments||{},school.timetable||{},school.staffCheckins||{},school.attendance||{}];
+      while(stack.length){
+        const value=stack.pop();
+        if(value&&typeof value==='object'){
+          for(const key of Object.keys(value)){if(++rows>180000)return false;chars+=key.length;stack.push(value[key]);}
+        }else if(typeof value==='string'){chars+=value.length;}
+        if(chars>4000000||stack.length>180000)return false;
+      }
+      return true;
+    }
+
     function exportFounderSchoolExcel(sc, code) {
+      if(!workbookWithinBudget(sc)){showToast('This dataset is too large for a safe mobile workbook export. Use a complete JSON backup instead.','error');return;}
       if (typeof XLSX === 'undefined') { showToast('Excel library not loaded.', 'error'); return; }
       const wb = XLSX.utils.book_new();
       const students = toArray(sc.students);
@@ -1077,7 +1104,7 @@
       wsAtt['!cols'] = [{ wch: 20 }, { wch: 14 }, { wch: 24 }, { wch: 28 }, { wch: 14 }];
       XLSX.utils.book_append_sheet(wb, wsAtt, 'Attendance & Check-Ins');
 
-      XLSX.writeFile(wb, `EduPulse_${code}_Master_Report_${todayIST()}.xlsx`);
+      try{XLSX.writeFile(wb, `EduPulse_${code}_Master_Report_${todayIST()}.xlsx`);}catch(err){showToast('Workbook export failed. No confirmed file. '+err.message,'error');}
       showToast(`Exported ${code} Excel workbook!`);
     }
 
@@ -1159,6 +1186,10 @@
         const qOk = !q || (s.name || '').toLowerCase().includes(q) || String(s.admNo || '').toLowerCase().includes(q) || (s.guardian || '').toLowerCase().includes(q);
         return clsOk && qOk;
       });
+      const pageSize=50,pageCount=Math.max(1,Math.ceil(filtered.length/pageSize));
+      if(state.studentPageSchool!==code){state.studentPageSchool=code;state.studentPage=0;}
+      state.studentPage=Math.max(0,Math.min(state.studentPage||0,pageCount-1));
+      const page=filtered.slice(state.studentPage*pageSize,(state.studentPage+1)*pageSize);
 
       body.innerHTML = `
         <div class="space-y-4">
@@ -1187,7 +1218,7 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                  ${filtered.length === 0 ? `<tr><td colspan="6" class="py-8 text-center text-slate-400">No students found.</td></tr>` : filtered.map((s) => `
+                  ${filtered.length === 0 ? `<tr><td colspan="6" class="py-8 text-center text-slate-400">No students found.</td></tr>` : page.map((s) => `
                     <tr>
                       <td class="py-3 px-4 font-mono text-xs font-bold ${!s.admNo ? 'text-rose-600' : 'text-emerald-600'}">${esc(s.admNo || 'MISSING')}</td>
                       <td class="py-3 px-4 font-semibold">${esc(s.name)}</td>
@@ -1211,15 +1242,18 @@
         </div>
       `;
 
+      body.insertAdjacentHTML('beforeend',`<div class="flex flex-wrap items-center justify-between gap-2 p-2"><button type="button" id="founderStuPrev" class="oxford-btn rounded p-2" ${state.studentPage===0?'disabled':''}>Previous</button><span>${filtered.length} students · Page ${state.studentPage+1} of ${pageCount}</span><button type="button" id="founderStuNext" class="oxford-btn rounded p-2" ${state.studentPage+1===pageCount?'disabled':''}>Next</button></div>`);
+      document.getElementById('founderStuPrev').onclick=()=>{state.studentPage--;renderInspectorStudents(body,code,sc,students);};
+      document.getElementById('founderStuNext').onclick=()=>{state.studentPage++;renderInspectorStudents(body,code,sc,students);};
       document.getElementById('stuSearchInput')?.addEventListener('input', (e) => {
-        state.studentSearch = e.target.value;
+        state.studentPage=0;state.studentSearch = e.target.value;
         renderInspectorStudents(body, code, sc, students);
         const el = document.getElementById('stuSearchInput');
         if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
       });
 
       document.getElementById('stuClsFilter')?.addEventListener('change', (e) => {
-        state.studentClassFilter = e.target.value;
+        state.studentPage=0;state.studentClassFilter = e.target.value;
         renderInspectorStudents(body, code, sc, students);
       });
 

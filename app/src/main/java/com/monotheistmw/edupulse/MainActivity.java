@@ -104,6 +104,8 @@ public class MainActivity extends Activity {
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
     private long lastBackPressTime = 0L;
+    private long lastRendererExit = -1L;
+    private int consecutiveRendererExits = 0;
     private OnBackInvokedCallback backCallback;
 
     @Override
@@ -205,8 +207,37 @@ public class MainActivity extends Activity {
                     view.destroy();
                 }
                 webView = null;
-                Toast.makeText(MainActivity.this, "Recovering screen...", Toast.LENGTH_SHORT).show();
-                initWebView();
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                    filePathCallback = null;
+                }
+                if (pendingGeoCallback != null) {
+                    pendingGeoCallback.invoke(pendingGeoOrigin, false, false);
+                    pendingGeoCallback = null;
+                    pendingGeoOrigin = null;
+                }
+                long now = android.os.SystemClock.elapsedRealtime();
+                consecutiveRendererExits = lastRendererExit >= 0 && now - lastRendererExit < 60000L
+                        ? consecutiveRendererExits + 1 : 1;
+                lastRendererExit = now;
+                if (isFinishing() || isDestroyed()) return true;
+                if (consecutiveRendererExits >= 3) {
+                    android.widget.Button retry = new android.widget.Button(MainActivity.this);
+                    retry.setText("Screen stopped repeatedly. Tap to reopen EduPulse.");
+                    rootContainer.addView(retry, new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                            android.view.Gravity.CENTER));
+                    retry.setOnClickListener(v -> {
+                        rootContainer.removeView(retry);
+                        consecutiveRendererExits = 0;
+                        if (!isFinishing() && !isDestroyed()) initWebView();
+                    });
+                } else {
+                    Toast.makeText(MainActivity.this, "Recovering screen...", Toast.LENGTH_SHORT).show();
+                    rootContainer.postDelayed(() -> {
+                        if (webView == null && !isFinishing() && !isDestroyed()) initWebView();
+                    }, 500L);
+                }
                 return true;
             }
         });
