@@ -11,6 +11,7 @@ const {onValueWritten} = require('firebase-functions/v2/database');
 const {syncTeacherRoster} = require('./teacher-roster.cjs');
 const {beginInstallation,finishInstallation} = require('./installation-license.cjs');
 const {migrateSchool} = require('./school-migration.cjs');
+const {restoreMissingSchool} = require('./school-restore.cjs');
 const localTest = process.env.GCLOUD_PROJECT === 'demo-edupulse' &&
   process.env.FIREBASE_DATABASE_EMULATOR_HOST === '127.0.0.1:9000' &&
   process.env.FIREBASE_AUTH_EMULATOR_HOST === '127.0.0.1:9099';
@@ -108,5 +109,15 @@ exports.recoverSchoolAdminDeletion=onRequest({region:'asia-south1',cors:true,tim
  const authorization=/^Bearer (\S+)$/.exec(req.get('authorization')||'');
  if(!authorization)return res.sendStatus(401);
  try{await recoverSchoolAdminDeletion({auth:getAuth(),db:getDatabase(),token:authorization[1],requestId:req.body?.requestId});res.sendStatus(204);}
+ catch(err){res.sendStatus(Number.isInteger(err.status)?err.status:503);}
+});
+
+exports.restoreMissingSchool=onRequest({region:'asia-south1',cors:true,timeoutSeconds:60,maxInstances:1},async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ if(req.method!=='POST')return res.sendStatus(405);
+ const authorization=/^Bearer (\S+)$/.exec(req.get('authorization')||'');
+ if(!authorization)return res.sendStatus(401);
+ if(process.env.EDUPULSE_RESTORE_VERIFIED!=='true')return res.sendStatus(503);
+ try{res.json(await restoreMissingSchool({auth:getAuth(),db:getDatabase(),token:authorization[1],body:req.body}));}
  catch(err){res.sendStatus(Number.isInteger(err.status)?err.status:503);}
 });

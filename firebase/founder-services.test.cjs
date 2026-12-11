@@ -74,3 +74,30 @@ test('Founder explicitly recovers a reserved deletion after Auth completed but c
  await recoverSchoolAdminDeletion({...x,token:'fixture',requestId:'request1'});
  assert.equal(x.deleted(),1);
 });
+
+test('missing school restore is Founder-only, paused, atomic and cannot overwrite',async()=>{
+ const {restoreMissingSchool}=require('./account-service/school-restore.cjs');
+ const x=fixture(),backup={formatVersion:1,schoolCode:'B',exportedAt:new Date(x.clock()).toISOString(),school:{name:'Recovered',status:'Active',receiptCounter:110,students:{s:{name:'Pupil',className:'8th',feeBalance:25}},licensedInstallations:{device:{enabled:true}},auditLogs:{old:{action:'OLD'}}}};
+ const body={backup};
+ x.setCaller({uid:'teacher',auth_time:Math.floor(x.clock()/1000)});
+ await assert.rejects(restoreMissingSchool({...x,token:'fixture',body}),{status:403});
+ x.setCaller({uid:'owner',auth_time:Math.floor(x.clock()/1000)});
+ x.set('user_roles/orphan',{schoolId:'B',role:'admin'});
+ await assert.rejects(restoreMissingSchool({...x,token:'fixture',body}),{status:409});
+ x.set('user_roles/orphan',null);
+ await restoreMissingSchool({...x,token:'fixture',body});
+ const b=x.get('schools_platform_v1/schools/B');
+ assert.equal(b.status,'Paused');assert.equal(b.installationEnforced,true);assert.equal(b.installationEnrollmentOpen,false);assert.equal(b.licensedInstallations,undefined);assert.equal(b.students.s.feeBalance,25);assert.equal(b.teacherRoster.s.feeBalance,undefined);assert.equal(b.auditLogs.old.action,'OLD');
+ await assert.rejects(restoreMissingSchool({...x,token:'fixture',body}),{status:409});
+ assert.deepEqual(x.get('schools_platform_v1/schools/B'),b);
+});
+test('encrypted backup round trip and invalid password or modified ciphertext rejection',async()=>{
+ const {encryptSchoolBackup,decryptSchoolBackup}=require('../founder/web/school-export.js');
+ const backup={formatVersion:1,schoolCode:'A',school:{name:'Fixture'}},phrase='fixture-passphrase-123';
+ const e=await encryptSchoolBackup(backup,phrase);
+ assert.equal(JSON.stringify(e).includes('Fixture'),false);
+ assert.deepEqual(await decryptSchoolBackup(e,phrase),backup);
+ await assert.rejects(decryptSchoolBackup(e,'incorrect-passphrase'),/Wrong passphrase/);
+ const bytes=Buffer.from(e.ciphertext,'base64');bytes[0]^=1;
+ await assert.rejects(decryptSchoolBackup({...e,ciphertext:bytes.toString('base64')},phrase),/damaged backup/);
+});
