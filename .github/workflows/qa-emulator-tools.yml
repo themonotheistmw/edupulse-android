@@ -15,12 +15,11 @@ jobs:
       matrix:
         api: [34, 36]
     steps:
-      - name: Install Android SDK test tools under existing SDK licenses
+      - name: Check installed Android test tools
         shell: bash
         run: |
           set -euo pipefail
           sdk="$HOME/Android/Sdk"
-          "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" 'emulator' 'system-images;android-34;default;x86_64' 'system-images;android-36;google_apis;x86_64' </dev/null
           test -x "$sdk/emulator/emulator"
           test -s "$sdk/system-images/android-34/default/x86_64/system.img"
           test -s "$sdk/system-images/android-36/google_apis/x86_64/system.img"
@@ -44,22 +43,31 @@ jobs:
           tag=default
           if [[ "$API" == 36 ]]; then tag=google_apis; fi
           avdmanager create avd -n edupulse -k "system-images;android-$API;$tag;x86_64" <<<no
+          config="$ANDROID_AVD_HOME/edupulse.avd/config.ini"
+          sed -i '/^hw.lcd.\(width\|height\|density\) *=/d' "$config"
+          printf '%s\n' 'hw.lcd.width=480' 'hw.lcd.height=800' 'hw.lcd.density=160' >> "$config"
+          aapt=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          test -x "$aapt"
+          free -h
           port=5582
           if ss -ltnH | awk '{print $4}' | grep -Eq ":(5582|5583)$"; then exit 1; fi
           emulator -avd edupulse -port "$port" -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -memory 1536 > "$ANDROID_AVD_HOME/emulator.log" 2>&1 &
           emulator_pid=$!
-          trap 'kill "$emulator_pid" 2>/dev/null || true; wait "$emulator_pid" || true; rm -rf -- "$ANDROID_AVD_HOME"' EXIT
+          trap 'tail -30 "$ANDROID_AVD_HOME/emulator.log"; free -h; kill "$emulator_pid" 2>/dev/null || true; wait "$emulator_pid" || true; rm -rf -- "$ANDROID_AVD_HOME"' EXIT
           export ANDROID_SERIAL="emulator-$port"
-          timeout 600 bash -c 'until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do sleep 5; done'
+          timeout 1200 bash -c 'until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do sleep 5; done'
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$API"
           adb shell input keyevent 82
           for edition in School Founder; do
             apk=$(find "$RUNNER_TEMP/edupulse-apks-$GITHUB_RUN_ID" -name "EduPulse-$edition-3.2.14-debug.apk" -print -quit)
             test -f "$apk"
-            pkg=$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "$apk")
+            pkg=$("$aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+            test -n "$pkg"
+            echo "Testing $edition on API $API"
             adb install "$apk"
             component=$(adb shell cmd package resolve-activity --brief "$pkg" | tail -1 | tr -d '\r')
-            adb shell am start -W -n "$component" | grep -F 'Status: ok'
+            adb shell am start -W -n "$component" | tee "$ANDROID_AVD_HOME/launch.log"
+            grep -F 'Status: ok' "$ANDROID_AVD_HOME/launch.log"
             sleep 8
             adb shell pidof "$pkg"
             adb shell am force-stop "$pkg"
