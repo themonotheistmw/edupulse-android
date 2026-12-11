@@ -874,7 +874,7 @@
                              <p class="text-xs">${s.installationEnforced?'Enforced':s.installationEnrollmentOpen?'Enrollment open':'Legacy access'}</p>
                              <div class="flex flex-wrap gap-1">
                                <button type="button" data-enrollment-sc="${esc(s.code)}" class="p-2 rounded-lg oxford-btn">${s.installationEnrollmentOpen?'Close enrollment':'Open enrollment'}</button>
-                               <button type="button" data-enforce-sc="${esc(s.code)}" class="p-2 rounded-lg oxford-btn">${s.installationEnforced?'Disable enforcement':'Enforce approvals'}</button>
+                               ${s.installationEnforced===true?'<span class="text-xs font-semibold">Approval required</span>':`<button type="button" data-enforce-sc="${esc(s.code)}" class="p-2 rounded-lg oxford-btn">Enforce approvals</button>`}
                              </div>
                              ${Object.entries(s.pendingInstallations||{}).map(([id,d])=>`<div class="py-1 text-xs break-all">Pending ${esc(id.slice(0,12))} <button data-approve-device="${esc(id)}" data-device-school="${esc(s.code)}" class="p-2 oxford-btn rounded-lg">Approve</button></div>`).join('')}
                              ${Object.entries(s.licensedInstallations||{}).map(([id,d])=>`<div class="py-1 text-xs break-all">${esc(id.slice(0,12))} · ${d.enabled?'Approved':'Revoked'} · ${esc(new Date(d.expiresAt).toLocaleDateString('en-IN'))} <button data-approve-device="${esc(id)}" data-device-school="${esc(s.code)}" class="p-2 oxford-btn rounded-lg">Renew</button> <button data-revoke-device="${esc(id)}" data-device-school="${esc(s.code)}" class="p-2 border rounded-lg">Revoke</button></div>`).join('')}
@@ -906,7 +906,7 @@
           const schoolRef = ref(db, 'schools_platform_v1/schools/' + code);
           const licenseChangeId = push(schoolRef.child('auditLogs')).key;
           const created = await runTransaction(schoolRef, current => current === null && sameSession() ? {
-            code, name, meta, status: 'Active', schemaVersion: 2, moneySchemaVersion: 2, teacherRosterEnabled: true, receiptCounter: 100, licenseExpiresAt, licenseChangeId, createdAt: serverTimestamp(),
+            code, name, meta, status: 'Active', schemaVersion: 2, moneySchemaVersion: 2, teacherRosterEnabled: true, installationEnforced: true, installationEnrollmentOpen: true, receiptCounter: 100, licenseExpiresAt, licenseChangeId, createdAt: serverTimestamp(),
             auditLogs: {[licenseChangeId]: {actorUid:state.user.uid, role:'founder', action:'SET_SCHOOL_LICENSE', target:code,
               details:{licenseExpiresAt,days}, recordedAt:serverTimestamp()}}
           } : undefined);
@@ -969,9 +969,10 @@
           if(b.dataset.enrollmentSc){
             patch.installationEnrollmentOpen=current.installationEnrollmentOpen!==true;action='SET_INSTALLATION_ENROLLMENT';details.enabled=patch.installationEnrollmentOpen;
           }else if(b.dataset.enforceSc){
-            const enabled=current.installationEnforced!==true;
+            if(current.installationEnforced===true)throw Error('Installation enforcement cannot be disabled. Renew or approve a device instead.');
+            const enabled=true;
             if(enabled&&!Object.values(current.licensedInstallations||{}).some(d=>d.enabled===true&&d.expiresAt>now))throw Error('Approve at least one installation before enforcement.');
-            if(!window.confirm(enabled?'Require approved installations for all School users? Unapproved devices will need approval.':'Disable device enforcement and return to school-level access?'))return;
+            if(!window.confirm('Require approved installations for all School users? Unapproved devices will need approval.'))return;
             patch.installationEnforced=enabled;action='SET_INSTALLATION_ENFORCEMENT';details.enabled=enabled;
           }else{
             const id=b.dataset.approveDevice||b.dataset.revokeDevice;

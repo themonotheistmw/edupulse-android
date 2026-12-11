@@ -23,13 +23,14 @@ async function context(auth,db,token,schoolId,clock){
  if(role.val()?.schoolId!==schoolId||!['admin','teacher','accountant','parent'].includes(role.val()?.role)||
     status.val()!=='Active'||(expiry.val()!=null&&(!Number.isFinite(expiry.val())||expiry.val()<=clock()))||
     (enforced.val()!==true&&enrollment.val()!==true))throw fail(403);
- return {caller,schoolRef};
+ return {caller,schoolRef,enrollmentOpen:enrollment.val()===true};
 }
 async function beginInstallation({auth,db,token,schoolId,publicKey,clock=Date.now}){
- const {caller,schoolRef}=await context(auth,db,token,schoolId,clock);
+ const {caller,schoolRef,enrollmentOpen}=await context(auth,db,token,schoolId,clock);
  const k=installationKey(publicKey);
  const registration=(await schoolRef.child('licensedInstallations').child(k.id).get()).val();
  if(!approved(registration,clock())||registration.publicKey!==k.encoded){
+   if(!enrollmentOpen)throw fail(403);
    const request=schoolRef.child('pendingInstallations').child(k.id);
    const current=(await request.get()).val();
    if(!current){
@@ -62,6 +63,8 @@ async function finishInstallation({auth,db,token,schoolId,publicKey,challenge,si
    return {consumedBy:attempt,expiresAt:c.expiresAt};
  },undefined,false);
  if(!consumed.committed||consumed.snapshot?.val()?.consumedBy!==attempt)throw fail(409);
+ // Recheck authoritative role, school status and entitlement after challenge consumption.
+ await context(auth,db,token,schoolId,clock);
  const registration=(await schoolRef.child('licensedInstallations').child(k.id).get()).val();
  if(!approved(registration,clock())||registration.publicKey!==k.encoded)throw fail(403);
  // Extra claims belong to this custom-token session, not global user claims.
@@ -70,7 +73,9 @@ async function finishInstallation({auth,db,token,schoolId,publicKey,challenge,si
 }
 async function installationAllowed(db,caller,schoolId,clock=Date.now){
  const school='schools_platform_v1/schools/'+schoolId;
- if((await db.ref(school+'/installationEnforced').get()).val()!==true)return true;
+ const [status,expiry,enforced]=await Promise.all(['status','licenseExpiresAt','installationEnforced'].map(k=>db.ref(school+'/'+k).get()));
+ if(status.val()!=='Active'||(expiry.val()!=null&&(!Number.isFinite(expiry.val())||expiry.val()<=clock())))return false;
+ if(enforced.val()!==true)return true;
  const id=caller.edupulseInstallationId;
  if(typeof id!=='string'||!(/^[a-f0-9]{64}$/.test(id))||caller.edupulseInstallationSchool!==schoolId)return false;
  return approved((await db.ref(school+'/licensedInstallations/'+id).get()).val(),clock());

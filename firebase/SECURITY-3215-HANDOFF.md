@@ -1,0 +1,5 @@
+# Security repair staging — not a release
+Source: signed 3.2.14 candidate f36bae68b930aa0276ef869cad4de935a6b83d02.
+Require an explicitly Active school for ordinary data access, new schools start with device approval mandatory and enrollment open, enforcement cannot be removed after activation, closed enrollment denies unknown devices, and teachers cannot read full student records even in legacy mode. Founder retains management access and users retain their own entitlement metadata for login and revocation UI.
+Legacy schools must migrate their restricted roster and approve devices before enforcing. Do not enable enforcement in legacy schools without an approved device; do not deploy the rules before migrating and testing roster availability. The legacy no-expiry/no-enforcement state is retained only for existing schools to avoid locking out current users; inventory and migrate it before distribution.
+The account service and APKs must be staged together; test on isolated demo/QA only. No production deployment, signing, version bump or release is authorized by this commit.

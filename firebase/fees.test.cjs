@@ -88,8 +88,9 @@ async function run() {
       await assertFails(teacher.ref(path+'/'+module).once('value'));
       await assertFails(acct.ref(path+'/'+module+'/bad').set({...record,id:'bad',amountPaise:1}));
     }
-    // Privacy mode is enabled only after the trusted projection synchronizer is deployed.
-    await teacher.ref(path+'/students').once('value');
+    // Even legacy schools must not expose financial fields to teachers.
+    await assertFails(teacher.ref(path+'/students').once('value'));
+    await assertFails(teacher.ref(path+'/students/s/feeBalance').once('value'));
     await assertFails(teacher.ref(path+'/teacherRosterEnabled').set(true));
     await env.withSecurityRulesDisabled(async operator=>{
       await operator.database().ref(path).update({teacherRosterEnabled:true,teacherRoster:{s:{name:'Example',className:'8th'},t:{name:'Second'}}});
@@ -112,7 +113,8 @@ async function run() {
     assert.equal((await teacher.ref(path+'/teacherRoster/new/name').get()).val(),'New pupil');
     await assertFails(owner.ref(path+'/teacherRosterEnabled').set(false));
     await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path).update({teacherRosterEnabled:false,'students/s/name':'Example','students/new':null,'teacherRoster':null}));
-    // Installation enforcement is opt-in, never a client-side boolean trust check.
+    // New schools must require approved installations; legacy fixtures may migrate explicitly.
+    await assertFails(owner.ref('schools_platform_v1/schools/NO_ENFORCEMENT').set({status:'Active',teacherRosterEnabled:true}));
     const deviceId='a'.repeat(64);
     await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path).update({
       installationEnforced:true,licensedInstallations:{[deviceId]:{publicKey:'synthetic',enabled:true,expiresAt:Date.now()+60000}}
@@ -121,6 +123,17 @@ async function run() {
     await assertFails(admin.ref(path+'/students').once('value'));
     const licensed=env.authenticatedContext('teacher',{edupulseInstallationId:deviceId,edupulseInstallationSchool:'A'}).database();
     await licensed.ref(path+'/marks').once('value');
+    await assertFails(owner.ref(path+'/installationEnforced').set(false));
+    await owner.ref(path+'/status').set('Paused');
+    await assertFails(licensed.ref(path+'/marks').once('value'));
+    await assertFails(licensed.ref(path+'/diaries/paused').set({postedByUid:'teacher',className:'8th'}));
+    await owner.ref(path+'/status').set('Active');
+    await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path+'/licenseExpiresAt').set(Date.now()-1000));
+    await assertFails(licensed.ref(path+'/marks').once('value'));
+    await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path+'/licenseExpiresAt').remove());
+    await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path+'/licensedInstallations/'+deviceId+'/expiresAt').set(Date.now()-1000));
+    await assertFails(licensed.ref(path+'/marks').once('value'));
+    await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path+'/licensedInstallations/'+deviceId+'/expiresAt').set(Date.now()+60000));
     await assertFails(env.authenticatedContext('teacher',{edupulseInstallationId:deviceId,edupulseInstallationSchool:'B'}).database().ref(path+'/marks').once('value'));
     await assertFails(licensed.ref(path+'/licensedInstallations/'+deviceId+'/enabled').set(false));
     await owner.ref(path+'/licensedInstallations/'+deviceId+'/enabled').set(false);

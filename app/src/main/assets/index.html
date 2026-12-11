@@ -819,7 +819,7 @@
         }, leave));
       } else {
         state.unsubs.push(onValue(ref(db, `${base}/status`), snap => {
-          if (snap.val() === 'Paused') showPaused();
+          if (snap.val() !== 'Active') showPaused();
         }, showPaused));
         const licenseSchool = state.schoolId, licenseUser = state.user.uid;
         let expiresAt = null, offset = 0, deviceMode=false, deviceLicense=null, deviceLoaded=false;
@@ -828,7 +828,7 @@
           if (!licenseSession()) return;
           clearTimeout(licenseTimer);
           licenseTimer = null;
-          if(deviceMode && (!state.installationId || (deviceLoaded && (!deviceLicense?.enabled || licenseExpired(deviceLicense.expiresAt,offset))))) {
+          if(deviceMode && (!state.installationId || (deviceLoaded && (deviceLicense?.enabled !== true || !Number.isFinite(deviceLicense.expiresAt) || licenseExpired(deviceLicense.expiresAt,offset))))) {
             showPaused('This installation is not approved or its device license has expired.');return;
           }
           if (licenseExpired(expiresAt, offset)) {
@@ -993,8 +993,12 @@
           state.unsubs.push(onValue(ref(db, base+'/teacherRosterEnabled'), snap => {
             if(stopRoster)stopRoster();
             state.school.students={};
-            const rosterPath=snap.val()===true?'teacherRoster':'students';
-            stopRoster=onValue(ref(db,base+'/'+rosterPath), roster => {
+            if(snap.val()!==true){
+              renderApp();
+              showToast('The restricted class roster needs Founder migration before teachers can access student records.','error');
+              return;
+            }
+            stopRoster=onValue(ref(db,base+'/teacherRoster'), roster => {
               state.school.students=roster.val()||{};
               renderApp();
             },()=>showToast('Unable to load the class roster. Contact the school administrator.','error'));
@@ -5125,10 +5129,10 @@
             get(ref(db,base+'/installationEnforced')),get(ref(db,base+'/installationEnrollmentOpen'))
           ]));
           if (auth.currentUser !== undefined && auth.currentUser?.uid !== user.uid) return;
-          if (statusSnap.val() === 'Paused' || licenseExpired(licenseSnap.val(), Number.isFinite(offsetSnap.val()) ? offsetSnap.val() : 0)) {
+          if (statusSnap.val() !== 'Active' || licenseExpired(licenseSnap.val(), Number.isFinite(offsetSnap.val()) ? offsetSnap.val() : 0)) {
             await signOut(auth);
             const err = document.getElementById('loginError');
-            err.textContent = statusSnap.val() === 'Paused' ? 'This school workspace is currently paused.' : 'This school license has expired. Contact your school administrator.';
+            err.textContent = statusSnap.val() !== 'Active' ? 'This school workspace is currently paused.' : 'This school license has expired. Contact your school administrator.';
             err.classList.remove('hidden');
             return;
           }

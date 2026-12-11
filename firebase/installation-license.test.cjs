@@ -15,7 +15,7 @@ function fixture({cold=false,loseChallenge=false}={}){
    values.set(p,v);return{committed:true,snapshot:{val:()=>v}};
  }};}
  values.set('user_roles/user',{schoolId:'A',role:'teacher'});
- values.set(base+'/status','Active');values.set(base+'/installationEnforced',true);
+ values.set(base+'/status','Active');values.set(base+'/installationEnforced',true);values.set(base+'/installationEnrollmentOpen',true);
  const auth={verifyIdToken:async()=>({uid:'user'}),createCustomToken:async(uid,claims)=>{assert.equal(uid,'user');return JSON.stringify(claims)}};
  const kp=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
  const publicKey=kp.publicKey.export({type:'spki',format:'der'}).toString('base64');
@@ -78,4 +78,24 @@ test('hosted service account signer is explicit and bound to the configured proj
  assert.match(source,/account\.project_id!==target/);
  assert.match(source,/options\.credential=cert\(account\)/);
  assert.match(source,/initializeApp\(options\)/);
+});
+
+test('closed enrollment rejects unknown devices but keeps approved devices usable',async()=>{
+ const x=fixture();x.values.set(x.base+'/installationEnrollmentOpen',false);
+ await assert.rejects(beginInstallation(x.args),{status:403});
+ assert.equal(x.values.has(x.base+'/pendingInstallations/'+x.id),false);
+ x.approve();assert.equal((await beginInstallation(x.args)).status,'challenge');
+});
+test('paused, missing, expired or revoked access fails closed for established claims',async()=>{
+ const x=fixture();x.approve();const claims={edupulseInstallationId:x.id,edupulseInstallationSchool:'A'};
+ assert.equal(await installationAllowed(x.args.db,claims,'A',x.args.clock),true);
+ for(const status of ['Paused','Unknown',null]){
+  x.values.set(x.base+'/status',status);
+  assert.equal(await installationAllowed(x.args.db,claims,'A',x.args.clock),false);
+  await assert.rejects(beginInstallation(x.args),{status:403});
+ }
+ x.values.set(x.base+'/status','Active');x.values.set(x.base+'/licenseExpiresAt',x.args.clock()-1);
+ assert.equal(await installationAllowed(x.args.db,claims,'A',x.args.clock),false);
+ x.values.delete(x.base+'/licenseExpiresAt');x.values.set(x.base+'/licensedInstallations/'+x.id,{enabled:true,expiresAt:x.args.clock()-1});
+ assert.equal(await installationAllowed(x.args.db,claims,'A',x.args.clock),false);
 });
