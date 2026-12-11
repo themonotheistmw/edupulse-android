@@ -3,11 +3,17 @@ on:
   push:
     branches: [qa/3.2.14-device-verification]
     paths: [.github/workflows/qa-emulator-tools.yml]
-permissions: {}
+permissions:
+  actions: read
 jobs:
   provision:
     runs-on: [self-hosted, Linux, X64, edupulse-release]
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        api: [34, 36]
     steps:
       - name: Install Android SDK test tools under existing SDK licenses
         shell: bash
@@ -19,3 +25,42 @@ jobs:
           test -s "$sdk/system-images/android-34/default/x86_64/system.img"
           test -s "$sdk/system-images/android-36/google_apis/x86_64/system.img"
           "$sdk/emulator/emulator" -accel-check
+
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48554373064
+          artifact-ids: 16410107943
+          path: ${{ runner.temp }}/edupulse-apks-${{ github.run_id }}
+      - name: Install and launch School and Founder on API ${{ matrix.api }}
+        shell: bash
+        env:
+          API: ${{ matrix.api }}
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="$HOME/Android/Sdk"
+          export ANDROID_AVD_HOME="$(mktemp -d "$RUNNER_TEMP/edupulse-avd.XXXXXX")"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          tag=default
+          if [[ "$API" == 36 ]]; then tag=google_apis; fi
+          avdmanager create avd -n edupulse -k "system-images;android-$API;$tag;x86_64" <<<no
+          port=5582
+          if ss -ltnH | awk '{print $4}' | grep -Eq ":(5582|5583)$"; then exit 1; fi
+          emulator -avd edupulse -port "$port" -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -memory 1536 > "$ANDROID_AVD_HOME/emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'kill "$emulator_pid" 2>/dev/null || true; wait "$emulator_pid" || true; rm -rf -- "$ANDROID_AVD_HOME"' EXIT
+          export ANDROID_SERIAL="emulator-$port"
+          timeout 600 bash -c 'until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do sleep 5; done'
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$API"
+          adb shell input keyevent 82
+          for edition in School Founder; do
+            apk=$(find "$RUNNER_TEMP/edupulse-apks-$GITHUB_RUN_ID" -name "EduPulse-$edition-3.2.14-debug.apk" -print -quit)
+            test -f "$apk"
+            pkg=$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "$apk")
+            adb install "$apk"
+            component=$(adb shell cmd package resolve-activity --brief "$pkg" | tail -1 | tr -d '\r')
+            adb shell am start -W -n "$component" | grep -F 'Status: ok'
+            sleep 8
+            adb shell pidof "$pkg"
+            adb shell am force-stop "$pkg"
+          done
