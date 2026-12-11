@@ -1,0 +1,148 @@
+name: Private EduPulse 3.2.15 cumulative verification and signing
+on:
+  push:
+    branches: [repair/3.2.15-final]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  security:
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Local interface and account service tests
+        run: |
+          node --test firebase/academic-repair-unit.test.cjs firebase/founder-services.test.cjs firebase/installation-license.test.cjs firebase/reset-reliability.test.cjs firebase/migration-preview.test.cjs firebase/interface.test.cjs firebase/bundled-auth-regression.test.cjs firebase/passcode-vault.test.cjs firebase/release-update.test.cjs tools/staff-role-guardrails.test.cjs
+          node --check firebase/account-service/school-restore.cjs
+          node --check firebase/account-service/index.cjs
+          node --check firebase/account-service/server.cjs
+          cmp founder/web/fee-posting.js app/src/main/assets/fee-posting.js
+          cmp founder/web/session-close.js firebase/account-service/session-close.js
+          cmp founder/web/migration-preview.js firebase/account-service/migration-preview.js
+          python3 firebase/browser-smoke.py
+      - name: Isolated Firebase emulator permissions
+        working-directory: firebase
+        run: |
+          set -euo pipefail
+          unset GOOGLE_APPLICATION_CREDENTIALS FIREBASE_TOKEN GCLOUD_PROJECT GOOGLE_CLOUD_PROJECT FIREBASE_CONFIG FIREBASE_DATABASE_URL FIREBASE_AUTH_EMULATOR_HOST FIREBASE_DATABASE_EMULATOR_HOST
+          export GCLOUD_PROJECT=demo-edupulse GOOGLE_CLOUD_PROJECT=demo-edupulse
+          # Resolve known published dependencies through npm; do not fetch the
+          # standalone GitHub release binary on the local runner.
+          export npm_config_fetch_retries=2
+          export npm_config_fetch_timeout=90000
+          node -e 'const fs=require("node:fs"); if(fs.existsSync("package.json")) throw Error("Unexpected firebase package manifest"); fs.writeFileSync("package.json",JSON.stringify({private:true,dependencies:{"firebase-admin":"14.5.1","firebase":"11.10.0","@firebase/rules-unit-testing":"4.0.1","firebase-tools":"14.27.0"},overrides:{"bare-fs":"4.8.4"}},null,2))'
+          npm install --no-audit --no-fund --omit=optional
+          CI=true ./node_modules/.bin/firebase emulators:exec --project demo-edupulse --only auth,database 'node academic-repair.test.cjs && node fees.test.cjs && node admin-deletion.test.cjs && node staff-role-change.test.cjs && node account-lifecycle.test.cjs'
+  build:
+    needs: security
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 60
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - edition: School
+            founder: 'false'
+            package: com.monotheistmw.edupulse
+            assets: app/src/main/assets
+          - edition: Founder
+            founder: 'true'
+            package: com.monotheistmw.edupulse.founder
+            assets: founder/web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble release from verified source
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="$HOME/Android/Sdk"
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          gradle=("$HOME/Tools/gradle-8.13/bin/gradle" --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx1536m "-PedupulseFounder=${{ matrix.founder }}")
+          "${gradle[@]}" --offline :app:clean
+          mkdir -p app/build/generated/uiVendorAssets/ui-vendor
+          if [[ -d "$HOME/Tools/edupulse-vendor-cache" ]]; then cp -R "$HOME/Tools/edupulse-vendor-cache/." app/build/generated/uiVendorAssets/ui-vendor/; fi
+          "${gradle[@]}" :app:prepareUiVendor
+          "${gradle[@]}" :app:assembleRelease
+      - name: Verify bundled executable UI assets in both editions
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test "$(unzip -p "$apk" assets/ui-vendor/tailwind-3.4.17.js | sha256sum | cut -d' ' -f1)" = '176e894661aa9cdc9a5cba6c720044cbbf7b8bd80d1c9a142a7c24b1b6c50d15'
+          test "$(unzip -p "$apk" assets/ui-vendor/lucide-0.460.0.js | sha256sum | cut -d' ' -f1)" = '1b22c6c04a1c69b75a41c64c7ea992657e8f628dabd6324984ffc61c3761a56a'
+          test "$(unzip -p "$apk" assets/ui-vendor/xlsx-0.20.3.js | sha256sum | cut -d' ' -f1)" = 'cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41'
+          for name in tailwind lucide xlsx; do
+            unzip -p "$apk" "assets/ui-vendor/$name-LICENSE" > "$RUNNER_TEMP/$name-license"
+            test -s "$RUNNER_TEMP/$name-license"
+          done
+      - name: Verify Founder rollover asset
+        if: matrix.edition == 'Founder'
+        run: |
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          unzip -p "$apk" assets/school-export.js | cmp - founder/web/school-export.js
+          unzip -p "$apk" assets/workspace/fee-posting.js | cmp - app/src/main/assets/fee-posting.js
+          unzip -p "$apk" assets/session-close.js | cmp - founder/web/session-close.js
+          unzip -p "$apk" assets/school-records.js | cmp - founder/web/school-records.js
+          unzip -p "$apk" assets/workspace/index.html | cmp - app/src/main/assets/index.html
+      - name: Verify contents and sign
+        if: github.event_name != 'pull_request'
+        env:
+          EDITION: ${{ matrix.edition }}
+          PACKAGE_ID: ${{ matrix.package }}
+          ASSETS: ${{ matrix.assets }}
+          SIGNING_STORE: ${{ secrets.EDUPULSE_REINSTALL_KEY_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.EDUPULSE_REINSTALL_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.EDUPULSE_REINSTALL_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          sdk=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$sdk/aapt2" dump badging "$apk" > manifest.txt
+          grep -F "package: name='$PACKAGE_ID' versionCode='27' versionName='3.2.15'" manifest.txt
+          unzip -p "$apk" assets/index.html | cmp - "$ASSETS/index.html"
+          unzip -p "$apk" assets/fee-posting.js | cmp - "$ASSETS/fee-posting.js"
+          if [[ "$EDITION" == School ]]; then
+            unzip -p "$apk" assets/school-icon.png | cmp - "$ASSETS/school-icon.png"
+          fi
+          test "$EXPECTED_CERT" = 'ed7ee812fe0b040304b114f915507fde6b09d8112630552dffc249fe3bd7885f'
+          key="$RUNNER_TEMP/edupulse.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$SIGNING_STORE" | base64 -d > "$key"
+          cert=$(keytool -exportcert -keystore "$key" -alias edupulse -storepass:env SIGNING_PASSWORD | sha256sum | cut -d' ' -f1)
+          test "$cert" = "$EXPECTED_CERT"
+          out="EduPulse-$EDITION-3.2.15.apk"
+          "$sdk/apksigner" sign --ks "$key" --ks-key-alias edupulse --ks-pass env:SIGNING_PASSWORD --out "$out" "$apk"
+          "$sdk/apksigner" verify --verbose --print-certs "$out" > certificate.txt
+          grep -F "certificate SHA-256 digest: $EXPECTED_CERT" certificate.txt
+          grep -F "Verified using v2 scheme (APK Signature Scheme v2): true" certificate.txt
+          sha256sum "$out" > "$EDITION-SHA256.txt"
+          git rev-parse HEAD > "$EDITION-source.txt"
+          cp manifest.txt "$EDITION-manifest.txt"
+          cp certificate.txt "$EDITION-certificate.txt"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: Private-signed-EduPulse-${{ matrix.edition }}-3.2.15
+          path: |
+            EduPulse-${{ matrix.edition }}-3.2.15.apk
+            ${{ matrix.edition }}-SHA256.txt
+            ${{ matrix.edition }}-source.txt
+            ${{ matrix.edition }}-manifest.txt
+            ${{ matrix.edition }}-certificate.txt
+          retention-days: 7
+          if-no-files-found: error
+
