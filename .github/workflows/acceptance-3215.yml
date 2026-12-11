@@ -1,0 +1,95 @@
+name: EduPulse 3.2.15 private acceptance and read-only production audit
+on:
+  push:
+    branches: [qa/3.2.15-release-acceptance]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  production-readonly:
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restricted Google Cloud authentication
+        id: google
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: edupulse-mw
+          workload_identity_provider: projects/603841155713/locations/global/workloadIdentityPools/edupulse-github/providers/github
+          service_account: edupulse-github-rules@edupulse-mw.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/firebase.database,https://www.googleapis.com/auth/userinfo.email
+          create_credentials_file: false
+      - name: Compare live rules and count records without exporting data
+        env:
+          READ_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: python3 tools/production-readonly-3215.py
+  exact-signed-launch:
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        api: [34, 36]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48846834927
+          artifact-ids: 16555888518,16557149185
+          merge-multiple: true
+          path: ${{ runner.temp }}/acceptance-3215
+      - name: Verify exact signed APKs offline on disposable emulator
+        env:
+          API: ${{ matrix.api }}
+          APK_DIR: ${{ runner.temp }}/acceptance-3215
+        run: bash tools/acceptance-launch-3215.sh
+  play-bundle:
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build private School Play bundle and verify target and contents
+        run: |
+          set -euo pipefail
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          export ANDROID_HOME="$HOME/Android/Sdk"
+          gradle=("$HOME/Tools/gradle-8.13/bin/gradle" --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx1536m -PedupulseFounder=false -PedupulsePlay=true)
+          "${gradle[@]}" --offline :app:clean
+          mkdir -p app/build/generated/uiVendorAssets/ui-vendor
+          if [[ -d "$HOME/Tools/edupulse-vendor-cache" ]]; then cp -R "$HOME/Tools/edupulse-vendor-cache/." app/build/generated/uiVendorAssets/ui-vendor/; fi
+          "${gradle[@]}" :app:prepareUiVendor
+          "${gradle[@]}" :app:bundleRelease :app:assembleRelease
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
+          "$sdk/aapt2" dump badging "$apk" > "$RUNNER_TEMP/play-badging.txt"
+          grep -F "targetSdkVersion:'36'" "$RUNNER_TEMP/play-badging.txt"
+          grep -F "versionCode='27' versionName='3.2.15'" "$RUNNER_TEMP/play-badging.txt"
+          bundle=app/build/outputs/bundle/release/app-release.aab
+          test -s "$bundle"
+          unzip -p "$bundle" base/assets/index.html | cmp - app/src/main/assets/index.html
+          unzip -Z1 "$bundle" > "$RUNNER_TEMP/play-entries.txt"
+          if grep -E '(^|/)lib/.*\.so$|^base/assets/workspace/' "$RUNNER_TEMP/play-entries.txt"; then echo 'Unexpected native libraries or Founder assets: additional audit required'; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/play-3215"
+          cp "$bundle" "$RUNNER_TEMP/play-3215/EduPulse-School-3.2.15-unsigned.aab"
+          cp "$RUNNER_TEMP/play-badging.txt" "$RUNNER_TEMP/play-3215/"
+          (cd "$RUNNER_TEMP/play-3215" && sha256sum *.aab > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Private-unsigned-School-Play-3.2.15
+          path: ${{ runner.temp }}/play-3215/
+          retention-days: 7
+          if-no-files-found: error
