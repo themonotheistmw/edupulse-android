@@ -39,7 +39,7 @@ jobs:
           mkdir -p app/build/generated/uiVendorAssets/ui-vendor
           if [[ -d "$HOME/Tools/edupulse-vendor-cache" ]]; then cp -R "$HOME/Tools/edupulse-vendor-cache/." app/build/generated/uiVendorAssets/ui-vendor/; fi
           "${gradle[@]}" :app:prepareUiVendor
-          "${gradle[@]}" --offline :app:assembleRelease
+          "${gradle[@]}" :app:assembleRelease
       - name: Verify bundled executable UI assets in both editions
         run: |
           set -euo pipefail
