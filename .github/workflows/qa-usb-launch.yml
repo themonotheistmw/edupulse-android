@@ -1,0 +1,58 @@
+name: EduPulse USB launch verification
+on:
+  push:
+    branches: [qa/3.2.14-device-verification]
+    paths: [.github/workflows/qa-usb-launch.yml]
+permissions:
+  actions: read
+jobs:
+  verify:
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48554373064
+          artifact-ids: 16410107943
+          path: ${{ runner.temp }}/usb-apks-${{ github.run_id }}
+      - name: Check USB handset
+        shell: bash
+        run: |
+          set -eu
+          adb="$HOME/Android/Sdk/platform-tools/adb"
+          "$adb" -d get-state
+          "$adb" -d shell getprop ro.product.model
+          "$adb" -d shell getprop ro.build.version.release
+          "$adb" -d shell getprop ro.build.version.sdk
+      - name: Install and launch each candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$HOME/Android/Sdk"
+          adb="$sdk/platform-tools/adb"
+          aapt=$(find "$sdk/build-tools" -name aapt -type f | sort -V | tail -1)
+          check_app() (
+            set -e
+            apk=$(find "$RUNNER_TEMP/usb-apks-$GITHUB_RUN_ID" -name "EduPulse-$1-3.2.14-debug.apk" -print -quit)
+            test -s "$apk"
+            pkg=$("$aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+            test -n "$pkg"
+            "$adb" -d install -r "$apk"
+            component=$("$adb" -d shell cmd package resolve-activity --brief "$pkg" | tail -1 | tr -d '\r')
+            [[ "$component" == "$pkg/"* ]]
+            "$adb" -d shell am start -S -W -n "$component" | tee "$RUNNER_TEMP/usb-start-$1.txt"
+            grep -F 'Status: ok' "$RUNNER_TEMP/usb-start-$1.txt"
+            sleep 8
+            "$adb" -d shell pidof "$pkg"
+          )
+          result=0
+          for edition in School Founder; do
+            echo "Checking $edition"
+            set +e
+            check_app "$edition"
+            code=$?
+            set -e
+            if (( code != 0 )); then result=1; fi
+          done
+          exit "$result"
