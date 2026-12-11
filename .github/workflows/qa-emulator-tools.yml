@@ -1,4 +1,4 @@
-name: Prepare local Android acceptance tools
+name: Signed EduPulse 3.2.14 Android acceptance
 on:
   push:
     branches: [qa/3.2.14-device-verification]
@@ -8,7 +8,7 @@ permissions:
 jobs:
   provision:
     runs-on: [self-hosted, Linux, X64, edupulse-release]
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -25,12 +25,20 @@ jobs:
           test -s "$sdk/system-images/android-36/google_apis/x86_64/system.img"
           "$sdk/emulator/emulator" -accel-check
 
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 48554373064
-          artifact-ids: 16410107943
-          path: ${{ runner.temp }}/edupulse-apks-${{ github.run_id }}
+      - name: Verify signed candidate archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/signed-$GITHUB_RUN_ID"
+          mkdir -p "$dir"
+          cd "$dir"
+          curl -fsSL --retry 3 --max-time 180 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/16522575026/zip" -o 16522575026.zip
+          echo 'dc7f77110ade3d9da572a538e1559eabaa70c0189bdc5f9fdc94f3d07c66c110  16522575026.zip' | sha256sum -c -
+          unzip -o 16522575026.zip
+          curl -fsSL --retry 3 --max-time 180 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/16520969474/zip" -o 16520969474.zip
+          echo '0ffc49dc0d045acdd7b63bb142cf3232a5a3130fb54ab80431683f87f08acfa6  16520969474.zip' | sha256sum -c -
+          unzip -o 16520969474.zip
       - name: Install and launch School and Founder on API ${{ matrix.api }}
         shell: bash
         env:
@@ -51,24 +59,37 @@ jobs:
           free -h
           port=5582
           if ss -ltnH | awk '{print $4}' | grep -Eq ":(5582|5583)$"; then exit 1; fi
-          emulator -avd edupulse -port "$port" -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -memory 1536 > "$ANDROID_AVD_HOME/emulator.log" 2>&1 &
+          emulator -avd edupulse -port "$port" -no-window -no-audio -no-snapshot -accel on -no-boot-anim -cores 2 -gpu swiftshader_indirect -memory 1280 -feature -Vulkan > "$ANDROID_AVD_HOME/emulator.log" 2>&1 &
           emulator_pid=$!
           trap 'tail -30 "$ANDROID_AVD_HOME/emulator.log"; free -h; kill "$emulator_pid" 2>/dev/null || true; wait "$emulator_pid" || true; rm -rf -- "$ANDROID_AVD_HOME"' EXIT
           export ANDROID_SERIAL="emulator-$port"
-          timeout 1200 bash -c 'until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do sleep 5; done'
+          timeout 3000 bash -c 'until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do sleep 5; done'
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$API"
           adb shell input keyevent 82
           for edition in School Founder; do
-            apk=$(find "$RUNNER_TEMP/edupulse-apks-$GITHUB_RUN_ID" -name "EduPulse-$edition-3.2.14-debug.apk" -print -quit)
+            apk=$(find "$RUNNER_TEMP/signed-$GITHUB_RUN_ID" -name "EduPulse-$edition-3.2.14.apk" -print -quit)
             test -f "$apk"
             pkg=$("$aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
             test -n "$pkg"
             echo "Testing $edition on API $API"
             adb install "$apk"
             component=$(adb shell cmd package resolve-activity --brief "$pkg" | tail -1 | tr -d '\r')
-            adb shell am start -W -n "$component" | tee "$ANDROID_AVD_HOME/launch.log"
-            grep -F 'Status: ok' "$ANDROID_AVD_HOME/launch.log"
-            sleep 8
+            adb shell am start -n "$component"
+            # Wait for the app's visible login controls, including slow cold WebView starts.
+            label='School Code'
+            if [[ "$edition" == Founder ]]; then label='Founder Email'; fi
+            verified=false
+            for attempt in $(seq 1 50); do
+              if timeout 25 adb shell uiautomator dump /data/local/tmp/login.xml >/dev/null 2>&1 &&
+                 adb exec-out cat /data/local/tmp/login.xml > "$ANDROID_AVD_HOME/screen.xml" &&
+                 python3 -c 'import sys,xml.etree.ElementTree as E; p,l,f=sys.argv[1:]; sys.exit(0 if any(l.casefold() in n.get(k,"").casefold() for n in E.parse(f).iter("node") if n.get("package")==p for k in ("text","content-desc")) else 1)' "$pkg" "$label" "$ANDROID_AVD_HOME/screen.xml"; then
+                verified=true
+                break
+              fi
+              sleep 5
+            done
+            test "$verified" = true
+            echo "$edition login displayed on API $API"
             adb shell pidof "$pkg"
             adb shell am force-stop "$pkg"
           done
