@@ -763,7 +763,7 @@
 
     function renderOverview(root) {
       const schoolList = Object.entries(state.schools).map(([code, sc]) => ({ ...sc, code }));
-      const activeCount = schoolList.filter((s) => s.status !== 'Paused').length;
+      const activeCount = schoolList.filter((s) => s.status === 'Active').length;
       const totalStudents = schoolList.reduce((acc, s) => acc + toArray(s.students).length, 0);
       const totalFees = schoolList.reduce((acc, s) => acc + computeSchoolPaymentsTotal(s), 0);
       const totalAccounts = Object.keys(state.userRoles || {}).length;
@@ -805,7 +805,7 @@
                     <div class="flex items-center gap-2">
                       <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">${esc(s.code)}</span>
                       <span class="font-bold text-sm">${esc(s.name || s.code)}</span>
-                      <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold ${s.status === 'Paused' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${s.status === 'Paused' ? 'Paused' : 'Active'}</span>
+                      <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold ${s.status !== 'Active' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${s.status === 'Active' ? 'Active' : 'Paused / unavailable'}</span>
                     </div>
                     <p class="text-xs text-slate-500 mt-1">${esc(s.meta || '')} • ${toArray(s.students).length} students • ${formatINR(computeSchoolPaymentsTotal(s))} collected</p>
                   </div>
@@ -889,7 +889,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                   ${schoolList.map((s) => {
-                    const active = s.status !== 'Paused';
+                    const active = s.status === 'Active';
                     return `
                       <tr>
                         <td class="py-3 px-4 font-mono text-xs font-bold text-emerald-600">${esc(s.code)}</td>
@@ -1012,7 +1012,10 @@
               if(!publicKey)throw Error('Installation request unavailable.');
               const entered=window.prompt('Approve '+id.slice(0,12)+' for 1–365 days:','365');
               if(entered==null)return;
-              const days=licenseDays(entered),expiresAt=Math.floor(now+days*86400000);
+              const days=licenseDays(entered);
+              if(!Number.isFinite(current.licenseExpiresAt)||current.licenseExpiresAt<=now)throw Error('Renew the school license before approving a device.');
+              const expiresAt=Math.min(Math.floor(now+days*86400000),current.licenseExpiresAt);
+              if(!window.confirm('Approve this device until '+new Date(expiresAt).toLocaleDateString('en-IN')+'?'))return;
               patch['licensedInstallations/'+id]={publicKey,enabled:true,expiresAt,approvedBy:state.user.uid,approvedAt:serverTimestamp()};
               patch['pendingInstallations/'+id]=null;action='APPROVE_INSTALLATION';details={id,expiresAt};
             }else{
@@ -1029,16 +1032,25 @@
         finally{if(b.isConnected)b.disabled=false;}
       }));
       root.querySelectorAll('[data-toggle-sc]').forEach((b) => b.addEventListener('click', async () => {
-        const code = b.dataset.toggleSc;
-        const nextStatus = state.schools[code]?.status === 'Paused' ? 'Active' : 'Paused';
-        setSyncState('syncing');
-        try {
-          await set(ref(db, `schools_platform_v1/schools/${code}/status`), nextStatus);
-          await writeAudit(code, 'TOGGLE_SCHOOL_STATUS', code, { status: nextStatus });
-          showToast(`${code} set to ${nextStatus}`);
-        } catch (err) {
-          showSyncError(err.message);
-        }
+        const code=b.dataset.toggleSc,same=founderSession();
+        if(!same()||!state.connected)return showToast('Connect to verify school status.','error');
+        b.disabled=true;
+        try{
+          const schoolRef=ref(db,'schools_platform_v1/schools/'+code);
+          const current=(await get(schoolRef.child('status'))).val();
+          if(!same()||!['Active','Paused'].includes(current))throw Error('School status unavailable; refresh first.');
+          const nextStatus=current==='Active'?'Paused':'Active';
+          if(!window.confirm(nextStatus==='Paused'?'Suspend all School users for '+code+'? Records are retained.':'Reactivate '+code+'? Expired licenses and revoked devices remain blocked.'))return;
+          const password=await requestSecret('Re-enter Founder password to change school status.');
+          if(!password||!same())return;
+          await state.user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(state.user.email,password));
+          if(!same())return;
+          const key=push(schoolRef.child('auditLogs')).key;
+          setSyncState('syncing');
+          await update(schoolRef,{status:nextStatus,statusChangeId:key,['auditLogs/'+key]:{actorUid:state.user.uid,role:'founder',action:'TOGGLE_SCHOOL_STATUS',target:code,details:{previousStatus:current,status:nextStatus},recordedAt:serverTimestamp()}});
+          if(same())showToast(code+' set to '+nextStatus);
+        }catch(err){if(same())showSyncError('Status change not confirmed: '+err.message);}
+        finally{if(b.isConnected)b.disabled=false;}
       }));
     }
 
@@ -1876,7 +1888,7 @@
         try{
           const rows=(await get(ref(db,'admin_deletion_requests'))).val()||{};
           if(!same()||!box.isConnected)return;
-          box.innerHTML=Object.entries(rows).filter(([,r])=>r.founderUid===owner).sort((a,b)=>(b[1].createdAt||0)-(a[1].createdAt||0)).slice(0,50).map(([id,r])=>`<div class="border-b py-2"><div>${esc(r.schoolId)} · ${esc(r.targetEmail)} · ${esc(r.status)}</div>${r.status==='needs_review'||r.status==='completed'?`<button type="button" data-recover-deletion="${esc(id)}" class="oxford-btn rounded p-2">Reconcile request</button>`:''}</div>`).join('')||'No deletion requests.';
+          box.innerHTML=Object.entries(rows).filter(([,r])=>r.founderUid===owner).sort((a,b)=>(b[1].createdAt||0)-(a[1].createdAt||0)).slice(0,50).map(([id,r])=>`<div class="border-b py-2"><div>${esc(r.schoolId)} · ${esc(r.targetEmail)} · ${esc(r.status)}</div>${['pending','needs_review','completed'].includes(r.status)?`<button type="button" data-recover-deletion="${esc(id)}" data-request-status="${esc(r.status)}" class="oxford-btn rounded p-2">Reconcile request</button>`:''}</div>`).join('')||'No deletion requests.';
           box.querySelectorAll('[data-recover-deletion]').forEach(b=>b.addEventListener('click',async()=>{
             const requestId=b.dataset.recoverDeletion;
             if(!same()||!window.confirm('Reconcile this exact administrator deletion request? The school records will remain intact.'))return;
@@ -1888,7 +1900,8 @@
               if(!same())return;
               const token=await state.user.getIdToken(true);
               if(!same())return;
-              const result=await fetch('https://edupulse-pin-reset.onrender.com/recoverSchoolAdminDeletion',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({requestId})});
+              const route=b.dataset.requestStatus==='pending'?'deleteSchoolAdmin':'recoverSchoolAdminDeletion';
+              const result=await fetch('https://edupulse-pin-reset.onrender.com/'+route,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({requestId})});
               if(!result.ok)throw Error('Recovery not confirmed. The server has retained the request for review.');
               if(same()){showToast('Administrator deletion reconciled.');document.getElementById('btnLoadAdminDeletion')?.click();}
             }catch(err){if(same())showToast(err.message,'error');}finally{if(b.isConnected)b.disabled=false;}

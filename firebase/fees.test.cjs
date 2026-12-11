@@ -146,10 +146,16 @@ async function run() {
     const licensed=env.authenticatedContext('teacher',{edupulseInstallationId:deviceId,edupulseInstallationSchool:'A'}).database();
     await licensed.ref(path+'/marks').once('value');
     await assertFails(owner.ref(path+'/installationEnforced').set(false));
-    await owner.ref(path+'/status').set('Paused');
+    const changeStatus=async(status)=>{
+      const previousStatus=(await owner.ref(path+'/status').get()).val();
+      const key=owner.ref(path+'/auditLogs').push().key;
+      await owner.ref(path).update({status,statusChangeId:key,['auditLogs/'+key]:{actorUid:'owner',role:'founder',action:'TOGGLE_SCHOOL_STATUS',target:'A',details:{previousStatus,status},recordedAt:Date.now()}});
+    };
+    await assertFails(owner.ref(path+'/status').set('Paused'));
+    await changeStatus('Paused');
     await assertFails(licensed.ref(path+'/marks').once('value'));
     await assertFails(licensed.ref(path+'/diaries/paused').set({postedByUid:'teacher',className:'8th'}));
-    await owner.ref(path+'/status').set('Active');
+    await changeStatus('Active');
     await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path+'/licenseExpiresAt').set(Date.now()-1000));
     await assertFails(licensed.ref(path+'/marks').once('value'));
     await env.withSecurityRulesDisabled(async operator=>operator.database().ref(path+'/licenseExpiresAt').remove());
@@ -289,7 +295,7 @@ async function run() {
     await assertFails(owner.ref(path).update(licensePatch('license_renewal',licenseExpiresAt,licenseExpiresAt+1000)));
     await admin.ref(path+'/marks').once('value');
     await teacher.ref(path+'/marks').once('value');
-    await owner.ref(path+'/status').set('Paused');
+    await changeStatus('Paused');
     await assertFails(counter.set(validCounter+1));
     await assertFails(teacher.ref(path).update(register('Morning')));
     await assertFails(admin.ref(path+'/marks').once('value'));

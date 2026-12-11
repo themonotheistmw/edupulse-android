@@ -63,7 +63,8 @@
           },
           "status": {
             ".read": "auth != null && (root.child('founders').child(auth.uid).val() === true || root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId)",
-            ".write": "auth != null && root.child('founders').child(auth.uid).val() === true"
+            ".write": "auth != null && root.child('founders').child(auth.uid).val() === true",
+            ".validate": "(newData.val() === 'Active' || newData.val() === 'Paused') && (!data.exists() || newData.val() === data.val() || (newData.parent().child('statusChangeId').isString() && !root.child('schools_platform_v1/schools').child($schoolId).child('auditLogs').child(newData.parent().child('statusChangeId').val()).exists() && newData.parent().child('auditLogs').child(newData.parent().child('statusChangeId').val()).child('actorUid').val() === auth.uid && newData.parent().child('auditLogs').child(newData.parent().child('statusChangeId').val()).child('role').val() === 'founder' && newData.parent().child('auditLogs').child(newData.parent().child('statusChangeId').val()).child('action').val() === 'TOGGLE_SCHOOL_STATUS' && newData.parent().child('auditLogs').child(newData.parent().child('statusChangeId').val()).child('target').val() === $schoolId && newData.parent().child('auditLogs').child(newData.parent().child('statusChangeId').val()).child('details/previousStatus').val() === data.val() && newData.parent().child('auditLogs').child(newData.parent().child('statusChangeId').val()).child('details/status').val() === newData.val()))"
           },
           "installationEnforced": {
             ".read": "auth != null && (root.child('founders').child(auth.uid).val() === true || root.child('user_roles').child(auth.uid).child('schoolId').val() === $schoolId)",
