@@ -1,0 +1,8 @@
+# Play policy review — unpublished drafts
+Prepared privacy and deletion request pages on the policy-review branch only. Verify the contact mailbox is monitored, identity-verification process, actual ability to delete Auth and associated data, retention exceptions, response handling and guardian requests before publishing these pages or declaring compliance. Confirm the public URLs return HTTP 200 and link them in the app and Play Console. Email is a request pathway, not evidence of completed deletion.
+Candidate Play build must target API 36 (current policy since August 31 2026); use store-only updates; no production rollout. Policy sources:
+https://support.google.com/googleplay/android-developer/answer/11926878
+https://support.google.com/googleplay/android-developer/answer/16559646
+https://support.google.com/googleplay/android-developer/answer/13327111
+https://support.google.com/googleplay/android-developer/answer/10144311
+Data Safety draft: names, contact info, identifiers, academic activity, attendance, fees and financial history, teacher-initiated precise location, user content, installation identifiers, exports. Determine collection/sharing and exceptions based on actual use and contractual roles; do not assert no collection. Confirm Families targeting and required disclosures, reviewer access, public privacy URL, deletion handling, account-level verification, signing and closed testing if applicable. No submission or publication.
