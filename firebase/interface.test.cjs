@@ -15,9 +15,15 @@ async function test(file,school,workspace=false){
    once:async()=>{reads.push(path);return {val:()=>fixture.get(path),exists:()=>fixture.has(path)};}
  })})};
  let redirected, reloaded=false;
- const ctx=vm.createContext({document,firebase,URLSearchParams,clearTimeout,setTimeout,tailwind:{},location:{protocol:'https:',origin:'https://test.local',pathname:workspace?'/assets/workspace/index.html':'/assets/index.html',search:'?school=A',replace:url=>{redirected=url},reload:()=>{reloaded=true}},localStorage:{getItem(){}},console});ctx.window=ctx;
+ const localDrafts=new Map();
+ const ctx=vm.createContext({document,firebase,URLSearchParams,clearTimeout,setTimeout,tailwind:{},location:{protocol:'https:',origin:'https://test.local',pathname:workspace?'/assets/workspace/index.html':'/assets/index.html',search:'?school=A',replace:url=>{redirected=url},reload:()=>{reloaded=true}},localStorage:{getItem:k=>localDrafts.get(k),setItem:(k,v)=>localDrafts.set(k,v),removeItem:k=>localDrafts.delete(k),key:i=>[...localDrafts.keys()][i],get length(){return localDrafts.size;}},console});ctx.window=ctx;
  const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
  for(const js of scripts)vm.runInContext(js,ctx,{filename:file});
+ assert.equal(vm.runInContext("ledgerCollection({type:'PAYMENT',amountPaise:50000})",ctx),500);
+ assert.equal(vm.runInContext("ledgerCollection({type:'REVERSAL',amountPaise:50000})",ctx),-500);
+ assert.equal(vm.runInContext("ledgerCollection({type:'WAIVER',amountPaise:2500})",ctx),0);
+ assert.equal(vm.runInContext("ledgerWaiver({type:'WAIVER',amountPaise:2500})",ctx),25);
+ assert.match(vm.runInContext("ledgerNotes({type:'WAIVER',amountPaise:2500})",ctx),/WAIVER INR 25.00/);
  if(workspace){
   vm.runInContext('renderApp=()=>{};',ctx);
   fixture.set('schools_platform_v1/schools/A/name','Test school');
@@ -173,10 +179,27 @@ async function test(file,school,workspace=false){
   ids.get('dCw').value = 'Subtract fractions'; ids.get('dCw').oninput();
   vm.runInContext("renderDiary(testPanel)",ctx);
   assert.equal(ids.get('dCw').value,'Subtract fractions');
+  vm.runInContext('diaryDrafts.clear(); renderDiary(testPanel)',ctx);
+  assert.equal(ids.get('dCw').value,'Subtract fractions');
+  // Drafts must survive age, logout and an unrelated user/school session.
+  for(const [key,value] of localDrafts){if(key.startsWith('edupulse-academic-draft-v1:')){const rec=JSON.parse(value);rec.savedAt=Date.now()-30*86400000;localDrafts.set(key,JSON.stringify(rec));}}
+  vm.runInContext('diaryDrafts.clear(); renderDiary(testPanel)',ctx);
+  assert.equal(ids.get('dCw').value,'Subtract fractions');
+  await authChange(null);
+  vm.runInContext("state.user={uid:'other'}; state.schoolId='TEST-01'; state.role='teacher'; renderDiary(testPanel)",ctx);
+  assert.equal(ids.get('dCw').value,'');
+  vm.runInContext("state.user={uid:'teacher'}; state.schoolId='OTHER'; renderDiary(testPanel)",ctx);
+  assert.equal(ids.get('dCw').value,'');
+  vm.runInContext("state.schoolId='TEST-01'; diaryDrafts.clear(); renderDiary(testPanel)",ctx);
+  assert.equal(ids.get('dCw').value,'Subtract fractions');
   vm.runInContext("state.diaryClass='8th'; renderDiary(testPanel)",ctx);
   assert.equal(ids.get('dCw').value,'');
   vm.runInContext('renderApp=()=>{};',ctx);
   fixture.set('schools_platform_v1/schools/TEST-01/status','Active');
+  fixture.set('schools_platform_v1/schools/TEST-01/licenseExpiresAt',Date.now()-1000);
+  await authChange({uid:'test'});
+  assert.match(ids.get('loginError').textContent,/license has expired/);
+  fixture.delete('schools_platform_v1/schools/TEST-01/licenseExpiresAt');
   await authChange({uid:'test'});
   const onRole=listeners.get('user_roles/test');
   onRole({val:()=>({schoolId:'TEST-01',role:'teacher',displayName:'Renamed'})});
@@ -188,6 +211,13 @@ async function test(file,school,workspace=false){
   ids.get('founderEmail').value='founder@example.test';ids.get('founderPassword').value='testonly';
   await ids.get('formFounderLogin').events.submit({preventDefault(){}});
   assert.deepEqual(attempt,['founder@example.test','testonly']);
+  assert.equal(vm.runInContext('licenseDays(365)',ctx),365);
+  fixture.set('.info/serverTimeOffset',86400000);
+  await vm.runInContext('licenseNow()',ctx);
+  assert.match(vm.runInContext('licenseLabel({licenseExpiresAt:Date.now()+3600000})',ctx),/^Expired/);
+  fixture.delete('.info/serverTimeOffset');
+  await vm.runInContext('licenseNow()',ctx);
+  for(const n of [0,366,1.5])assert.throws(()=>vm.runInContext('licenseDays('+n+')',ctx),/validity/);
   await authChange({uid:'test'});assert.equal(signOuts,1);assert.match(ids.get('loginErrorBox').textContent,/Access denied/);
   ctx.URL=URL;
   vm.runInContext(`state.user=auth.currentUser={uid:'founder',getIdToken:async()=>'fixture'};
@@ -245,3 +275,41 @@ assert.match(fs.readFileSync(require('node:path').join(__dirname,'../founder/web
 // The recovery error must survive the School UI boundary.
 assert.match(fs.readFileSync(require('node:path').join(__dirname,'../app/src/main/assets/school-accounts.js'),'utf8'), /code:'school\/setup-unconfirmed'/);
 assert.match(fs.readFileSync(require('node:path').join(__dirname,'../app/src/main/assets/index.html'),'utf8'), /error\?\.code === 'school\/setup-unconfirmed' \? error\.message/);
+
+// Fresh Founder-created schools must use canonical integer-paise accounting, not legacy totals.
+{
+  const founderHtml=fs.readFileSync(require('node:path').join(__dirname,'../founder/web/index.html'),'utf8');
+  const initializer=founderHtml.match(/runTransaction\(schoolRef, current => current === null && sameSession\(\) \? \{([\s\S]*?)\} : undefined\)/);
+  assert.ok(initializer,'Founder school creation transaction not found');
+  assert.match(initializer[1],/\bmoneySchemaVersion:\s*2\b/,'New schools must initialize the integer-paise schema');
+  assert.match(initializer[1],/\bteacherRosterEnabled:\s*true\b/,'New schools must initialize restricted roster privacy');
+  assert.match(initializer[1],/\binstallationEnforced:\s*true\b/,'New schools must enforce approved devices');
+  assert.match(initializer[1],/\binstallationEnrollmentOpen:\s*true\b/,'New schools must permit initial device requests');
+}
+
+ // Classic scripts share global lexical bindings in the Android WebView.
+ {
+   const root=require('node:path').join(__dirname,'../founder/web');
+   const html=fs.readFileSync(require('node:path').join(root,'index.html'),'utf8');
+   const preview=fs.readFileSync(require('node:path').join(root,'migration-preview.js'),'utf8');
+   const bindings=source=>new Set([...source.matchAll(/^\s{0,4}(?:const|let|class)\s+([A-Za-z_$][\w$]*)\s*(?:=|\{)/gm)].map(m=>m[1]));
+   const imported=bindings(preview);
+   assert.ok(imported.has('ROSTER_FIELDS'),'Expected migration helper binding');
+   assert.ok(!bindings(html).has('ROSTER_FIELDS'),'Founder inline script must not redeclare migration global');
+   assert.ok(bindings(html).has('PROFILE_ROSTER_FIELDS'),'Missing unique profile projection binding');
+ }
+
+{
+  const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
+  const school=fs.readFileSync(path.join(__dirname,'../app/src/main/assets/index.html'),'utf8');
+  const founder=fs.readFileSync(path.join(__dirname,'../founder/web/index.html'),'utf8');
+  const native=fs.readFileSync(path.join(__dirname,'../app/src/main/java/com/monotheistmw/edupulse/MainActivity.java'),'utf8');
+  for(const source of [school,founder]){assert.match(source,/scroll-padding-block:1rem/);assert.match(source,/button:focus-visible/);}
+  assert.match(school,/entries\.length>6\|\|entries\.some/);
+  assert.match(school,/modal\.classList\.contains\('hidden'\).*body\?\.textContent/);
+  assert.match(school,/state\.parentProfileState='error'/);
+  assert.match(native,/WindowInsets\.Type\.ime\(\)/);
+  assert.match(native,/MediaStore\.Downloads\.IS_PENDING, 1/);
+  assert.match(native,/MediaStore\.Downloads\.IS_PENDING, 0/);
+  console.log('UI source guardrails passed');
+}

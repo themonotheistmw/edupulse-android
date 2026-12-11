@@ -1,0 +1,4 @@
+# Offline draft safety (staging)
+Academic drafts remain account/school scoped and survive ordinary or forced logout and age. Memory is cleared on sign-out; durable local drafts are accessible only after matching application authorization. They are not an encrypted backup and Android app-data deletion/uninstall can remove them. Shared devices should use separate Android profiles. Explicit discard is the user's choice.
+Existing atomic academic receipt rules and before-value conflict checks remain in place. A lost acknowledgment is reconciled by the exact receipt; conflicting records stay local for review. Listener callbacks are fenced by subscription epoch; permission errors visibly mark synchronization as incomplete. 
+This does not make offline login possible or guarantee device recovery after data wipe. Physical interruption tests and full emulator acceptance remain mandatory; no production deploy.

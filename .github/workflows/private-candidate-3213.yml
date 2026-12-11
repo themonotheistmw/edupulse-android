@@ -1,0 +1,128 @@
+name: Private verified EduPulse 3.2.13 candidate (local free runner)
+on:
+  push:
+    branches: [release/3.2.13-final-verification]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: edupulse-private-candidate-3-2-13
+  cancel-in-progress: false
+jobs:
+  verify-build-sign:
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require exact verified source and version-only app changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: 64fec92fdf4c1f09364d73bf45266f40c5abcccd
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$SOURCE_SHA" HEAD
+          python3 - <<'PY'
+          import pathlib, subprocess, os
+          source=os.environ['SOURCE_SHA']
+          allowed={
+            'app/build.gradle': [('versionCode 22','versionCode 25'),('versionName "3.2.10"','versionName "3.2.13"')],
+            'app/src/main/assets/index.html':[('EduPulse v3.2.10 • School ERP','EduPulse v3.2.13 • School ERP'),("installedVersion?.() || '3.2.10'","installedVersion?.() || '3.2.13'")],
+            'founder/web/index.html':[('Private Multi-School Control • v3.2.10','Private Multi-School Control • v3.2.13')]
+          }
+          changed=set(subprocess.check_output(['git','diff','--name-only',source,'HEAD'],text=True).splitlines())
+          assert changed <= set(allowed)|{'.github/workflows/private-candidate-3213.yml','docs/release-3.2.13-gates.md'},changed
+          for path,changes in allowed.items():
+              expected=subprocess.check_output(['git','show',source+':'+path],text=True)
+              for old,new in changes:
+                  assert expected.count(old)==1,(path,old)
+                  expected=expected.replace(old,new)
+              assert pathlib.Path(path).read_text()==expected,path
+          PY
+          # Await the exact source's existing PR checks, not a different or older green commit.
+          # No additional production deployment or public release is authorized.
+          for id in 47867923608 47867923779 47867923549 47867923589; do
+            for attempt in $(seq 1 200); do
+              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id")
+              test "$(jq -r .head_sha <<< "$result")" = "$SOURCE_SHA"
+              if [[ $(jq -r .status <<< "$result") == completed ]]; then
+                test "$(jq -r .conclusion <<< "$result")" = success
+                break
+              fi
+              test "$attempt" -lt 200
+              sleep 10
+            done
+          done
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Build both exact candidates before signing
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/edupulse-unsigned-$GITHUB_RUN_ID"
+          for edition in School Founder; do
+            founder=false
+            if [[ "$edition" == Founder ]]; then founder=true; fi
+            gradle --no-daemon :app:clean :app:assembleRelease "-PedupulseFounder=$founder"
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/edupulse-unsigned-$GITHUB_RUN_ID/$edition.apk"
+          done
+      - name: Verify original certificate and save both private candidates locally
+        env:
+          SIGNING_STORE: ${{ secrets.EDUPULSE_REINSTALL_KEY_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.EDUPULSE_REINSTALL_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.EDUPULSE_REINSTALL_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
+          [[ "$EXPECTED_CERT" =~ ^[0-9a-f]{64}$ ]]
+          key=$(mktemp "$RUNNER_TEMP/edupulse-key.XXXXXXXX")
+          base="$HOME/edupulse-release-output"
+          mkdir -p "$base"
+          stage=$(mktemp -d "$base/.staging-3.2.13.XXXXXXXX")
+          trap 'rm -f "$key"; rm -rf "$stage" "$RUNNER_TEMP/edupulse-unsigned-$GITHUB_RUN_ID"' EXIT
+          printf '%s' "$SIGNING_STORE" | base64 -d > "$key"
+          unset SIGNING_STORE
+          cert=$(keytool -exportcert -keystore "$key" -alias edupulse -storepass:env SIGNING_PASSWORD | sha256sum | cut -d' ' -f1)
+          test "$cert" = "$EXPECTED_CERT"
+          for EDITION in School Founder; do
+            PACKAGE_ID=com.monotheistmw.edupulse
+            ASSETS=app/src/main/assets
+            if [[ "$EDITION" == Founder ]]; then
+              PACKAGE_ID=com.monotheistmw.edupulse.founder
+              ASSETS=founder/web
+            fi
+            apk="$RUNNER_TEMP/edupulse-unsigned-$GITHUB_RUN_ID/$EDITION.apk"
+            "$sdk/aapt2" dump badging "$apk" > "$stage/$EDITION-manifest.txt"
+            grep -F "package: name='$PACKAGE_ID' versionCode='25' versionName='3.2.13'" "$stage/$EDITION-manifest.txt"
+            unzip -p "$apk" assets/index.html | cmp - "$ASSETS/index.html"
+            unzip -p "$apk" assets/fee-posting.js | cmp - "$ASSETS/fee-posting.js"
+            if [[ "$EDITION" == Founder ]]; then
+              unzip -p "$apk" assets/workspace/index.html | cmp - app/src/main/assets/index.html
+              unzip -p "$apk" assets/migration-preview.js | cmp - founder/web/migration-preview.js
+            fi
+            out="$stage/EduPulse-$EDITION-3.2.13-CANDIDATE.apk"
+            "$sdk/apksigner" sign --ks "$key" --ks-key-alias edupulse --ks-pass env:SIGNING_PASSWORD --out "$out" "$apk"
+            "$sdk/apksigner" verify --print-certs "$out" > "$stage/$EDITION-certificate.txt"
+            grep -F "certificate SHA-256 digest: $EXPECTED_CERT" "$stage/$EDITION-certificate.txt"
+            (cd "$stage" && sha256sum "EduPulse-$EDITION-3.2.13-CANDIDATE.apk" > "$EDITION-SHA256SUMS.txt")
+            printf '%s\n' "$GITHUB_SHA" > "$stage/$EDITION-source.txt"
+          done
+          (cd "$stage" && sha256sum -c School-SHA256SUMS.txt && sha256sum -c Founder-SHA256SUMS.txt)
+          cp docs/release-3.2.13-gates.md "$stage/RELEASE-GATES.md"
+          dest="$base/3.2.13-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          test ! -e "$dest"
+          mv "$stage" "$dest"
+          printf 'Private signed candidates saved locally: %s\n' "$dest"

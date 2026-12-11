@@ -85,7 +85,7 @@ common = """
 const signal = value => fetch('http://127.0.0.1:9085/result',{method:'POST',body:value});
 let stage='startup';
 const waitFor = async (find) => {
-  for(let i=0;i<180;i++){ const result=find(); if(result)return result; await new Promise(r=>setTimeout(r,250)); }
+  for(let i=0;i<240;i++){ const result=find(); if(result)return result; await new Promise(r=>setTimeout(r,250)); }
   throw Error('Timeout during '+stage+' '+(document.querySelector('#loginError,#loginErrorBox')?.textContent || '').slice(0,90));
 };
 const el = selector => document.querySelector(selector);
@@ -117,6 +117,12 @@ el('[data-login-role="teacher"]').click();
 el('#loginSchoolCode').value='QA-01'; el('#loginTeacherName').value='QA Teacher';
 el('#loginPasscode').value='718392'; el('#btnSignIn').click();
 await waitFor(()=>state.user?.uid===issuedUid && state.role==='teacher' && !el('#appShell').classList.contains('hidden') && el('[data-nav="attendance"]'));
+stage='native back modal';
+openModal('modalDoc');
+await waitFor(()=>!el('#modalDoc').classList.contains('hidden'));
+if(document.activeElement instanceof HTMLElement) document.activeElement.blur();
+await signal('native back modal');
+await waitFor(()=>el('#modalDoc').classList.contains('hidden'));
 await signal('verified teacher '+issuedUid);
 """,
     "Founder": """
@@ -150,18 +156,26 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
     instrumented = before + driver + closing + after
     assert instrumented.count(driver) == 1
     path.write_text(instrumented)
-    run("gradle", ":app:assembleDebug", "-PedupulseFounder="+str(edition=="Founder").lower())
+    play_test = edition == "School" and os.environ.get("EDUPULSE_TEST_API") == "36"
+    run("gradle", ":app:assembleDebug", "-PedupulseFounder="+str(edition=="Founder").lower(), "-PedupulsePlay="+str(play_test).lower())
     apk = ROOT/"app/build/outputs/apk/debug/app-debug.apk"
     run("adb","install","-r",str(apk))
     package = "com.monotheistmw.edupulse" + (".founder" if edition=="Founder" else "")
-    run("adb","shell","monkey","-p",package,"1")
+    run("adb","shell","am","force-stop",package)
+    launched = run("adb","shell","am","start","-W","-n",package+"/com.monotheistmw.edupulse.MainActivity")
+    print(edition, "launch:", launched, flush=True)
+    if "Error:" in launched or "Status: ok" not in launched:
+        raise RuntimeError(edition+" launch failed")
     message = "no signal"
-    deadline = time.monotonic()+150
+    deadline = time.monotonic()+360
     while time.monotonic()<deadline:
         try:
             message = signals.get(timeout=max(1,deadline-time.monotonic()))
         except Empty:
             break
+        if edition == "School" and message == "native back modal":
+            run("adb", "shell", "input", "keyevent", "KEYCODE_BACK")
+            continue
         if edition == "School" and message.startswith("verified teacher "):
             teacher_uid = message.split()[-1]
             continue
@@ -171,7 +185,8 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", ROOT/"fou
         if message.startswith('failed'):
             raise RuntimeError(edition+' '+message)
     if message != 'passed':
-        raise RuntimeError(edition+' did not complete its signed-in flow')
+        print(run("adb","shell","dumpsys","activity","activities")[-5000:], flush=True)
+        raise RuntimeError(edition+' did not complete its signed-in flow; last stage: '+message)
 identity=request('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo',
                  {'email':'teacher.qa01.qateacher@edupulse.app','password':'718392','returnSecureToken':True},'POST')
 assert identity.get('localId') == teacher_uid, 'New PIN did not retain teacher identity'

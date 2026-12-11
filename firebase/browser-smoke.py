@@ -31,6 +31,12 @@ if(!print || !document.querySelector('[data-wa-rcp]'))throw Error('Active receip
 print.click();
 await new Promise(resolve=>setTimeout(resolve,10));
 if(!document.querySelector('[data-payment-key="p"]'))throw Error('Verified payment did not open');
+// A fresh cache must not authorize copying an outdated receipt document.
+const editedPayment={...payment,amountPaise:20000};
+state.school.payments.s={p:editedPayment}; serverRows={p:editedPayment};
+if(await confirmOpenReceipt())throw Error('Changed amount authorized an outdated receipt');
+state.school.payments.s={p:payment}; serverRows={p:payment};
+if(!await confirmOpenReceipt())throw Error('Unchanged receipt failed verification');
 const reversal={type:'REVERSAL',receiptNo:'REV-TEST-1',originalId:'p',amountPaise:10000};
 serverRows={p:payment,r:reversal};
 if(await confirmOpenReceipt())throw Error('Reversed receipt passed output check');
@@ -64,32 +70,47 @@ if(checks<2)throw Error('Receipt was not rechecked at export');
 closeModal('modalDoc');
 state.role='parent'; renderParentFees(main);
 if(!main.textContent.includes('VOIDED') || !main.textContent.includes('REVERSAL'))throw Error('Parent fee history omits the reversal');
-state.role='admin';state.attClass='8th';state.attDate='2026-12-01';
+const reversalRow=[...main.querySelectorAll('div[class~="py-2.5"]')].find(row=>row.textContent.includes('REV-TEST-1'));
+if(!reversalRow || !reversalRow.textContent.includes(formatINR(-100)))throw Error('Parent reversal amount must be negative');
+state.role='admin';state.attClass='8th';state.attDate='2026-12-01';state.connected=true;state.academicSessionLoaded=true;state.school.academicSession='2026-27';
 state.school.students.t={name:'Second pupil',className:'8th'};
-const writes=[];firebase.database.ServerValue={TIMESTAMP:1};
-db.ref=()=>({child:()=>({push:()=>({key:'audit'})}),update:async fields=>{writes.push(fields)}});
+const writes=[],receipts={};let serial=0;firebase.database.ServerValue={TIMESTAMP:1};
+const mockRef=updateFn=>()=>({push:()=>({key:('test'+(++serial)).padEnd(20,'x')}),child:path=>({once:async()=>({val:()=>receipts[path]||null})}),update:updateFn});
+const capture=async fields=>{writes.push(fields);for(const [k,v] of Object.entries(fields))if(k.startsWith('academicReceipts/'))receipts[k]=v;};
+db.ref=mockRef(capture);
+const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
 for(const meeting of ['Morning','Afternoon']){
   state.attMeeting=meeting;
   renderAttendance(main);main.querySelector('#btnAllP').click();
   if(meeting==='Afternoon')main.querySelector('[data-att="t"][data-val="A"]').click();
-  main.querySelector('#btnSaveAtt').click(); await Promise.resolve(); await Promise.resolve();
+  main.querySelector('#btnSaveAtt').click(); await settle();
 }
 if(writes.length!==2 || writes[0]['attendance/2026-12-01 Morning/t']!=='P' || writes[1]['attendance/2026-12-01 Afternoon/t']!=='A')throw Error('Two-meeting register failed');
+for(const [i,meeting] of ['Morning','Afternoon'].entries())for(const pupil of ['s','t']){
+  const key='2026-12-01 '+meeting;
+  if(!writes[i]['attendance/'+key+'/'+pupil] || writes[i]['attendance/'+key+'/'+pupil]!==writes[i]['attendanceByStudent/'+pupil+'/'+key])throw Error('Attendance indexes disagree');
+}
 state.school.attendance={'2026-12-01 Afternoon':{s:'P',t:'A'}};
 renderAttendance(main);main.querySelector('[data-att="s"][data-val="A"]').click();main.querySelector('#btnSaveAtt').click();
-await Promise.resolve();await Promise.resolve();
+await settle();
 if(writes.length!==3 || writes[2]['attendance/2026-12-01 Afternoon/s']!=='A' ||
-   'attendance/2026-12-01 Afternoon/t' in writes[2])throw Error('Single correction failed or rewrote another pupil');
+   writes[2]['attendanceByStudent/s/2026-12-01 Afternoon']!=='A' ||
+   'attendance/2026-12-01 Afternoon/t' in writes[2] || 'attendanceByStudent/t/2026-12-01 Afternoon' in writes[2])throw Error('Single correction failed or rewrote another pupil');
 // Re-render while a save is pending, then reject it: the new Save control must recover.
 let rejectSave;
-db.ref=()=>({child:()=>({push:()=>({key:'audit'})}),update:()=>new Promise((resolve,reject)=>{rejectSave=reject;})});
+db.ref=mockRef(()=>new Promise((resolve,reject)=>{rejectSave=reject;}));
 main.querySelector('[data-att="s"][data-val="A"]').click();
-main.querySelector('#btnSaveAtt').click();
+main.querySelector('#btnSaveAtt').click();await settle();
+renderAttendance(main);
 main.querySelector('[data-att="s"][data-val="L"]').click();
 if(!main.querySelector('#btnSaveAtt').disabled || !rejectSave)throw Error('Pending attendance save was not protected');
 rejectSave(Error('fixture offline'));
-await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+await settle();
 if(main.querySelector('#btnSaveAtt').disabled)throw Error('Attendance save did not recover after rerender and failure');
+db.ref=mockRef(capture);state.connected=false;state.attDate='2026-12-02';renderAttendance(main);main.querySelector('#btnAllP').click();main.querySelector('#btnSaveAtt').click();
+if(writes.length!==3||!main.textContent.includes('Queued'))throw Error('Offline save not queued');
+state.connected=true;await syncStoredReceipts();await settle();
+if(!writes.some(w=>w['attendance/2026-12-02 Afternoon/s']==='P'))throw Error('Reconnect did not replay queued register');
 document.body.dataset.fixture='passed';
 } catch(e){document.body.dataset.fixture=e.message;}})();
 </script>"""

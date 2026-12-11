@@ -43,6 +43,9 @@ const FounderPasscodeVault = (() => {
         }
         return pending;
       },
+      async pendingParentCipher(id) {
+        return (await root.child('pendingParents').child(id).get()).val();
+      },
       async stageParent(id, proposed, sameSession) {
         const cipher = await seal(key,proposed);
         const entry = root.child('pendingParents').child(id);

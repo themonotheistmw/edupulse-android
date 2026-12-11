@@ -1,0 +1,4 @@
+# Performance staging
+School fee lists and Founder student lists render 50 rows per page; aggregate counts remain complete. School and Founder subscription callbacks coalesce rendering, with existing authorization fences retained. The underlying full Firebase data subscriptions remain and need separate schema/index work and measured large-school load testing.
+Workbook export has a conservative mobile construction budget; large datasets are not silently truncated. There was no Excel import flow in the inspected app HTML. Do not claim import validation. Android renderer recovery stops repeated restart loops, releases pending callbacks and allows explicit retry. Physical low-memory and network interruption testing, full APK build and benchmark remain outstanding.
+No release or production deployment.

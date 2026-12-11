@@ -9,6 +9,65 @@ if (founderEdition && playEdition) {
     throw new GradleException('The Play bundle is available for the School edition only.')
 }
 
+// The source-provenance workflow verified these exact public package bytes.
+// Cache verified assets locally; a failed checksum must fail the build, not fall back to a CDN.
+def uiVendorAssets = layout.buildDirectory.dir('generated/uiVendorAssets')
+def uiVendorFiles = [
+    'tailwind-3.4.17.js': ['https://cdn.tailwindcss.com/3.4.17', '176e894661aa9cdc9a5cba6c720044cbbf7b8bd80d1c9a142a7c24b1b6c50d15'],
+    'lucide-0.460.0.js': ['https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js', '1b22c6c04a1c69b75a41c64c7ea992657e8f628dabd6324984ffc61c3761a56a'],
+    'xlsx-0.20.3.js': ['https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js', 'cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41'],
+    'tailwind-LICENSE': ['https://raw.githubusercontent.com/tailwindlabs/tailwindcss/v3.4.17/LICENSE', '60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985'],
+    'lucide-LICENSE': ['https://unpkg.com/lucide@0.460.0/LICENSE', '1e7290b35280a048667bbf0ebabac1c7fd52a75300e8b2946ac165715997f2bc'],
+    'xlsx-LICENSE': ['https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz', '4d2a38ac35cda06a555c84074a819d413339cd3691b822cae50f8f322fe01f64']
+]
+def sha256File = { File f ->
+    java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString()
+}
+def fetchVendor = { String url, File destination ->
+    def connection = new URI(url).toURL().openConnection()
+    connection.connectTimeout = 30000
+    connection.readTimeout = 90000
+    connection.inputStream.withCloseable { input ->
+        destination.withOutputStream { output ->
+            byte[] buffer = new byte[16384]
+            int n
+            long total = 0
+            while ((n = input.read(buffer)) != -1) {
+                total += n
+                if (total > 12000000) throw new GradleException('Vendor download exceeded size limit')
+                output.write(buffer, 0, n)
+            }
+        }
+    }
+}
+def prepareUiVendor = tasks.register('prepareUiVendor') {
+    inputs.property('pinnedFiles', uiVendorFiles.toString())
+    outputs.dir(uiVendorAssets)
+    outputs.upToDateWhen { false }
+    doLast {
+        def out = uiVendorAssets.get().dir('ui-vendor').asFile
+        out.mkdirs()
+        uiVendorFiles.each { name, spec ->
+            def target = new File(out, name)
+            if (target.isFile() && sha256File(target) == spec[1]) return
+            if (gradle.startParameter.offline) throw new GradleException('Verified UI asset missing in offline build: ' + name)
+            def tmp = new File(temporaryDir, name + '.download')
+            temporaryDir.mkdirs()
+            if (name == 'xlsx-LICENSE') {
+                def archive = new File(temporaryDir, 'sheetjs.tgz')
+                fetchVendor(spec[0], archive)
+                def license = tarTree(resources.gzip(archive)).matching { include 'package/LICENSE' }.singleFile
+                tmp.bytes = license.bytes
+            } else {
+                fetchVendor(spec[0], tmp)
+            }
+            if (sha256File(tmp) != spec[1]) throw new GradleException('UI vendor checksum mismatch: ' + name)
+            target.bytes = tmp.bytes
+        }
+    }
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn prepareUiVendor }
+
 android {
     namespace 'com.monotheistmw.edupulse'
     compileSdk 36
@@ -21,8 +80,8 @@ android {
         ]
         minSdk 24
         targetSdk playEdition ? 36 : 34
-        versionCode 22
-        versionName "3.2.10"
+        versionCode 27
+        versionName "3.2.15"
 
     }
 
@@ -37,6 +96,7 @@ android {
     }
 
     sourceSets.main.assets.srcDir('src/main/embedded')
+    sourceSets.main.assets.srcDir(uiVendorAssets)
 
     signingConfigs {
         release {

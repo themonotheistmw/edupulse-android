@@ -1,0 +1,50 @@
+name: QA device and emulator readiness
+on:
+  push:
+    branches: [qa/3.2.14-device-verification]
+    paths: [.github/workflows/qa-device-inventory.yml]
+permissions: {}
+jobs:
+  inventory:
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 4
+    steps:
+      - name: Inspect Android test environment
+        shell: bash
+        run: |
+          set -eu
+          sdk="$HOME/Android/Sdk"
+          for api in 34 36; do
+            if compgen -G "$sdk/system-images/android-$api/*/*/system.img" >/dev/null; then echo "API $api image installed"; else echo "API $api image missing"; fi
+          done
+          if [[ -x "$sdk/emulator/emulator" ]]; then "$sdk/emulator/emulator" -accel-check || true; else echo "Emulator unavailable"; fi
+          adb="$sdk/platform-tools/adb"
+          "$adb" -d get-state
+          "$adb" -d shell getprop ro.build.version.sdk
+          for package in com.monotheistmw.edupulse.qa com.monotheistmw.edupulse.founder.qa; do
+            echo "$package"
+            info=$("$adb" -d shell dumpsys package "$package")
+            grep -F 'versionName=3.2.14' <<<"$info"
+            grep -E 'versionCode=26 ' <<<"$info"
+          done
+      - name: Check QA launches and Android Back on the connected test phone
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb="$HOME/Android/Sdk/platform-tools/adb"
+          for package in com.monotheistmw.edupulse.qa com.monotheistmw.edupulse.founder.qa; do
+            launch=$("$adb" -d shell am start -W -n "$package/com.monotheistmw.edupulse.MainActivity")
+            grep -F 'Status: ok' <<< "$launch"
+            "$adb" -d shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -F "$package/" >/dev/null
+            echo "$package foreground verified"
+            "$adb" -d shell input keyevent KEYCODE_BACK
+          done
+      - name: Check capacity for local Android 14 and 16 emulators
+        shell: bash
+        run: |
+          set -eu
+          sdk="$HOME/Android/Sdk"
+          df -Pm "$sdk" | tail -1 | awk '{print "Free storage (MiB):", $4}'
+          awk '/MemTotal|MemAvailable/ {print}' /proc/meminfo
+          if [[ -r /dev/kvm && -w /dev/kvm ]]; then echo "KVM accessible"; else echo "KVM unavailable"; fi
+          find "$sdk/cmdline-tools" -name sdkmanager -type f -print || true

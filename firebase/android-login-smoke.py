@@ -10,7 +10,7 @@ def adb(*args):
 
 def check_screen(package, apk, labels):
     adb("install", apk)
-    adb("shell", "monkey", "-p", package, "1")
+    adb("shell", "am", "start", "-W", "-n", package + "/com.monotheistmw.edupulse.MainActivity")
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
         try:
@@ -29,6 +29,13 @@ def check_screen(package, apk, labels):
     raise RuntimeError(f"{package} did not display {labels} on first launch")
 
 
-check_screen("com.monotheistmw.edupulse", "/tmp/school.apk",
-             ["School Code", "Administrator Name", "Teacher", "Parent / Student"])
-check_screen("com.monotheistmw.edupulse.founder", "/tmp/founder.apk", ["Founder Email"])
+# Fresh installations must display their login UI without downloading UI scripts.
+adb("shell", "svc", "wifi", "disable")
+adb("shell", "svc", "data", "disable")
+try:
+    check_screen("com.monotheistmw.edupulse", "/tmp/school.apk",
+                 ["School Code", "Administrator Name", "Teacher", "Parent / Student"])
+    check_screen("com.monotheistmw.edupulse.founder", "/tmp/founder.apk", ["Founder Email"])
+finally:
+    adb("shell", "svc", "wifi", "enable")
+    adb("shell", "svc", "data", "enable")
