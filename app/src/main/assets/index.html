@@ -30,10 +30,15 @@
     .tile-card:active { transform: scale(0.97); border-color: #D4AF37; }
     .hidden { display: none; }
     @media print {
-      body > :not(#modalDoc), .no-print, #modalDoc.hidden { display: none !important; }
-      body { background: #ffffff !important; color: #0f172a !important; }
-      #modalDoc { position: static !important; background: transparent !important; display: block !important; padding: 0 !important; }
-      #printCard { max-height: none !important; overflow: visible !important; box-shadow: none !important; border: none !important; max-width: 100% !important; padding: 0 !important; }
+      @page { margin:12mm; }
+      body > :not(#modalDoc), .no-print, #modalDoc button, #modalDoc.hidden { display:none !important; }
+      html,body { height:auto !important; overflow:visible !important; background:#fff !important; color:#0f172a !important; }
+      #modalDoc:not(.hidden) { position:static !important; background:#fff !important; display:block !important; padding:0 !important; }
+      #printCard { max-height:none !important; overflow:visible !important; box-shadow:none !important; border:none !important; max-width:100% !important; width:100% !important; padding:0 !important; }
+      #docBody { color:#0f172a !important; overflow-wrap:anywhere; }
+      #docBody table { width:100%; table-layout:fixed; }
+      #docBody tr { break-inside:avoid; }
+      #docBody thead { display:table-header-group; }
     }
 
     /* Responsive dialog boundaries; leave document print styles unchanged. */
@@ -65,6 +70,22 @@
       #promotionReview button, #sessionRoster button { min-height:44px; }
       #mainContent .flex.gap-2:has(#inpStuSearch) { flex-wrap:wrap; }
       #mainContent .flex.gap-2:has(#inpStuSearch) #inpStuSearch { min-width:100%; }
+    }
+
+    @media screen {
+      [id^="modal"].fixed:not(.hidden) { align-items:flex-start; padding-top:max(0.75rem,env(safe-area-inset-top)); padding-bottom:max(0.75rem,env(safe-area-inset-bottom)); }
+      [id^="modal"].fixed > :first-child { margin-block:auto; max-height:calc(100vh - 1.5rem); max-height:calc(100dvh - 1.5rem); scroll-padding-block:1rem; }
+      [id^="modal"].fixed input,[id^="modal"].fixed select,[id^="modal"].fixed textarea { scroll-margin-block:1rem; }
+      button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:2px solid #B58C26; outline-offset:2px; }
+      button:disabled { opacity:.55; cursor:not-allowed; }
+    }
+    @media screen and (max-width:480px) {
+      [id^="modal"].fixed button, #mainContent button { min-height:40px; }
+      [id^="modal"].fixed input:not([type="checkbox"]):not([type="radio"]),[id^="modal"].fixed textarea,[id^="modal"].fixed select { font-size:16px; }
+      #toastContainer { z-index:90; overflow-wrap:anywhere; }
+      #mainContent .flex > * { min-width:0; }
+      #mainContent .flex:has(#stuSearchInput) { flex-wrap:wrap; }
+      #stuSearchInput { width:100%; min-width:0; }
     }
   </style>
 </head>
@@ -642,6 +663,8 @@
       const el = document.createElement('div');
       el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold ${cls}`;
       el.textContent = msg;
+      if(type==='error')el.setAttribute('role','alert');
+      while(box.childElementCount>=4&&box.firstElementChild)box.firstElementChild.remove();
       box.appendChild(el);
       setTimeout(() => el.remove(), 3200);
     }
@@ -803,6 +826,7 @@
       schoolReadErrors.clear();
       clearTimeout(schoolRenderTimer); schoolRenderTimer=null;
       state.academicSessionLoaded=false;
+      state.parentProfileState='loading';
       clearTimeout(licenseTimer);
       licenseTimer = null;
       state.unsubs.forEach((fn) => { try { fn(); } catch {} });
@@ -958,6 +982,7 @@
         state.unsubs.push(() => { routeId = null; stopRoute?.(); });
         state.unsubs.push(watch(ref(db, `${base}/students/${sid}`), (snap) => {
           const pupil = snap.val();
+          state.parentProfileState=pupil?'ready':'missing';
           state.school.students = pupil ? { [sid]: pupil } : {};
           if (className !== pupil?.className) {
             stopOpenSlots?.();
@@ -983,6 +1008,9 @@
           }
           if (state.connected) setSyncPill('connected');
           scheduleSchoolRender();
+        },()=>{
+          state.parentProfileState='error';state.school.students={};
+          schoolReadErrors.add('student-profile');setSyncPill('error');scheduleSchoolRender();
         }));
         state.unsubs.push(watch(ref(db, `${base}/attendanceByStudent/${sid}`), (snap) => {
           state.school.attendanceByStudent = { [sid]: snap.val() || {} };
@@ -3280,10 +3308,12 @@
               });
               showToast('GPS check-in saved!');
             } catch (err) { showToast(err.message, 'error'); }
-          }, () => {
+          }, (err) => {
+            if(state.user?.uid!==actor||state.schoolId!==schoolId)return;
             setSyncPill(state.connected ? 'connected' : 'offline');
-            showToast('Enable high-accuracy GPS location to punch in.', 'error');
-          }, { enableHighAccuracy: true, timeout: 10000 });
+            const messages={1:'Location permission denied. Allow location in Android Settings to check in.',2:'Location unavailable. Enable device location and try outdoors.',3:'Location request timed out. Move to a clearer area and retry.'};
+            showToast(messages[err?.code]||'Unable to obtain location. No check-in was saved.','error');
+          }, { enableHighAccuracy: true, timeout: 15000, maximumAge:0 });
         });
       } else if (sub === 'timetable') {
         main.innerHTML = `
@@ -4032,8 +4062,10 @@
 
     function shareDiaryPng(entries) {
       if (!entries.length) { showToast('Add at least one diary entry first.', 'error'); return; }
+      const fullText=[state.school.name||'EduPulse School','Class '+state.diaryClass+' — '+state.diaryDate,...entries.map(d=>[d.subject||'Subject','Classwork: '+(d.classwork||'—'),'Homework: '+(d.homework||'—')].join('\n'))].join('\n\n');
       const canvas = document.getElementById('diaryCanvas');
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas?.getContext('2d');
+      if(!ctx){copyText(fullText,'Full diary copied. Image rendering is unavailable.');return;}
       // 9:16 Vertical WhatsApp Status / Story Canvas (1080 x 1920)
       canvas.width = 1080;
       canvas.height = 1920;
@@ -4081,10 +4113,27 @@
         return out.length ? out : ['—'];
       };
 
-      const maxCards = Math.min(entries.length, 6);
+      // Do not silently omit subjects or long assignments. Text fallback
+      // preserves every entry when a single readable status image cannot fit.
+      ctx.font='22px sans-serif';
+      const exceeds=(value)=>{
+        const words=String(value||'—').trim().split(/\s+/);let line='',count=1;
+        for(const word of words){
+          if(ctx.measureText(word).width>720)return true;
+          const next=line?line+' '+word:word;
+          if(ctx.measureText(next).width>720){count++;line=word;}else line=next;
+        }
+        return count>2;
+      };
+      if(entries.length>6||entries.some(d=>exceeds(d.classwork)||exceeds(d.homework)||String(d.subject||'').length>22)){
+        copyText(fullText,'Full diary copied for WhatsApp. Too much text for a readable single image.');return;
+      }
+      const maxCards = entries.length;
       const availH = 1440;
       const gap = 22;
       const cardH = Math.min(230, Math.floor((availH - gap * (maxCards - 1)) / Math.max(1, maxCards)));
+      // Two wrapped lines for each assignment require at least 212 px.
+      if(cardH<212){copyText(fullText,'Full diary copied for WhatsApp. Too many subjects for one image.');return;}
       let y = 335;
       ctx.textAlign = 'left';
 
@@ -4132,7 +4181,7 @@
 
       const b64 = canvas.toDataURL('image/png').split(',')[1];
       const fname = `Diary_9x16_Class_${state.diaryClass}_${state.diaryDate}.png`;
-      const cap = `*${state.school.name}* — Class ${state.diaryClass} Classwork & Homework (${state.diaryDate})`;
+      const cap = `*${state.school.name||'EduPulse School'}* — Class ${state.diaryClass} Classwork & Homework (${state.diaryDate})`;
       if (window.AndroidBridge?.shareImageToWhatsApp) { window.AndroidBridge.shareImageToWhatsApp(fname, b64, cap); return; }
       const a = document.createElement('a'); a.download = fname; a.href = `data:image/png;base64,${b64}`; a.click();
       showToast('9:16 Classwork & Homework PNG downloaded!');
@@ -4381,7 +4430,7 @@
     // ===================== PARENT VIEWS (CHILD-SCOPED ONLY) =====================
     function renderParentHome(main) {
       const stu = state.school.students?.[state.studentId];
-      if (!stu) { main.innerHTML = `<p class="text-center text-sm text-slate-400 py-10">Loading student profile...</p>`; return; }
+      if(!stu){const msg=state.parentProfileState==='missing'?'No student profile is linked. Contact your school administrator.':state.parentProfileState==='error'?'Student profile could not be loaded. Check access or reconnect.':'Loading student profile…';main.innerHTML=`<p role="status" class="text-center text-sm text-slate-500 py-10">${esc(msg)}</p>`;return;}
       const hist = state.school.attendanceByStudent?.[state.studentId] || {};
       const dates = Object.keys(hist).sort((a, b) => b.localeCompare(a));
       let p = 0, a = 0, l = 0;
@@ -4755,9 +4804,14 @@
         if (state.lastCertData) renderCertificatePng(state.lastCertData);
       });
       document.getElementById('btnPrintDoc').addEventListener('click', async () => {
-        if (!await confirmOpenReceipt()) return;
-        if (window.AndroidBridge?.printPage) { window.AndroidBridge.printPage(state.lastDocTitle); return; }
-        const content = document.getElementById('docBody')?.innerHTML || '';
+        const modal=document.getElementById('modalDoc'),body=document.getElementById('docBody');
+        if(!modal||modal.classList.contains('hidden')||!body?.textContent?.trim()){showToast('Open a receipt or document before printing.','error');return;}
+        const actor=state.user?.uid,school=state.schoolId,original=body.innerHTML,title=state.lastDocTitle;
+        if(!await confirmOpenReceipt()||actor!==state.user?.uid||school!==state.schoolId||modal.classList.contains('hidden')||body.innerHTML!==original||title!==state.lastDocTitle)return;
+        if (window.AndroidBridge?.printPage) { window.AndroidBridge.printPage(title); return; }
+        const clone=body.cloneNode(true);
+        clone.querySelectorAll('button,.no-print').forEach(n=>n.remove());
+        const content=clone.innerHTML;
         const printable = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(state.lastDocTitle)}</title><style>body{font-family:Georgia,serif;padding:28px;color:#0f172a;background:#fff} table{width:100%;border-collapse:collapse} th,td{border:1px solid #cbd5e1;padding:6px;font-size:12px} .border-2{border:3px solid #0B1F3A;outline:2px solid #D4AF37;outline-offset:-8px;padding:28px;border-radius:12px}</style></head><body>${content}<script>window.onload=function(){window.print();};<\/script></body></html>`;
         const w = window.open('', '_blank', 'width=900,height=700');
         if (w) {

@@ -298,3 +298,18 @@ assert.match(fs.readFileSync(require('node:path').join(__dirname,'../app/src/mai
    assert.ok(!bindings(html).has('ROSTER_FIELDS'),'Founder inline script must not redeclare migration global');
    assert.ok(bindings(html).has('PROFILE_ROSTER_FIELDS'),'Missing unique profile projection binding');
  }
+
+{
+  const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
+  const school=fs.readFileSync(path.join(__dirname,'../app/src/main/assets/index.html'),'utf8');
+  const founder=fs.readFileSync(path.join(__dirname,'../founder/web/index.html'),'utf8');
+  const native=fs.readFileSync(path.join(__dirname,'../app/src/main/java/com/monotheistmw/edupulse/MainActivity.java'),'utf8');
+  for(const source of [school,founder]){assert.match(source,/scroll-padding-block:1rem/);assert.match(source,/button:focus-visible/);}
+  assert.match(school,/entries\.length>6\|\|entries\.some/);
+  assert.match(school,/modal\.classList\.contains\('hidden'\).*body\?\.textContent/);
+  assert.match(school,/state\.parentProfileState='error'/);
+  assert.match(native,/WindowInsets\.Type\.ime\(\)/);
+  assert.match(native,/MediaStore\.Downloads\.IS_PENDING, 1/);
+  assert.match(native,/MediaStore\.Downloads\.IS_PENDING, 0/);
+  console.log('UI source guardrails passed');
+}

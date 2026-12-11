@@ -60,6 +60,22 @@
       #mainContent .flex.gap-2:has(#inpStuSearch) { flex-wrap:wrap; }
       #mainContent .flex.gap-2:has(#inpStuSearch) #inpStuSearch { min-width:100%; }
     }
+
+    @media screen {
+      [id^="modal"].fixed:not(.hidden) { align-items:flex-start; padding-top:max(0.75rem,env(safe-area-inset-top)); padding-bottom:max(0.75rem,env(safe-area-inset-bottom)); }
+      [id^="modal"].fixed > :first-child { margin-block:auto; max-height:calc(100vh - 1.5rem); max-height:calc(100dvh - 1.5rem); scroll-padding-block:1rem; }
+      [id^="modal"].fixed input,[id^="modal"].fixed select,[id^="modal"].fixed textarea { scroll-margin-block:1rem; }
+      button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:2px solid #B58C26; outline-offset:2px; }
+      button:disabled { opacity:.55; cursor:not-allowed; }
+    }
+    @media screen and (max-width:480px) {
+      [id^="modal"].fixed button, #mainContent button { min-height:40px; }
+      [id^="modal"].fixed input:not([type="checkbox"]):not([type="radio"]),[id^="modal"].fixed textarea,[id^="modal"].fixed select { font-size:16px; }
+      #toastContainer { z-index:90; overflow-wrap:anywhere; }
+      #mainContent .flex > * { min-width:0; }
+      #mainContent .flex:has(#stuSearchInput) { flex-wrap:wrap; }
+      #stuSearchInput { width:100%; min-width:0; }
+    }
   </style>
 </head>
 <body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
@@ -439,6 +455,8 @@
       const el = document.createElement('div');
       el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold ${cls}`;
       el.textContent = msg;
+      if(type==='error')el.setAttribute('role','alert');
+      while(box.childElementCount>=4&&box.firstElementChild)box.firstElementChild.remove();
       box.appendChild(el);
       setTimeout(() => el.remove(), 3400);
     }

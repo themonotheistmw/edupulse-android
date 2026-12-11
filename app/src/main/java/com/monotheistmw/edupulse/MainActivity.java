@@ -128,7 +128,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
             rootContainer.setOnApplyWindowInsetsListener((view, insets) -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    Insets sysBars = insets.getInsets(WindowInsets.Type.systemBars());
+                    Insets sysBars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                     view.setPadding(sysBars.left, sysBars.top, sysBars.right, sysBars.bottom);
                 } else {
                     view.setPadding(
@@ -532,11 +532,20 @@ public class MainActivity extends Activity {
                         values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
                         values.put(MediaStore.Downloads.MIME_TYPE, safeMime);
                         values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                        values.put(MediaStore.Downloads.IS_PENDING, 1);
                         Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
                         if (uri == null) throw new IOException("Could not create file in Downloads");
-                        try (OutputStream os = getContentResolver().openOutputStream(uri)) {
-                            if (os == null) throw new IOException("Could not open output stream");
-                            os.write(bytes);
+                        try {
+                            try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+                                if (os == null) throw new IOException("Could not open output stream");
+                                os.write(bytes);
+                            }
+                            ContentValues ready = new ContentValues();
+                            ready.put(MediaStore.Downloads.IS_PENDING, 0);
+                            if (getContentResolver().update(uri, ready, null, null) != 1) throw new IOException("Could not finalize download");
+                        } catch (Exception failure) {
+                            getContentResolver().delete(uri, null, null);
+                            throw failure;
                         }
                         savedMessage = "Saved to Downloads: " + safeName;
                     } else {
@@ -548,10 +557,15 @@ public class MainActivity extends Activity {
                         if (dir == null) dir = getFilesDir();
                         if (!dir.exists() && !dir.mkdirs()) throw new IOException("Could not create Downloads folder");
                         File file = new File(dir, safeName);
+                        if (file.exists()) file = File.createTempFile("EduPulse_", "_" + safeName, dir);
                         try (FileOutputStream fos = new FileOutputStream(file)) {
                             fos.write(bytes);
+                        } catch (IOException failure) {
+                            file.delete();
+                            throw failure;
                         }
-                        savedMessage = "Saved to Downloads: " + safeName;
+                        savedMessage = hasLegacyWrite ? "Saved to Downloads: " + file.getName()
+                                : "Storage permission unavailable. Saved in app-specific storage: " + file.getName();
                     }
 
                     final String msg = savedMessage;
@@ -601,7 +615,11 @@ public class MainActivity extends Activity {
                                 startActivity(intent);
                             } catch (Exception ex2) {
                                 intent.setPackage(null);
-                                startActivity(Intent.createChooser(intent, "Share via WhatsApp"));
+                                try {
+                                    startActivity(Intent.createChooser(intent, "Share image"));
+                                } catch (Exception unavailable) {
+                                    Toast.makeText(MainActivity.this, "No compatible image sharing app is available.", Toast.LENGTH_LONG).show();
+                                }
                             }
                         }
                     });
@@ -623,9 +641,11 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try {
                     PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
-                    if (printManager != null && webView != null) {
+                    if (printManager != null && webView != null && !isFinishing() && !isDestroyed()) {
                         PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter(safeTitle);
                         printManager.print(safeTitle, adapter, new PrintAttributes.Builder().build());
+                    } else {
+                        Toast.makeText(MainActivity.this, "Printing is unavailable. Reopen the document and try again.", Toast.LENGTH_LONG).show();
                     }
                 } catch (Exception e) {
                     Toast.makeText(MainActivity.this, "Print failed: " + e.getMessage(), Toast.LENGTH_SHORT).show();
