@@ -1,7 +1,7 @@
 name: EduPulse 3.2.15 security regression (no deployment)
 on:
   push:
-    branches: [repair/3.2.15-security, repair/3.2.15-finance, repair/3.2.15-offline, repair/3.2.15-performance, repair/3.2.15-ui]
+    branches: [repair/3.2.15-security, repair/3.2.15-finance, repair/3.2.15-offline, repair/3.2.15-performance, repair/3.2.15-ui, repair/3.2.15-founder]
   workflow_dispatch:
 permissions:
   contents: read

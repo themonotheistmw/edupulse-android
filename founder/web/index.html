@@ -2349,11 +2349,19 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4">
             <h3 class="text-base font-bold">School data export</h3>
-            <p class="text-xs text-slate-500">Select a school. This unencrypted JSON file contains private school records. Store it somewhere protected.</p><select id="exportSchool" aria-label="School to export" class="p-2 rounded">${Object.keys(state.schools).map(code => `<option value="${esc(code)}" ${code === state.selectedSchoolCode ? 'selected' : ''}>${esc(code)}</option>`).join('')}</select><p></p>
+            <p class="text-xs text-slate-500">Select a school. This password-encrypted backup contains private school records. Keep the passphrase safe. Authentication accounts and vault credentials are not included.</p><select id="exportSchool" aria-label="School to export" class="p-2 rounded">${Object.keys(state.schools).map(code => `<option value="${esc(code)}" ${code === state.selectedSchoolCode ? 'selected' : ''}>${esc(code)}</option>`).join('')}</select><p></p>
             <button id="btnDownloadBackup" type="button" class="px-4 py-2.5 rounded-xl oxford-btn text-sm font-semibold inline-flex items-center gap-2">
               <i data-lucide="download" class="w-4 h-4"></i>
-              <span>Export selected school (${todayIST()})</span>
+              <span>Export encrypted school backup (${todayIST()})</span>
             </button>
+            <div class="space-y-2 border-t pt-3">
+              <label for="restoreSchoolFile" class="block text-sm font-bold">Recover a missing school</label>
+              <input id="restoreSchoolFile" type="file" accept=".json,application/json" class="w-full text-sm">
+              <button id="btnReviewSchoolBackup" type="button" class="oxford-btn rounded p-2">Decrypt and review backup</button>
+              <p id="schoolRestoreReview" role="status" class="text-xs"></p>
+              <button id="btnRestoreSchoolBackup" type="button" class="oxford-btn rounded p-2" disabled>Restore reviewed missing school</button>
+              <p class="text-xs">Never overwrites an existing school. Restores records in Paused status; accounts, device approval and licenses must be provisioned separately.</p>
+            </div>
           </div>
 
           <button id="btnMigrationPreview" type="button" class="oxford-btn p-3 rounded-xl">Check financial migration readiness</button>
@@ -2500,23 +2508,64 @@
           };
         } catch(err) { showToast(err.message,'error'); }
       };
-      document.getElementById('btnDownloadBackup')?.addEventListener('click', async () => {
-        const code = document.getElementById('exportSchool').value;
-        if (!code || !state.schools[code]) return;
-        const snapshot = createSchoolExport(code,state.schools[code],new Date().toISOString());
-        await writeAudit(code,'EXPORT_SCHOOL',code,{ formatVersion:snapshot.formatVersion });
-        if (window.AndroidBridge?.saveFile) {
-          window.AndroidBridge.saveFile('EduPulse_' + code + '_' + todayIST() + '.json', JSON.stringify(snapshot), 'application/json', false);
-          return;
-        }
-        const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `EduPulse_${code}_${todayIST()}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        showToast('Backup downloaded.');
+      let reviewedBackup=null;
+      const backupInput=document.getElementById('restoreSchoolFile'),restoreButton=document.getElementById('btnRestoreSchoolBackup'),reviewText=document.getElementById('schoolRestoreReview');
+      backupInput?.addEventListener('change',()=>{reviewedBackup=null;restoreButton.disabled=true;reviewText.textContent='';});
+      document.getElementById('btnDownloadBackup')?.addEventListener('click',async()=>{
+        const code=document.getElementById('exportSchool').value,same=founderSession();
+        if(!code||!same()||!state.connected)return showToast('Connect to export a verified backup.','error');
+        const button=document.getElementById('btnDownloadBackup');button.disabled=true;
+        try{
+          const phrase=await requestSecret('Choose a backup passphrase (12 or more characters). You will need it for recovery.',12);
+          if(!phrase||!same())return;
+          const repeat=await requestSecret('Repeat the backup passphrase.',12);
+          if(phrase!==repeat)throw Error('Passphrases did not match.');
+          if(!same())return;
+          const records=(await get(ref(db,'schools_platform_v1/schools/'+code))).val();
+          if(!same())return;
+          const snapshot=createSchoolExport(code,records,new Date().toISOString());
+          const encrypted=await encryptSchoolBackup(snapshot,phrase);
+          if(!same())return;
+          await writeAudit(code,'EXPORT_SCHOOL',code,{formatVersion:2,encrypted:true});
+          if(!same())return;
+          const name='EduPulse_'+code+'_'+todayIST()+'.encrypted.json',content=JSON.stringify(encrypted);
+          if(window.AndroidBridge?.saveFile){window.AndroidBridge.saveFile(name,content,'application/json',false);return;}
+          const url=URL.createObjectURL(new Blob([content],{type:'application/json'})),a=document.createElement('a');
+          a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+          showToast('Encrypted backup download requested.','info');
+        }catch(err){if(same())showToast(err.message,'error');}finally{button.disabled=false;}
+      });
+      document.getElementById('btnReviewSchoolBackup')?.addEventListener('click',async()=>{
+        const same=founderSession(),file=backupInput.files?.[0];
+        reviewedBackup=null;restoreButton.disabled=true;
+        try{
+          if(!file||file.size>6*1024*1024)throw Error('Select an encrypted backup below 6 MB.');
+          const phrase=await requestSecret('Enter the original backup passphrase.',12);
+          if(!phrase||!same())return;
+          const backup=await decryptSchoolBackup(JSON.parse(await file.text()),phrase);
+          if(!same()||!backupInput.isConnected||backupInput.files?.[0]!==file)return;
+          if(!/^[A-Za-z0-9_-]{1,80}$/.test(backup.schoolCode)||backup.formatVersion!==1||!backup.school||typeof backup.school!=='object')throw Error('Invalid school backup.');
+          if((await get(ref(db,'schools_platform_v1/schools/'+backup.schoolCode))).exists())throw Error('School already exists. Overwriting is prohibited.');
+          if(!same()||!backupInput.isConnected||backupInput.files?.[0]!==file)return;
+          reviewedBackup=backup;reviewText.textContent=backup.schoolCode+' — '+Object.keys(backup.school.students||{}).length+' pupils; exported '+backup.exportedAt+'. Records only. Restore will leave school paused.';restoreButton.disabled=false;
+        }catch(err){if(same())reviewText.textContent=err.message;}
+      });
+      restoreButton?.addEventListener('click',async()=>{
+        const same=founderSession(),backup=reviewedBackup;
+        if(!backup||!same()||!state.connected)return;
+        if(window.prompt('Type the exact school code to restore '+backup.schoolCode)!==backup.schoolCode)return;
+        const password=await requestSecret('Re-enter Founder password to authorize recovery.');
+        if(!password||!same()||!restoreButton.isConnected||reviewedBackup!==backup)return;
+        restoreButton.disabled=true;
+        try{
+          await state.user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(state.user.email,password));
+          if(!same())return;
+          const token=await state.user.getIdToken(true);
+          if(!same()||reviewedBackup!==backup)return;
+          const result=await fetch('https://edupulse-pin-reset.onrender.com/restoreMissingSchool',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({backup})});
+          if(!result.ok)throw Error('Restore not confirmed ('+result.status+'). Refresh and review the school list before retrying.');
+          if(same()){reviewedBackup=null;reviewText.textContent='School recovered in Paused status. Verify records and provision access before activation.';showToast('School recovery confirmed.');}
+        }catch(err){if(same())reviewText.textContent=err.message;}finally{if(same())restoreButton.disabled=!reviewedBackup;}
       });
 
       document.getElementById('sheetCfgSchool')?.addEventListener('change', (e) => {
