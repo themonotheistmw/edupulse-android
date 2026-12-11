@@ -1,0 +1,49 @@
+name: EduPulse 3.2.15 Play-specific private bundle
+on:
+  push:
+    branches: [qa/3.2.15-play-compliance]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node firebase/play-update.test.cjs && node firebase/release-update.test.cjs
+      - name: Build and inspect private unsigned Play bundle
+        run: |
+          set -euo pipefail
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          export ANDROID_HOME="$HOME/Android/Sdk"
+          gradle=("$HOME/Tools/gradle-8.13/bin/gradle" --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx1536m -PedupulseFounder=false -PedupulsePlay=true)
+          "${gradle[@]}" --offline :app:clean
+          mkdir -p app/build/generated/uiVendorAssets/ui-vendor
+          if [[ -d "$HOME/Tools/edupulse-vendor-cache" ]]; then cp -R "$HOME/Tools/edupulse-vendor-cache/." app/build/generated/uiVendorAssets/ui-vendor/; fi
+          "${gradle[@]}" :app:prepareUiVendor
+          "${gradle[@]}" :app:bundleRelease :app:assembleRelease
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/play-policy-badging.txt"
+          grep -F "targetSdkVersion:'36'" "$RUNNER_TEMP/play-policy-badging.txt"
+          bundle=app/build/outputs/bundle/release/app-release.aab
+          unzip -p "$bundle" base/assets/release-update.js | cmp - app/src/play/assets/release-update.js
+          unzip -p "$bundle" base/assets/index.html | cmp - app/src/main/assets/index.html
+          unzip -Z1 "$bundle" > "$RUNNER_TEMP/play-policy-entries.txt"
+          if grep -E '(^|/)lib/.*\.so$|^base/assets/workspace/' "$RUNNER_TEMP/play-policy-entries.txt"; then exit 1; fi
+          out="$RUNNER_TEMP/play-policy-3215"
+          mkdir -p "$out"
+          cp "$bundle" "$out/EduPulse-School-3.2.15-Play-unsigned.aab"
+          cp "$RUNNER_TEMP/play-policy-badging.txt" "$out/"
+          (cd "$out" && sha256sum *.aab > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EduPulse-School-3.2.15-Play-private-unsigned
+          path: ${{ runner.temp }}/play-policy-3215/
+          retention-days: 7
+          if-no-files-found: error
