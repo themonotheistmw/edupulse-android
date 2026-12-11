@@ -181,6 +181,17 @@ async function test(file,school,workspace=false){
   assert.equal(ids.get('dCw').value,'Subtract fractions');
   vm.runInContext('diaryDrafts.clear(); renderDiary(testPanel)',ctx);
   assert.equal(ids.get('dCw').value,'Subtract fractions');
+  // Drafts must survive age, logout and an unrelated user/school session.
+  for(const [key,value] of localDrafts){if(key.startsWith('edupulse-academic-draft-v1:')){const rec=JSON.parse(value);rec.savedAt=Date.now()-30*86400000;localDrafts.set(key,JSON.stringify(rec));}}
+  vm.runInContext('diaryDrafts.clear(); renderDiary(testPanel)',ctx);
+  assert.equal(ids.get('dCw').value,'Subtract fractions');
+  await authChange(null);
+  vm.runInContext("state.user={uid:'other'}; state.schoolId='TEST-01'; state.role='teacher'; renderDiary(testPanel)",ctx);
+  assert.equal(ids.get('dCw').value,'');
+  vm.runInContext("state.user={uid:'teacher'}; state.schoolId='OTHER'; renderDiary(testPanel)",ctx);
+  assert.equal(ids.get('dCw').value,'');
+  vm.runInContext("state.schoolId='TEST-01'; diaryDrafts.clear(); renderDiary(testPanel)",ctx);
+  assert.equal(ids.get('dCw').value,'Subtract fractions');
   vm.runInContext("state.diaryClass='8th'; renderDiary(testPanel)",ctx);
   assert.equal(ids.get('dCw').value,'');
   vm.runInContext('renderApp=()=>{};',ctx);

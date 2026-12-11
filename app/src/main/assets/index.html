@@ -665,6 +665,13 @@
       const dot = document.getElementById('syncDot');
       const lbl = document.getElementById('syncLabel');
       const last = document.getElementById('headerLastSync');
+      if(mode==='connected'&&schoolReadErrors.size)mode='error';
+      if(mode==='error'){
+        pill.className='inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+        dot.className='w-2 h-2 rounded-full bg-amber-500';
+        lbl.textContent='Review sync';
+        return;
+      }
       if (mode === 'connected') {
         pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
@@ -789,7 +796,11 @@
       const actor=state.user?.uid,school=state.schoolId;
       schoolRenderTimer=setTimeout(()=>{schoolRenderTimer=null;if(state.user?.uid===actor&&state.schoolId===school&&actor)renderApp();},16);
     }
+    let schoolSubscriptionEpoch=0;
+    const schoolReadErrors=new Set();
     function clearUnsubs() {
+      schoolSubscriptionEpoch++;
+      schoolReadErrors.clear();
       clearTimeout(schoolRenderTimer); schoolRenderTimer=null;
       state.academicSessionLoaded=false;
       clearTimeout(licenseTimer);
@@ -801,8 +812,19 @@
     function subscribeSchool() {
       clearUnsubs();
       const base = `schools_platform_v1/schools/${state.schoolId}`;
-
+      const epoch=schoolSubscriptionEpoch,actor=state.user?.uid,school=state.schoolId;
+      const current=()=>schoolSubscriptionEpoch===epoch&&state.user?.uid===actor&&state.schoolId===school;
+      const guarded=(fn)=>(...args)=>{if(current())return fn(...args);};
+      // Every subscription is scoped to the current authenticated school.
+      // Ignore callbacks already queued when listeners are detached.
+      const rawOnValue=onValue;
+      const watch=(source,callback,onError)=>rawOnValue(source,guarded(callback),guarded(onError||((err)=>{
+        schoolReadErrors.add('school-data');
+        setSyncPill('error');
+        showToast('Some school data could not be loaded. Reconnect or ask your administrator to check access.','error');
+      })));
       const showPaused = async (reason) => {
+        if(!current())return;
         clearUnsubs();
         await signOut(auth);
         const err = document.getElementById('loginError');
@@ -811,14 +833,14 @@
       };
       if (founderWorkspace) {
         const leave = () => location.replace('../index.html');
-        state.unsubs.push(onValue(ref(db, 'founders/' + state.user.uid), snap => {
+        state.unsubs.push(watch(ref(db, 'founders/' + state.user.uid), snap => {
           if (snap.val() !== true) leave();
         }, leave));
-        state.unsubs.push(onValue(ref(db, base + '/name'), snap => {
+        state.unsubs.push(watch(ref(db, base + '/name'), snap => {
           if (!snap.exists()) leave();
         }, leave));
       } else {
-        state.unsubs.push(onValue(ref(db, `${base}/status`), snap => {
+        state.unsubs.push(watch(ref(db, `${base}/status`), snap => {
           if (snap.val() !== 'Active') showPaused();
         }, showPaused));
         const licenseSchool = state.schoolId, licenseUser = state.user.uid;
@@ -838,16 +860,16 @@
           const deadlines=[expiresAt,deviceMode&&deviceLoaded?deviceLicense?.expiresAt:null].filter(Number.isFinite);
           if(deadlines.length)licenseTimer = setTimeout(checkLicense, Math.max(1,Math.min(1800000,Math.min(...deadlines)-Date.now()-offset)));
         };
-        state.unsubs.push(onValue(ref(db, '.info/serverTimeOffset'), snap => {
+        state.unsubs.push(watch(ref(db, '.info/serverTimeOffset'), snap => {
           offset = Number.isFinite(snap.val()) ? snap.val() : 0;
           checkLicense();
         }));
-        state.unsubs.push(onValue(ref(db, base + '/licenseExpiresAt'), snap => {
+        state.unsubs.push(watch(ref(db, base + '/licenseExpiresAt'), snap => {
           expiresAt = snap.val();
           checkLicense();
         }, showPaused));
-        state.unsubs.push(onValue(ref(db,base+'/installationEnforced'),snap=>{deviceMode=snap.val()===true;checkLicense();},showPaused));
-        if(state.installationId)state.unsubs.push(onValue(ref(db,base+'/licensedInstallations/'+state.installationId),snap=>{deviceLoaded=true;deviceLicense=snap.val();checkLicense();},showPaused));
+        state.unsubs.push(watch(ref(db,base+'/installationEnforced'),snap=>{deviceMode=snap.val()===true;checkLicense();},showPaused));
+        if(state.installationId)state.unsubs.push(watch(ref(db,base+'/licensedInstallations/'+state.installationId),snap=>{deviceLoaded=true;deviceLicense=snap.val();checkLicense();},showPaused));
         const accessChanged = async () => {
           clearUnsubs();
           await signOut(auth);
@@ -855,7 +877,7 @@
           err.textContent = 'Your school access changed. Sign in again with the details from your Founder.';
           err.classList.remove('hidden');
         };
-        state.unsubs.push(onValue(ref(db, 'user_roles/' + state.user.uid), snap => {
+        state.unsubs.push(watch(ref(db, 'user_roles/' + state.user.uid), snap => {
           const next = snap.val();
           if (!next?.schoolId || !['admin', 'teacher', 'accountant', 'parent'].includes(next.role) || (next.role === 'parent' && !next.studentId)) {
             accessChanged();
@@ -870,13 +892,13 @@
         }, accessChanged));
       }
 
-      state.unsubs.push(onValue(ref(db, '.info/connected'), (snap) => {
+      state.unsubs.push(watch(ref(db, '.info/connected'), (snap) => {
         state.connected = Boolean(snap.val());
         setSyncPill(state.connected ? 'connected' : 'offline');
         if(state.connected){void syncStoredDiaries();void syncStoredReceipts();}
       }));
 
-      state.unsubs.push(onValue(ref(db, 'schools_platform_v1/appConfig/minAppVersion'), (snap) => {
+      state.unsubs.push(watch(ref(db, 'schools_platform_v1/appConfig/minAppVersion'), (snap) => {
         const minVer = snap.val();
         const banner = document.getElementById('bannerAlert');
         if (minVer && newerSchoolRelease(minVer, APP_VERSION)) {
@@ -891,14 +913,21 @@
         let source = ref(db, `${base}/${subPath}`);
         if (subPath === 'libraryIssues' && state.role === 'parent') source = source.orderByChild('studentId').equalTo(state.studentId);
         if (subPath === 'staffLeaves' && state.role === 'teacher') source = source.orderByChild('uid').equalTo(state.user.uid);
-        state.unsubs.push(onValue(source, (snap) => {
+        state.unsubs.push(watch(source, (snap) => {
           state.school[targetKey] = snap.val() || (typeof state.school[targetKey] === 'string' ? '' : {});
-          if (state.connected) setSyncPill('connected');
+          schoolReadErrors.delete(targetKey);
+          if (state.connected) setSyncPill(schoolReadErrors.size?'error':'connected');
+          scheduleSchoolRender();
+        },()=>{
+          schoolReadErrors.add(targetKey);
+          state.school[targetKey]=typeof state.school[targetKey]==='string'?'':{};
+          setSyncPill('error');
+          showToast('Unable to load '+targetKey+'. Review your connection or permissions.','error');
           scheduleSchoolRender();
         }));
       };
 
-      state.unsubs.push(onValue(ref(db,base+'/academicSession'),snap=>{
+      state.unsubs.push(watch(ref(db,base+'/academicSession'),snap=>{
         state.school.academicSession=typeof snap.val()==='string'?snap.val():'';
         state.academicSessionLoaded=true;
         if(state.connected){void syncStoredDiaries();void syncStoredReceipts();}
@@ -909,7 +938,7 @@
       bind('notices', 'notices');
       bind('examConfigs', 'examConfigs');
       bind('classTeachers', 'classTeachers');
-      state.unsubs.push(onValue(ref(db, `${base}/holidays`), (snap) => {
+      state.unsubs.push(watch(ref(db, `${base}/holidays`), (snap) => {
         state.school.holidays = snap.val() || {};
         if (state.connected) setSyncPill('connected');
         renderHolidayModalList();
@@ -921,13 +950,13 @@
         const slots = ref(db,base + '/ptmSlots');
         let className, stopOpenSlots, open = {}, booked = {};
         const displaySlots = () => { state.school.ptmSlots = { ...open,...booked }; renderApp(); };
-        state.unsubs.push(onValue(slots.orderByChild('bookedByStudentId').equalTo(sid), snap => {
+        state.unsubs.push(watch(slots.orderByChild('bookedByStudentId').equalTo(sid), snap => {
           booked = snap.val() || {}; displaySlots();
         }));
         state.unsubs.push(() => { className = null; stopOpenSlots?.(); });
         let routeId, stopRoute;
         state.unsubs.push(() => { routeId = null; stopRoute?.(); });
-        state.unsubs.push(onValue(ref(db, `${base}/students/${sid}`), (snap) => {
+        state.unsubs.push(watch(ref(db, `${base}/students/${sid}`), (snap) => {
           const pupil = snap.val();
           state.school.students = pupil ? { [sid]: pupil } : {};
           if (className !== pupil?.className) {
@@ -936,7 +965,7 @@
             open = {};
             state.school.ptmSlots = { ...booked };
             const selectedClass = className;
-            if (selectedClass) stopOpenSlots = onValue(slots.orderByChild('availableClass').equalTo(selectedClass), snap => {
+            if (selectedClass) stopOpenSlots = watch(slots.orderByChild('availableClass').equalTo(selectedClass), snap => {
               if (className !== selectedClass) return;
               open = snap.val() || {}; displaySlots();
             });
@@ -946,7 +975,7 @@
             state.school.transport = {};
             routeId = pupil?.routeId;
             const subscribedRoute = routeId;
-            if (subscribedRoute) stopRoute = onValue(ref(db, base + '/transport/' + subscribedRoute), route => {
+            if (subscribedRoute) stopRoute = watch(ref(db, base + '/transport/' + subscribedRoute), route => {
               if (routeId !== subscribedRoute) return;
               state.school.transport = route.exists() ? { [subscribedRoute]: route.val() } : {};
               renderApp();
@@ -955,31 +984,31 @@
           if (state.connected) setSyncPill('connected');
           renderApp();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/attendanceByStudent/${sid}`), (snap) => {
+        state.unsubs.push(watch(ref(db, `${base}/attendanceByStudent/${sid}`), (snap) => {
           state.school.attendanceByStudent = { [sid]: snap.val() || {} };
           renderApp();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/homeworkDone/${sid}`), (snap) => {
+        state.unsubs.push(watch(ref(db, `${base}/homeworkDone/${sid}`), (snap) => {
           state.school.homeworkDone = { [sid]: snap.val() || {} };
           renderApp();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/marks/${sid}`), (snap) => {
+        state.unsubs.push(watch(ref(db, `${base}/marks/${sid}`), (snap) => {
           state.school.marks = { [sid]: snap.val() || {} };
           renderApp();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/payments/${sid}`), (snap) => {
+        state.unsubs.push(watch(ref(db, `${base}/payments/${sid}`), (snap) => {
           state.school.payments = { [sid]: snap.val() || {} };
           renderApp();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/studentNotices/${sid}`), (snap) => {
+        state.unsubs.push(watch(ref(db, `${base}/studentNotices/${sid}`), (snap) => {
           state.school.studentNotices = { [sid]: snap.val() || {} };
           renderApp();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/parentMessages/${sid}`), (snap) => {
+        state.unsubs.push(watch(ref(db, `${base}/parentMessages/${sid}`), (snap) => {
           state.school.parentMessages = { [sid]: snap.val() || {} };
           renderApp();
         }));
-        state.unsubs.push(onValue(ref(db, `${base}/studentLeaves/${sid}`), (snap) => {
+        state.unsubs.push(watch(ref(db, `${base}/studentLeaves/${sid}`), (snap) => {
           state.school.studentLeaves = { [sid]: snap.val() || {} };
           renderApp();
         }));
@@ -990,7 +1019,7 @@
         if (state.role === 'teacher') {
           let stopRoster = null;
           state.unsubs.push(() => { if(stopRoster)stopRoster(); });
-          state.unsubs.push(onValue(ref(db, base+'/teacherRosterEnabled'), snap => {
+          state.unsubs.push(watch(ref(db, base+'/teacherRosterEnabled'), snap => {
             if(stopRoster)stopRoster();
             state.school.students={};
             if(snap.val()!==true){
@@ -998,7 +1027,7 @@
               showToast('The restricted class roster needs Founder migration before teachers can access student records.','error');
               return;
             }
-            stopRoster=onValue(ref(db,base+'/teacherRoster'), roster => {
+            stopRoster=watch(ref(db,base+'/teacherRoster'), roster => {
               state.school.students=roster.val()||{};
               renderApp();
             },()=>showToast('Unable to load the class roster. Contact the school administrator.','error'));
@@ -1021,7 +1050,7 @@
         bind('ptmSlots', 'ptmSlots');
         if (state.role === 'admin' || state.role === 'accountant') {
           bind('payments', 'payments'); bind('studentNotices', 'studentNotices');
-          state.unsubs.push(onValue(ref(db,base+'/moneySchemaVersion'),snap=>{state.school.moneySchemaVersion=snap.val()===2?2:1;}));
+          state.unsubs.push(watch(ref(db,base+'/moneySchemaVersion'),snap=>{state.school.moneySchemaVersion=snap.val()===2?2:1;}));
           bind('billedMonths', 'billedMonths'); bind('expenses', 'expenses');
           bind('ledgerEntries', 'ledgerEntries');
         }
@@ -3607,7 +3636,7 @@
     function loadAcademicDraft(kind, key, fallback) {
       try {
         const record = JSON.parse(localStorage.getItem(academicDraftPrefix + kind + ':' + key));
-        if (record && Number.isFinite(record.savedAt) && (record.value?.submission || Date.now() - record.savedAt < 7 * 86400000) &&
+        if (record && Number.isFinite(record.savedAt) && record.savedAt >= 0 &&
             record.value && typeof record.value === 'object') return {...fallback,...record.value,pending:false};
       } catch {}
       return fallback;
@@ -3624,16 +3653,21 @@
     function removeAcademicDraft(kind, key) {
       try { localStorage.removeItem(academicDraftPrefix + kind + ':' + key); } catch {}
     }
-    function clearAcademicDrafts(uid) {
-      if (!uid) return;
+    // Keep durable, account/school scoped drafts when access is suspended.
+    // Only an explicit discard or an exact confirmed submission removes one.
+    function countAcademicDrafts(uid,schoolId) {
+      if(!uid||!schoolId)return 0;
+      let count=0;
       try {
-        for (let i=localStorage.length-1;i>=0;i--) {
-          const key=localStorage.key(i);
-          if (!key?.startsWith(academicDraftPrefix)) continue;
-          const scope=JSON.parse(key.slice(key.indexOf(':',academicDraftPrefix.length)+1));
-          if (scope[0]===uid) localStorage.removeItem(key);
+        for(let i=0;i<localStorage.length;i++){
+          const k=localStorage.key(i);
+          if(!k?.startsWith(academicDraftPrefix))continue;
+          try{const scope=JSON.parse(k.slice(k.indexOf(':',academicDraftPrefix.length)+1));
+            if(scope[0]===uid&&scope[1]===schoolId)count++;
+          }catch{}
         }
-      } catch {}
+      }catch{}
+      return count;
     }
 
     const missingAcademicValue='__MISSING__';
@@ -3675,10 +3709,17 @@
           if(!receiptEqual(existing,receipt))throw Error('Submission ID conflict. Queued copy retained.');
         }else{
           if(receipt.session!==state.school.academicSession)throw Error('Academic session changed. Queued copy retained; do not resubmit it to the new year.');
-          await update(root,academicReceiptPatch(actor,id,receipt,founderWorkspace?'founder':state.role));
+          try{await update(root,academicReceiptPatch(actor,id,receipt,founderWorkspace?'founder':state.role));}
+          catch(err){
+            if(!same()||!state.connected)throw err;
+            const confirmed=(await get(root.child('academicReceipts/'+actor+'/'+id))).val();
+            if(!receiptEqual(confirmed,receipt))throw Error('Academic changes conflict with another device or access changed. Your local draft is preserved; review the current register before discarding or retrying.');
+          }
         }
         if(!same())return false;
-        receiptMap(kind).delete(key);removeAcademicDraft(kind,key);
+        // Do not remove a replacement draft if a late confirmation belongs
+        // to an older in-flight submission.
+        if(loadAcademicDraft(kind,key,{}).submission?.id===id){receiptMap(kind).delete(key);removeAcademicDraft(kind,key);}
         return true;
       }finally{draft.pending=false;}
     }
@@ -3748,7 +3789,7 @@
               <button id="btnSaveAtt" type="button" ${students.length && !unmarked && access.allowed && !draft.pending && Object.keys(draft.marks).length ? '' : 'disabled'} class="px-3.5 py-2 rounded-xl text-xs font-bold ${access.allowed ? 'oxford-btn' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">Save</button>
             </div>
           </div>
-          <p class="text-xs text-slate-500">Unsaved attendance drafts are retained locally for seven days. Explicitly saved offline registers retry when connected; queued copies stay until confirmed or discarded.</p><p role="status">${unmarked} unmarked of ${students.length} pupils · ${draft.pending?'Syncing':draft.submission?'Queued — not yet confirmed':Object.keys(draft.marks).length?'Local draft':'No pending edits'}</p>${draft.submission||Object.keys(draft.marks).length?'<button type="button" id="discardAttendance" class="border rounded p-2 text-xs">Discard local draft</button>':''}<div class="space-y-2">
+          <p class="text-xs text-slate-500">Unsaved attendance drafts remain on this device until saved or explicitly discarded. Explicitly saved offline registers retry when connected; queued copies stay until confirmed or discarded.</p><p role="status">${unmarked} unmarked of ${students.length} pupils · ${draft.pending?'Syncing':draft.submission?'Queued — not yet confirmed':Object.keys(draft.marks).length?'Local draft':'No pending edits'}</p>${draft.submission||Object.keys(draft.marks).length?'<button type="button" id="discardAttendance" class="border rounded p-2 text-xs">Discard local draft</button>':''}<div class="space-y-2">
             ${students.length === 0 ? `<p class="text-center text-sm text-slate-400 py-8">No active students in Class ${esc(state.attClass)}. Ask the school admin to check enrolment.</p>` : students.map((s) => {
               const val = draft.marks[s._key] || savedDay[s._key] || '';
               const btn = (code, activeCls) => `<button type="button" data-att="${esc(s._key)}" data-val="${code}" class="w-9 h-9 rounded-xl text-xs font-extrabold transition ${val === code ? activeCls : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${code}</button>`;
@@ -3832,7 +3873,7 @@
         });
         if(!result.committed)throw Error('Diary changed or session ended. Queued copy retained.');
         if(!same())return false;
-        diaryDrafts.delete(key);removeAcademicDraft('diary',key);
+        if(loadAcademicDraft('diary',key,{}).submission?.id===submission.id){diaryDrafts.delete(key);removeAcademicDraft('diary',key);}
         return true;
       }finally{draft.pending=false;}
     }
@@ -3872,7 +3913,7 @@
       const entries = toArr(state.school.diaries).filter((d) => d.className === state.diaryClass && d.date === state.diaryDate);
       main.innerHTML = `
         <div class="space-y-4">
-          <p class="text-xs text-slate-500">Unsaved diary text is retained on this device for seven days. Submitted offline entries remain queued until confirmed or discarded. Signing out clears local drafts.</p>
+          <p class="text-xs text-slate-500">Unsaved diary text remains on this device for your account and school until saved or explicitly discarded. Submitted offline entries remain queued until confirmed or discarded.</p>
           <form id="formDiary" class="bg-white dark:bg-slate-900 rounded-2xl p-4 oxford-card space-y-3">
             <div class="grid grid-cols-3 gap-2">
               <select id="dCls" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">${CLASSES.map((c) => `<option value="${c}" ${state.diaryClass === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
@@ -4714,8 +4755,8 @@
       }
       exitButton.addEventListener('click', async () => {
         if(!founderWorkspace){
-          let pending=false;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k?.startsWith(academicDraftPrefix))continue;const scope=JSON.parse(k.slice(k.indexOf(':',academicDraftPrefix.length)+1));if(scope[0]===state.user?.uid){pending=true;break;}}}catch{}
-          if(pending&&!window.confirm('Signing out clears local academic drafts on this device. Sign out anyway?'))return;
+          const pending=countAcademicDrafts(state.user?.uid,state.schoolId);
+          if(pending&&!window.confirm('You have '+pending+' local academic draft(s). They will remain on this device for the same account and school. Sign out?'))return;
         }
         clearUnsubs();
         if (founderWorkspace) location.replace('../index.html');
@@ -5087,7 +5128,6 @@
     onAuthStateChanged(auth, async (user) => {
       if(user && installationAuthInProgress===user.uid)return;
       if (!user) {
-        clearAcademicDrafts(state.user?.uid);
         if (founderWorkspace) { location.replace('../index.html'); return; }
         state.user = null; clearUnsubs(); clearTimeout(appSheetTimer); diaryDrafts.clear();
         document.getElementById('sheetStatus').textContent = '';
