@@ -10,12 +10,6 @@ jobs:
     runs-on: [self-hosted, Linux, X64, edupulse-release]
     timeout-minutes: 12
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 48554373064
-          artifact-ids: 16410107943
-          path: ${{ runner.temp }}/usb-apks-${{ github.run_id }}
       - name: Check USB handset
         shell: bash
         run: |
@@ -25,6 +19,17 @@ jobs:
           "$adb" -d shell getprop ro.product.model
           "$adb" -d shell getprop ro.build.version.release
           "$adb" -d shell getprop ro.build.version.sdk
+      - name: Fetch checksum-verified QA artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/usb-apks-$GITHUB_RUN_ID"
+          mkdir -p "$dir"
+          curl --fail --silent --show-error --location --retry 3 --max-time 120 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/16410107943/zip" -o "$dir/candidate.zip"
+          echo "1ac95b4141ba070a547bd7ab6645d69a28716eeea43d9ea4e20e8211bc527adc  $dir/candidate.zip" | sha256sum -c -
+          unzip -oq "$dir/candidate.zip" -d "$dir"
       - name: Install and launch each candidate
         shell: bash
         run: |
