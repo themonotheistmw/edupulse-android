@@ -43,6 +43,20 @@
 
     /* Responsive dialog boundaries; leave document print styles unchanged. */
     @media screen {
+      #modalDoc button { min-height: 48px; min-width: 48px; max-width: 100%; white-space: normal; }
+      #modalDoc button:focus-visible { outline: 3px solid #0B1F3A; outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
+      .dark #modalDoc button:focus-visible { outline-color: #F9E6A7; box-shadow: 0 0 0 2px #0B1F3A; }
+      #docBody, #docBody [data-payment-student] { overflow-wrap: anywhere; }
+      #docBody [data-payment-student] > div { flex-wrap: wrap; }
+      #docBody [data-payment-student] > div > * { min-width: 0; }
+    }
+    @media screen and (max-width: 480px) {
+      #modalDoc #printCard { padding: 1rem; }
+      #docBody [data-payment-student] > .grid { grid-template-columns: minmax(0,1fr); }
+      #docBody [data-payment-student] > .grid > p { grid-column: 1; }
+      #printCard > .no-print { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,8rem),1fr)); }
+    }
+    @media screen {
       [id^="modal"].fixed { overflow-y: auto; overscroll-behavior: contain; }
       [id^="modal"].fixed > :first-child, dialog {
         box-sizing: border-box; min-width: 0; max-width: calc(100vw - 2rem);
