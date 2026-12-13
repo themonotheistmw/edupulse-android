@@ -313,3 +313,32 @@ assert.match(fs.readFileSync(require('node:path').join(__dirname,'../app/src/mai
   assert.match(native,/MediaStore\.Downloads\.IS_PENDING, 0/);
   console.log('UI source guardrails passed');
 }
+
+async function checkPendingReceipt() {
+  const source = fs.readFileSync(require('node:path').join(__dirname,'../app/src/main/assets/index.html'),'utf8');
+  const state = {schoolId:'TEST',role:'admin'};
+  const payment = {_key:'p',type:'PAYMENT',receiptNo:'A',amountPaise:100};
+  let hidden = false;
+  const context = {
+    state, URL, auth:{currentUser:{uid:'fixture',getIdToken:async()=> 'fixture'}},
+    firebaseConfig:{databaseURL:'https://example.invalid/'},
+    document:{getElementById:()=>({classList:{
+      add:()=>{hidden=true},remove:()=>{},contains:()=>hidden
+    }})},
+    fetch:async()=>({ok:true,json:async()=>({p:payment})})
+  };
+  const start = source.indexOf('let documentRevision =');
+  const close = source.slice(start,source.indexOf('\n    }',start)+6);
+  vm.runInNewContext(close+'\n'+source.slice(source.indexOf('function receiptIsVoided('),
+    source.indexOf('async function confirmOpenReceipt(')),context);
+  const verify = () => context.confirmPaymentReceipt('s',payment,{isConnected:true});
+  assert.equal(await verify(),true);
+  const pending = verify();
+  context.closeModal('modalDoc');
+  hidden = false;
+  assert.equal(await pending,false,'Closing and reopening must cancel the previous receipt request');
+  const changedRole = verify();
+  state.role = 'parent';
+  assert.equal(await changedRole,false);
+}
+require('node:test')('Cancel pending receipt checks on close or role change',checkPendingReceipt);
