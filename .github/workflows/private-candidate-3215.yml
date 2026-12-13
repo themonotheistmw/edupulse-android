@@ -1,14 +1,13 @@
 name: Private EduPulse 3.2.15 cumulative verification and signing
 on:
   push:
-    branches: [repair/3.2.15-final]
-  workflow_dispatch:
+    branches: [qa/3.2.15-private-refresh]
 permissions:
   contents: read
 jobs:
   security:
     runs-on: [self-hosted, Linux, X64, edupulse-release]
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,6 +21,7 @@ jobs:
           java-version: '21'
       - name: Local interface and account service tests
         run: |
+          bash -n tools/acceptance-launch-3215.sh
           node --test firebase/academic-repair-unit.test.cjs firebase/founder-services.test.cjs firebase/installation-license.test.cjs firebase/reset-reliability.test.cjs firebase/migration-preview.test.cjs firebase/interface.test.cjs firebase/bundled-auth-regression.test.cjs firebase/passcode-vault.test.cjs firebase/release-update.test.cjs tools/staff-role-guardrails.test.cjs
           node --check firebase/account-service/school-restore.cjs
           node --check firebase/account-service/index.cjs
@@ -146,3 +146,26 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  signed-launch:
+    needs: build
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        api: [34, 36]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Private-signed-EduPulse-*-3.2.15
+          merge-multiple: true
+          path: ${{ runner.temp }}/signed-${{ github.run_id }}-${{ matrix.api }}
+      - name: Check signed login screens in an isolated emulator
+        env:
+          API: ${{ matrix.api }}
+          APK_DIR: ${{ runner.temp }}/signed-${{ github.run_id }}-${{ matrix.api }}
+        run: bash tools/acceptance-launch-3215.sh
