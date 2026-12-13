@@ -159,14 +159,17 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", out/"Foun
     instrumented = instrumented.replace('https://www.gstatic.com/firebasejs/10.12.2/','')
     instrumented = re.sub(r'<link[^>]*>', '', instrumented)
     instrumented = re.sub(r'<script src="https:[^"]*"></script>', '', instrumented)
-    instrumented = instrumented.replace('<head>', '<head><script>window.tailwind={};</script>')
+    instrumented = instrumented.replace('<head>', '<head><script>window.tailwind={};</script>', 1)
     assert 'edupulse-pin-reset.onrender.com' not in instrumented
     assert 'edupulse-mw.firebaseio' not in instrumented
+    for inline in re.findall(r'<script>(.*?)</script>',instrumented,re.S|re.I):
+        subprocess.run(['node','--check'],input=inline,text=True,check=True)
     path.write_text(instrumented)
     browser=subprocess.Popen([chrome,'--headless','--disable-gpu','--disable-background-networking',
         '--user-data-dir='+str(profiles/edition),
         'http://127.0.0.1:'+str(pages.server_port)+'/'+edition+'/index.html'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     try:
+        seen=set()
         deadline=time.monotonic()+220
         while True:
             if browser.poll() is not None:raise RuntimeError("Browser stopped")
@@ -177,6 +180,8 @@ for edition, path in (("School", school_dir/"index.html"), ("Founder", out/"Foun
                 teacher_uid=message.split()[-1]
                 continue
             if message.startswith('failed'): raise RuntimeError(edition+' '+message[:120])
+            if message in seen:raise RuntimeError('Repeated test stage after navigation')
+            seen.add(message)
             print(edition,message,flush=True)
             if message=='passed':break
     finally:

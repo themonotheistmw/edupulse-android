@@ -29,7 +29,17 @@ jobs:
           # standalone GitHub release binary on the local runner.
           export npm_config_fetch_retries=2
           export npm_config_fetch_timeout=90000
+          export npm_config_prefer_offline=true
           npm ci --prefix account-service --no-audit --no-fund --omit=dev
           node -e 'const fs=require("node:fs"); if(fs.existsSync("package.json")) throw Error("Unexpected firebase package manifest"); fs.writeFileSync("package.json",JSON.stringify({private:true,dependencies:{"firebase-admin":"14.5.1","firebase":"11.10.0","@firebase/rules-unit-testing":"4.0.1","firebase-tools":"14.27.0"},overrides:{"bare-fs":"4.8.4"}},null,2))'
           npm install --no-audit --no-fund --omit=optional
           CI=true ./node_modules/.bin/firebase emulators:exec --project demo-edupulse --only auth,database 'cd .. && python3 firebase/browser-accounts-3215.py'
+
+      - name: Check public installation readiness endpoints without credentials
+        if: always()
+        run: |
+          for host in edupulse-pin-reset-qa edupulse-pin-reset; do
+            code=$(curl --connect-timeout 12 --max-time 85 --silent --show-error -o /dev/null -w '%{http_code}' "https://$host.onrender.com/installationHealth") || code=unavailable
+            echo "$host returned $code"
+            if [ "$code" != 204 ]; then echo "::warning::Installation service readiness unconfirmed on $host"; fi
+          done
