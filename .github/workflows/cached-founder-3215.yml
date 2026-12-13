@@ -1,0 +1,139 @@
+name: Private Founder rebuild from tested School source
+on:
+  push:
+    branches: [qa/3215-cached-founder]
+permissions:
+  contents: read
+jobs:
+  founder:
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 50
+    env:
+      SOURCE: cafd033557af8d1804f063c0ef62e5e4948f479e
+    strategy:
+      matrix:
+        include:
+          - edition: Founder
+            founder: 'true'
+            package: com.monotheistmw.edupulse.founder
+            assets: founder/web
+    steps:
+      - name: Create a temporary copy of exactly the previously verified source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse "$SOURCE^{commit}")" = "$SOURCE"
+          work=$(mktemp -d "$RUNNER_TEMP/edupulse-founder.XXXXXX")
+          git archive "$SOURCE" | tar -xf - -C "$work"
+          echo "WORK=$work" >> "$GITHUB_ENV"
+          echo "95f630756b6651056b33e2924733a8bc267e946ad9740be7a0d93b63326a74c0  $work/app/src/main/assets/index.html" | sha256sum -c -
+          echo "b73787238f130999a334e77ba2bd6bc28aae21cf55faee09b79abbfd09e9bd8f  $work/founder/web/index.html" | sha256sum -c -
+      - name: Assemble release from verified source
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$WORK"
+          export ANDROID_HOME="$HOME/Android/Sdk"
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          gradle=("$HOME/Tools/gradle-8.13/bin/gradle" --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx1536m "-PedupulseFounder=${{ matrix.founder }}")
+          "${gradle[@]}" --offline :app:clean
+          mkdir -p app/build/generated/uiVendorAssets/ui-vendor
+          if [[ -d "$HOME/Tools/edupulse-vendor-cache" ]]; then cp -R "$HOME/Tools/edupulse-vendor-cache/." app/build/generated/uiVendorAssets/ui-vendor/; fi
+          for cache in "$GITHUB_WORKSPACE/app/build/generated/uiVendorAssets/ui-vendor" "$GITHUB_WORKSPACE/app/build/intermediates/assets/release/mergeReleaseAssets/ui-vendor"; do
+            if [[ -d "$cache" ]]; then cp -R "$cache/." app/build/generated/uiVendorAssets/ui-vendor/; break; fi
+          done
+          "${gradle[@]}" --offline :app:prepareUiVendor
+          "${gradle[@]}" --offline :app:assembleRelease
+      - name: Verify bundled executable UI assets in both editions
+        run: |
+          set -euo pipefail
+          cd "$WORK"
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test "$(unzip -p "$apk" assets/ui-vendor/tailwind-3.4.17.js | sha256sum | cut -d' ' -f1)" = '176e894661aa9cdc9a5cba6c720044cbbf7b8bd80d1c9a142a7c24b1b6c50d15'
+          test "$(unzip -p "$apk" assets/ui-vendor/lucide-0.460.0.js | sha256sum | cut -d' ' -f1)" = '1b22c6c04a1c69b75a41c64c7ea992657e8f628dabd6324984ffc61c3761a56a'
+          test "$(unzip -p "$apk" assets/ui-vendor/xlsx-0.20.3.js | sha256sum | cut -d' ' -f1)" = 'cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41'
+          for name in tailwind lucide xlsx; do
+            unzip -p "$apk" "assets/ui-vendor/$name-LICENSE" > "$RUNNER_TEMP/$name-license"
+            test -s "$RUNNER_TEMP/$name-license"
+          done
+      - name: Verify Founder rollover asset
+        if: matrix.edition == 'Founder'
+        run: |
+          set -euo pipefail
+          cd "$WORK"
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          unzip -p "$apk" assets/school-export.js | cmp - founder/web/school-export.js
+          unzip -p "$apk" assets/workspace/fee-posting.js | cmp - app/src/main/assets/fee-posting.js
+          unzip -p "$apk" assets/session-close.js | cmp - founder/web/session-close.js
+          unzip -p "$apk" assets/school-records.js | cmp - founder/web/school-records.js
+          unzip -p "$apk" assets/workspace/index.html | cmp - app/src/main/assets/index.html
+      - name: Verify contents and sign
+        if: github.event_name != 'pull_request'
+        env:
+          EDITION: ${{ matrix.edition }}
+          PACKAGE_ID: ${{ matrix.package }}
+          ASSETS: ${{ matrix.assets }}
+          SIGNING_STORE: ${{ secrets.EDUPULSE_REINSTALL_KEY_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.EDUPULSE_REINSTALL_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.EDUPULSE_REINSTALL_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          cd "$WORK"
+          umask 077
+          sdk=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$sdk/aapt2" dump badging "$apk" > manifest.txt
+          grep -F "package: name='$PACKAGE_ID' versionCode='27' versionName='3.2.15'" manifest.txt
+          unzip -p "$apk" assets/index.html | cmp - "$ASSETS/index.html"
+          unzip -p "$apk" assets/fee-posting.js | cmp - "$ASSETS/fee-posting.js"
+          if [[ "$EDITION" == School ]]; then
+            unzip -p "$apk" assets/school-icon.png | cmp - "$ASSETS/school-icon.png"
+          fi
+          test "$EXPECTED_CERT" = 'ed7ee812fe0b040304b114f915507fde6b09d8112630552dffc249fe3bd7885f'
+          key="$RUNNER_TEMP/edupulse.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$SIGNING_STORE" | base64 -d > "$key"
+          cert=$(keytool -exportcert -keystore "$key" -alias edupulse -storepass:env SIGNING_PASSWORD | sha256sum | cut -d' ' -f1)
+          test "$cert" = "$EXPECTED_CERT"
+          out="EduPulse-$EDITION-3.2.15.apk"
+          "$sdk/apksigner" sign --ks "$key" --ks-key-alias edupulse --ks-pass env:SIGNING_PASSWORD --out "$out" "$apk"
+          "$sdk/apksigner" verify --verbose --print-certs "$out" > certificate.txt
+          grep -F "certificate SHA-256 digest: $EXPECTED_CERT" certificate.txt
+          grep -F "Verified using v2 scheme (APK Signature Scheme v2): true" certificate.txt
+          sha256sum "$out" > "$EDITION-SHA256.txt"
+          echo "$SOURCE" > "$EDITION-source.txt"
+          cp manifest.txt "$EDITION-manifest.txt"
+          cp certificate.txt "$EDITION-certificate.txt"
+      - name: Preserve verified private output on the build machine
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$WORK"
+          sha256sum -c Founder-SHA256.txt
+          out="$HOME/EduPulse-Builds/3.2.15/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$out"
+          cp EduPulse-Founder-3.2.15.apk Founder-*.txt "$out/"
+          cat Founder-SHA256.txt
+          echo "OUTPUT=$out" >> "$GITHUB_ENV"
+      - name: Fetch the pinned GitHub upload action over Git with extended timeout
+        run: |
+          set -euo pipefail
+          helper="upload-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir "$helper"
+          cd "$helper"
+          git init -q
+          pin=ea165f8d65b6e75b540449e92b4886f43607fa02
+          timeout 720 git -c http.version=HTTP/1.1 fetch --no-tags --depth=1 https://github.com/actions/upload-artifact.git "$pin"
+          test "$(git rev-parse FETCH_HEAD)" = "$pin"
+          git checkout -q --detach "$pin"
+          cd ..
+          test ! -e ep-upload-pinned
+          mv "$helper" ep-upload-pinned
+      - uses: ./ep-upload-pinned
+        with:
+          name: Private-signed-EduPulse-Founder-3.2.15
+          path: |
+            ${{ env.OUTPUT }}/EduPulse-Founder-3.2.15.apk
+            ${{ env.OUTPUT }}/Founder-*.txt
+          retention-days: 7
+          if-no-files-found: error
