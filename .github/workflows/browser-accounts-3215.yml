@@ -12,17 +12,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Isolated Firebase emulator permissions
+      - name: Use runner-cached Node 24 and Java 21 for isolated browser tests
         working-directory: firebase
         run: |
           set -euo pipefail
+          export JAVA_HOME="$RUNNER_TOOL_CACHE/Java_Temurin-Hotspot_jdk/21.0.13-100000002.0.LTS/x64"
+          node_bin="$RUNNER_TOOL_CACHE/node/24.24.0/x64/bin"
+          test -x "$node_bin/node" && test -x "$JAVA_HOME/bin/java" || exit 1
+          export PATH="$node_bin:$JAVA_HOME/bin:$PATH"
+          node --version
+          java -version
           unset GOOGLE_APPLICATION_CREDENTIALS FIREBASE_TOKEN GCLOUD_PROJECT GOOGLE_CLOUD_PROJECT FIREBASE_CONFIG FIREBASE_DATABASE_URL FIREBASE_AUTH_EMULATOR_HOST FIREBASE_DATABASE_EMULATOR_HOST
           export GCLOUD_PROJECT=demo-edupulse GOOGLE_CLOUD_PROJECT=demo-edupulse
           # Resolve known published dependencies through npm; do not fetch the
