@@ -71,11 +71,6 @@ jobs:
                match = re.search(r'<body[^>]*data-fixture="([^"]*)"', result.stdout)
           TEST_PATCH
           test "$(git hash-object firebase/browser-smoke.py)" = "d631d8ffbe2c0b17ae4e65b55070a0ab2fa679ac"
-          if python3 firebase/browser-smoke.py > "$RUNNER_TEMP/before-fix.txt" 2>&1; then
-            echo "Baseline did not reproduce the failure"
-          else
-            tail -3 "$RUNNER_TEMP/before-fix.txt"
-          fi
           git apply - <<'APP_PATCH'
           --- a/app/src/main/assets/index.html
           +++ b/app/src/main/assets/index.html
@@ -185,6 +180,15 @@ jobs:
           service = subprocess.Popen(["node", "server.cjs"], cwd=ROOT/"firebase/account-service",
               env={**os.environ, "GCLOUD_PROJECT":PROJECT, "HOST":"127.0.0.1", "PORT":"9091"})
           atexit.register(service.terminate)
+          for retry in range(120):
+              if service.poll() is not None:raise RuntimeError('Local account service stopped')
+              try:
+                  with urllib.request.urlopen('http://127.0.0.1:9091/installationHealth',timeout=1) as probe:
+                      if probe.status==204:break
+              except (urllib.error.URLError,TimeoutError):pass
+              time.sleep(.5)
+          else:raise RuntimeError('Local account service readiness timed out')
+          print('Local account service ready',flush=True)
           signals = Queue()
           class ResultReceiver(BaseHTTPRequestHandler):
               def do_POST(self):
@@ -256,6 +260,17 @@ jobs:
             return list.includes('teacher.qa01.qateacher@edupulse.app');
           });
           stage='reset forgotten PIN'; await signal(stage);
+          const realFetch=window.fetch.bind(window);
+          window.fetch=async (resource,options)=>{
+            if(!String(resource).endsWith('/resetSchoolPin'))return realFetch(resource,options);
+            try {
+              const response=await realFetch(resource,options);
+              await realFetch('http://127.0.0.1:9085/result',{method:'POST',body:'reset handler status '+response.status});
+              return response;
+            }catch(e){
+              await realFetch('http://127.0.0.1:9085/result',{method:'POST',body:'failed reset request '+e.name});throw e;
+            }
+          };
           const resetForm=await waitFor(()=>el('form[data-reset-login]'));
           resetForm.closest('details').open=true;
           resetForm.elements.own.value='TESTVALUE0'; resetForm.elements.nextPin.value='TESTVALUE2'; resetForm.querySelector('button').click();
