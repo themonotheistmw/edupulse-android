@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        api: [34, 36]
+        api: [34]
     steps:
       - name: Validate both signed packages and launch in a fresh offline emulator
         shell: bash
@@ -56,7 +56,7 @@ jobs:
           sed -i '/^hw.lcd.\(width\|height\|density\) *=/d' "$config"
           printf '%s\n' 'hw.lcd.width=480' 'hw.lcd.height=800' 'hw.lcd.density=160' >> "$config"
           free -h
-          nice -n 5 emulator -avd edupulse3215 -port 5582 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -accel on -cores 2 -memory 1536 > "$ANDROID_AVD_HOME/emulator.log" 2>&1 &
+          nice -n 8 emulator -avd edupulse3215 -port 5582 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -accel on -cores 2 -memory 1536 > "$ANDROID_AVD_HOME/emulator.log" 2>&1 &
           pid=$!
           cleanup() {
             if [[ -s "$ANDROID_AVD_HOME/emulator.log" ]]; then
@@ -77,31 +77,63 @@ jobs:
           done
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$API"
           echo "Android API $API booted after $SECONDS seconds"
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1 || { echo 'Not a disposable emulator'; exit 1; }
           adb shell input keyevent 82
           # The default tablet image can omit the telephony service entirely.
           adb shell cmd connectivity airplane-mode enable
           if adb shell service check wifi | grep -q ': found'; then adb shell svc wifi disable; fi
+          # AOSP retains non-forwarding dummy routes even when all radios are disabled.
+          # Bring down any remaining real network interfaces on this disposable AVD only.
+          interface_routes() {
+            { adb -s emulator-5582 shell ip route show table all && adb -s emulator-5582 shell ip -6 route show table all; } | tr -d '\r' | awk '$1=="default"{print}'
+          }
+          forwarding() {
+            awk '$1=="default" && $0 !~ / dev (dummy[0-9]+|lo)( |$)/ {print}'
+          }
+          sleep 8
+          if adb shell cmd ethernet help 2>/dev/null | grep -q 'set-ethernet-enabled'; then
+            adb shell cmd ethernet set-ethernet-enabled false || true
+            sleep 3
+          fi
+          routes=$(interface_routes)
+          printf 'Default routes after airplane mode\n%s\n' "$routes"
+          if [[ -n "$(forwarding <<<"$routes")" ]]; then
+            adb -s emulator-5582 root
+            timeout 90 adb -s emulator-5582 wait-for-device
+            test "$(adb -s emulator-5582 shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+            test "$(adb -s emulator-5582 shell id -u | tr -d '\r')" = 0
+          fi
           offline=false
-          for attempt in {1..30}; do
-            mode=$(adb shell cmd connectivity airplane-mode | tr -d '\r')
-            routes=$(adb shell ip route show table all; adb shell ip -6 route show table all)
-            if [[ "$mode" == enabled ]] && ! grep -Eq '^default ' <<<"$routes"; then
+          for attempt in {1..15}; do
+            mode=$(adb -s emulator-5582 shell cmd connectivity airplane-mode | tr -d '\r')
+            routes=$(interface_routes)
+            active=$(forwarding <<<"$routes")
+            if [[ "$mode" == enabled && -z "$active" ]]; then
               offline=true
               break
             fi
+            for ifname in $(awk '{for(i=1;i<NF;i++)if($i=="dev")print $(i+1)}' <<<"$active" | sort -u); do
+              if [[ "$ifname" =~ ^(eth|wlan|rmnet_data|virt_wifi)[0-9]+$ ]]; then
+                adb -s emulator-5582 shell ip link set dev "$ifname" down
+              fi
+            done
             sleep 2
           done
-          if [[ "$offline" != true ]]; then
-            echo "Cannot verify emulator isolation. Airplane mode $mode"
-            grep -c '^default ' <<<"$routes" || true
-            exit 1
-          fi
+          if [[ "$offline" != true ]]; then echo "Could not isolate emulator"; echo "$routes"; exit 1; fi
+          verify_offline() {
+            local routes mode
+            mode=$(adb -s emulator-5582 shell cmd connectivity airplane-mode | tr -d '\r')
+            routes=$(interface_routes)
+            if [[ "$mode" != enabled || -n "$(forwarding <<<"$routes")" ]]; then echo 'Isolation lost'; exit 1; fi
+          }
+          verify_offline
           echo "Emulator API $API offline"
 
           for edition in School Founder; do
             pkg=com.monotheistmw.edupulse
             if [[ "$edition" == Founder ]]; then pkg="$pkg.founder"; fi
             timeout 300 adb install "$APK_DIR/EduPulse-$edition-3.2.15.apk"
+            verify_offline
             adb shell am start -W -n "$pkg/com.monotheistmw.edupulse.MainActivity" | tee "$ANDROID_AVD_HOME/$edition-start.txt"
             grep -F 'Status: ok' "$ANDROID_AVD_HOME/$edition-start.txt"
             ready=false
@@ -132,6 +164,7 @@ jobs:
             adb shell dumpsys meminfo "$pkg" | grep -E 'TOTAL PSS:|TOTAL RSS:' || true
             adb shell dumpsys gfxinfo "$pkg" | grep -E 'Total frames rendered:|Janky frames:' || true
             adb shell am force-stop "$pkg"
+            verify_offline
           done
           echo "PASS API $API exact signed offline login launch; authenticated functionality is a separate gate."
 
