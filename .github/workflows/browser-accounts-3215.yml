@@ -124,17 +124,39 @@ jobs:
           if (el('#btnSignIn').type === 'button') throw Error('School sign-in libraries unavailable');
            el('#loginSchoolCode').value='QA-01'; el('#loginTeacherName').value='Sample';
           el('#loginPasscode').value='TESTVALUE0'; el('#btnSignIn').click();
+          await waitFor(()=>el('[data-admin-tile="campus:logins"]') && state.connected && state.school.name==='QA School');
+          // Let the initial batch of school listeners finish before entering the form.
+          for(let tries=0;tries<15;tries++){
+            const first=el('[data-admin-tile="campus:logins"]');
+            await new Promise(done=>setTimeout(done,1000));
+            if(first && first.isConnected && schoolRenderTimer===null)break;
+          }
           (await waitFor(()=>el('[data-admin-tile="campus:logins"]'))).click();
-          stage='issue form'; await signal(stage); const form = await waitFor(()=>el('[data-issue-login]'));
+          stage='issue form'; await signal(stage); await waitFor(()=>el('[data-staff-logins]')?.textContent.includes('No staff or family logins'));
+          const form = await waitFor(()=>el('[data-issue-login]'));
+          const status=form.querySelector('[data-issue-status]');
+          const originalIssue=issueSchoolAccount;
+          issueSchoolAccount=async function(args){
+            try{ const result=await originalIssue(args); await signal('issue operation resolved'); return result; }
+            catch(e){ await signal('failed issue operation '+String(e.code||e.name).slice(0,55)); throw e; }
+          };
           form.elements.identifier.value='QA Teacher'; form.elements.pin.value='TESTVALUE1'; form.querySelector('button').click();
-          stage='new school account'; await signal(stage); await waitFor(()=>el('[data-staff-logins]')?.textContent.includes('teacher.qa01.qateacher@edupulse.app'));
+          if (!form.checkValidity()|| !status.textContent) throw Error('Form submission failed');
+          stage='new school account'; await signal(stage);
+          await waitFor(()=>{
+            if(/could not/i.test(status.textContent))throw Error('Account form reported failure');
+            const list=el('[data-staff-logins]')?.textContent || '';
+            if(list.includes('Could not load'))throw Error('List read failed');
+            if(!form.isConnected && status.textContent.includes('Username:') && list.includes('No staff'))throw Error('Login saved but stale list after concurrent render');
+            return list.includes('teacher.qa01.qateacher@edupulse.app');
+          });
           stage='reset forgotten PIN'; await signal(stage);
           const resetForm=await waitFor(()=>el('form[data-reset-login]'));
           resetForm.closest('details').open=true;
           resetForm.elements.own.value='TESTVALUE0'; resetForm.elements.nextPin.value='TESTVALUE2'; resetForm.querySelector('button').click();
           await waitFor(()=>{
             const result=resetForm.querySelector('[role=status]').textContent;
-            if(result.includes('could not be confirmed')) throw Error('School reset form reported failure');
+            if(result && !result.includes('PIN changed'))throw Error('Reset form error: '+result.slice(0,65));
             return result.includes('PIN changed');
           });
           stage='teacher sign-in with new PIN'; await signal(stage);
@@ -200,7 +222,11 @@ jobs:
                       if message.startswith('verified teacher '):
                           teacher_uid=message.split()[-1]
                           continue
-                      if message.startswith('failed'): raise RuntimeError(edition+' '+message[:120])
+                      if message.startswith('failed'):
+                          req=urllib.request.Request('http://127.0.0.1:9000/user_roles.json?ns=demo-edupulse', headers={'Authorization':'Bearer owner'})
+                          with urllib.request.urlopen(req,timeout=5) as response: roles=json.load(response)
+                          print('Synthetic QA teacher role count',sum(r.get('role')=='teacher' for r in (roles or {}).values()),flush=True)
+                          raise RuntimeError(edition+' '+message[:120])
                       if message in seen:raise RuntimeError('Repeated test stage after navigation')
                       seen.add(message)
                       print(edition,message,flush=True)
