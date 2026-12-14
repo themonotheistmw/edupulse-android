@@ -4,6 +4,7 @@ on:
     branches: [qa/3215-cached-founder]
 permissions:
   contents: read
+  actions: read
 jobs:
   founder:
     runs-on: [self-hosted, Linux, X64, edupulse-release]
@@ -27,6 +28,34 @@ jobs:
           echo "WORK=$work" >> "$GITHUB_ENV"
           echo "95f630756b6651056b33e2924733a8bc267e946ad9740be7a0d93b63326a74c0  $work/app/src/main/assets/index.html" | sha256sum -c -
           echo "b73787238f130999a334e77ba2bd6bc28aae21cf55faee09b79abbfd09e9bd8f  $work/founder/web/index.html" | sha256sum -c -
+      - name: Restore exact library bytes from the verified private School package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          school=EduPulse-School-3.2.15.apk
+          dest="$HOME/EduPulse-Builds/3.2.15/verified-16692093105"
+          sha=17cf3653f55c02d6d0f65a2ac5ea321e2cfaef04fd7b24d920c5579492f97227
+          mkdir -p "$dest"
+          for folder in "$dest" "$GITHUB_WORKSPACE"; do
+            if [[ -f "$folder/$school" && "$(sha256sum "$folder/$school" | cut -d' ' -f1)" == "$sha" ]]; then
+              echo "Using previously verified School package"
+              cp "$folder/$school" "$RUNNER_TEMP/$school"
+              break
+            fi
+          done
+          if [[ ! -s "$RUNNER_TEMP/$school" ]]; then
+            printf 'Authorization: Bearer %s\n' "$GH_TOKEN" | curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 --max-time 420 --header @- --output "$RUNNER_TEMP/school.zip" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/16692093105/zip"
+            echo "526d5ead50eee5159cf435c27146260dc92089c26fde50429e04a011f711367d  $RUNNER_TEMP/school.zip" | sha256sum -c -
+            unzip -p "$RUNNER_TEMP/school.zip" "$school" > "$RUNNER_TEMP/$school"
+          fi
+          echo "$sha  $RUNNER_TEMP/$school" | sha256sum -c -
+          "$HOME/Android/Sdk/build-tools/36.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/$school" | grep -F 'certificate SHA-256 digest: ed7ee812fe0b040304b114f915507fde6b09d8112630552dffc249fe3bd7885f'
+          unzip -p "$RUNNER_TEMP/$school" assets/index.html | cmp - "$WORK/app/src/main/assets/index.html"
+          cp "$RUNNER_TEMP/$school" "$dest/$school"
+          echo "$SOURCE" > "$dest/School-source.txt"
+          echo "SCHOOL_APK=$dest/$school" >> "$GITHUB_ENV"
       - name: Assemble release from verified source
         shell: bash
         run: |
@@ -38,11 +67,7 @@ jobs:
           gradle=("$HOME/Tools/gradle-8.13/bin/gradle" --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx1536m "-PedupulseFounder=${{ matrix.founder }}")
           "${gradle[@]}" --offline :app:clean
           mkdir -p app/build/generated/uiVendorAssets/ui-vendor
-          if [[ -d "$HOME/Tools/edupulse-vendor-cache" ]]; then cp -R "$HOME/Tools/edupulse-vendor-cache/." app/build/generated/uiVendorAssets/ui-vendor/; fi
-          for cache in "$GITHUB_WORKSPACE/app/build/generated/uiVendorAssets/ui-vendor" "$GITHUB_WORKSPACE/app/build/intermediates/assets/release/mergeReleaseAssets/ui-vendor"; do
-            if [[ -d "$cache" ]]; then cp -R "$cache/." app/build/generated/uiVendorAssets/ui-vendor/; break; fi
-          done
-          "${gradle[@]}" --offline :app:prepareUiVendor
+          unzip -jo "$SCHOOL_APK" 'assets/ui-vendor/*' -d app/build/generated/uiVendorAssets/ui-vendor
           "${gradle[@]}" --offline :app:assembleRelease
       - name: Verify bundled executable UI assets in both editions
         run: |
