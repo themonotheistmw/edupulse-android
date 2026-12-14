@@ -1660,7 +1660,17 @@
       if (sub === 'ptm') { renderPtmGateModule(main, backBar, isAdmin); return; }
       if (sub === 'expenses') { renderExpensesModule(main, backBar); return; }
       if (sub === 'ledger') { renderLedgerModule(main, backBar); return; }
-      if (sub === 'logins' && isAdmin) { renderAdminLoginsModule(main, backBar); return; }
+      if (sub === 'logins' && isAdmin) {
+        // Unrelated school data can refresh while an account write is pending.
+        // Keep the form and its completion handler only for the same signed-in session.
+        const panel = main.querySelector('[data-logins-session]');
+        if (panel && panel.dataset.loginsSession === String(schoolSubscriptionEpoch) &&
+            panel.dataset.school === state.schoolId && panel.dataset.actor === state.user?.uid &&
+            (panel.querySelector('button:disabled, input:focus, select:focus') ||
+             Array.from(panel.querySelectorAll('input')).some(input => input.value))) return;
+        renderAdminLoginsModule(main, backBar);
+        return;
+      }
     }
 
     function bindBackCampus(main) {
@@ -2505,9 +2515,9 @@
       document.getElementById('btnAccBack')?.addEventListener('click', () => { state.accountantSubView = 'hub'; renderAccountantHome(main); refreshIcons(); });
     }
 
-    async function renderAdminLoginsModule(main, backBar) {
+    async function renderAdminLoginsModule(main, backBar, notice = '') {
       const schoolId = state.schoolId;
-      main.innerHTML = `${backBar}<section class="p-4 oxford-card rounded-xl space-y-3">
+      main.innerHTML = `${backBar}<section data-logins-session="${schoolSubscriptionEpoch}" data-school="${esc(schoolId)}" data-actor="${esc(state.user?.uid)}" class="p-4 oxford-card rounded-xl space-y-3">
         <h2 class="font-bold">School logins</h2>
         <p class="text-sm">Manage the logins assigned to this school.</p>
         ${founderWorkspace ? '' : `<form data-issue-login class="space-y-2">
@@ -2516,7 +2526,7 @@
           <label class="block">Passcode (6–12 digits) <input required name="pin" type="password" pattern="[0-9]{6,12}" inputmode="numeric" autocomplete="new-password" class="border p-2 rounded w-full"></label>
           <p class="text-xs">Choose a PIN for a new account. For an existing login, enter its current PIN to restore missing school access.</p>
           <button class="oxford-btn px-4 py-3 rounded-xl">Issue or recover login</button>
-          <p role="status" data-issue-status></p></form>`}
+          <p role="status" data-issue-status>${esc(notice)}</p></form>`}
         <div data-staff-logins aria-live="polite">Loading school accounts…</div>
       </section>`;
       bindBackCampus(main);
@@ -2548,9 +2558,10 @@
           const result = await issueSchoolAccount({firebase, config:firebaseConfig, db, issuer:state.user.uid,
             schoolId, email, pin:pin.value, record});
           issueForm.reset();
-          if (issueForm.isConnected) renderAdminLoginsModule(main, backBar);
-          status.textContent = result + '. Username: ' + email;
-          showToast(result + '. Username: ' + email);
+          if (!issueForm.isConnected) return;
+          const message = result + '. Username: ' + email;
+          renderAdminLoginsModule(main, backBar, message);
+          showToast(message);
         } catch (error) {
           status.textContent = error?.code === 'school/setup-unconfirmed' ? error.message : 'Could not issue this login. Verify the current PIN for an existing username, the school connection, and your account permissions.';
         } finally { button.disabled = false; }
