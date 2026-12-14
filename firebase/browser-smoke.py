@@ -111,6 +111,42 @@ db.ref=mockRef(capture);state.connected=false;state.attDate='2026-12-02';renderA
 if(writes.length!==3||!main.textContent.includes('Queued'))throw Error('Offline save not queued');
 state.connected=true;await syncStoredReceipts();await settle();
 if(!writes.some(w=>w['attendance/2026-12-02 Afternoon/s']==='P'))throw Error('Reconnect did not replay queued register');
+// A school update can arrive between submitting the login and receiving its result.
+{
+state.user={uid:'fixture'};state.schoolId='TEST';state.role='admin';
+state.activeTab='campus';state.campusSubTab='logins';
+const wait=ms=>new Promise(done=>setTimeout(done,ms));
+let saved={},calls=0;
+db.ref=path=>({orderByChild(){return this},equalTo(){return this},once:async()=>{const result=path==='user_roles'?{...saved}:true;return {val:()=>result}}});
+window.issueSchoolAccount=async args=>{
+ calls++;await wait(315);
+ saved.newuid={...args.record,schoolId:args.schoolId,loginEmail:args.email};
+ return 'Login ready';
+};
+renderApp();await wait(5);
+const form=document.querySelector('form[data-issue-login]');
+if(!form)throw Error('Missing form');
+form.elements.identifier.value='QA Teacher';
+form.elements.pin.value='123456';
+form.querySelector('button').click();
+if(calls!==1)throw Error('No submit');
+scheduleSchoolRender();
+await wait(175);
+const visibleForm=document.querySelector('form[data-issue-login]');
+const replaced=visibleForm!==form;
+await wait(400);
+if(!saved.newuid)throw Error('Teacher login operation did not complete');
+if(!document.querySelector('[data-staff-logins]').textContent.includes('teacher.test.qateacher@edupulse.app'))throw Error('New teacher absent after unrelated school refresh. Replaced form '+replaced);
+if(document.querySelector('form[data-issue-login]').elements.pin.value)throw Error('PIN not cleared');
+const next=document.querySelector('form[data-issue-login]');
+next.elements.identifier.value='Some draft';
+next.elements.pin.value='123456';
+renderApp();
+if(!next.isConnected)throw Error('Unrelated school refresh cleared the login draft');
+state.user={uid:'different-admin'};
+renderApp();
+if(next.isConnected || document.querySelector('form[data-issue-login]').elements.pin.value)throw Error('Draft carried across accounts');
+}
 document.body.dataset.fixture='passed';
 } catch(e){document.body.dataset.fixture=e.message;}})();
 </script>"""
@@ -125,7 +161,7 @@ with tempfile.TemporaryDirectory() as folder:
     if not browser:
         raise RuntimeError('Chrome or Chromium is required')
     result = subprocess.run([browser, '--headless', '--no-sandbox', '--disable-gpu',
-        '--disable-background-networking', '--virtual-time-budget=2000', '--user-data-dir=' + folder + '/profile', '--dump-dom',
+        '--disable-background-networking', '--virtual-time-budget=4500', '--user-data-dir=' + folder + '/profile', '--dump-dom',
         fixture.as_uri()], timeout=30, capture_output=True, text=True, check=True)
     match = re.search(r'<body[^>]*data-fixture="([^"]*)"', result.stdout)
     if not match or match.group(1) != 'passed':
