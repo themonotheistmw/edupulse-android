@@ -18,7 +18,14 @@ async function test(file,school,workspace=false){
  const localDrafts=new Map();
  const ctx=vm.createContext({document,firebase,URLSearchParams,clearTimeout,setTimeout,tailwind:{},location:{protocol:'https:',origin:'https://test.local',pathname:workspace?'/assets/workspace/index.html':'/assets/index.html',search:'?school=A',replace:url=>{redirected=url},reload:()=>{reloaded=true}},localStorage:{getItem:k=>localDrafts.get(k),setItem:(k,v)=>localDrafts.set(k,v),removeItem:k=>localDrafts.delete(k),key:i=>[...localDrafts.keys()][i],get length(){return localDrafts.size;}},console});ctx.window=ctx;
  const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
+ if(workspace)ctx.AndroidBridge={installedVersion:()=>'9.8.7'};
  for(const js of scripts)vm.runInContext(js,ctx,{filename:file});
+ if(school){
+  const gradleVersion=fs.readFileSync('app/build.gradle','utf8').match(/versionName\s+"([^"]+)"/)[1];
+  assert.equal(ids.get('loginAppVersion')?.textContent,workspace?'9.8.7':gradleVersion,
+    'School login should display the installed version or fall back to the release version');
+  assert.doesNotMatch(shell,/EduPulse v\d+\.\d+\.\d+ • School ERP/);
+ }
  assert.equal(vm.runInContext("ledgerCollection({type:'PAYMENT',amountPaise:50000})",ctx),500);
  assert.equal(vm.runInContext("ledgerCollection({type:'REVERSAL',amountPaise:50000})",ctx),-500);
  assert.equal(vm.runInContext("ledgerCollection({type:'WAIVER',amountPaise:2500})",ctx),0);
