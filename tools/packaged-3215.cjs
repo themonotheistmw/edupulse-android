@@ -1,4 +1,5 @@
 // node --test tools/packaged-3215.cjs with EDUPULSE_APK_DIR set to the paired build folder.
+// For the corrected source instead, set EDUPULSE_3215_SOURCE to its checkout root.
 // The two applications ship the same School workspace. Run its actual inline code with
 // fixture-only Firebase, DOM and device adapters. Never connect to a live backend.
 'use strict';
@@ -15,10 +16,18 @@ const expected={
   Founder:'0a027fab0e446360135aa76eb98921ed11943468dab7f80771686ee9d5e20149'
 };
 function load(edition){
-  const path=resolve(process.env.EDUPULSE_APK_DIR||'.','EduPulse-'+edition+'-3.2.15.apk');
-  assert.equal(createHash('sha256').update(readFileSync(path)).digest('hex'),expected[edition]);
   const asset=edition==='Founder'?'assets/workspace/index.html':'assets/index.html';
-  const html=execFileSync('unzip',['-p',path,asset],{encoding:'utf8',maxBuffer:4194304});
+  const root=process.env.EDUPULSE_3215_SOURCE;
+  let html;
+  if(root){
+    const bytes=readFileSync(resolve(root,'app/src/main/assets/index.html'));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'),'d79b252b691c5962363564794f891c8dfc0d3425edbb321395b86bbcf4db4ae8');
+    html=bytes.toString('utf8');
+  }else{
+    const path=resolve(process.env.EDUPULSE_APK_DIR||'.','EduPulse-'+edition+'-3.2.15.apk');
+    assert.equal(createHash('sha256').update(readFileSync(path)).digest('hex'),expected[edition]);
+    html=execFileSync('unzip',['-p',path,asset],{encoding:'utf8',maxBuffer:4194304});
+  }
   const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
     .map(m=>m[1]).filter(s=>s.trim()).map(s=>new vm.Script(s,{filename:edition+'/'+asset}));
   return {scripts,asset};
@@ -85,7 +94,8 @@ function setup({scripts,asset}){
 
 for(const edition of Object.keys(expected)){
   const bundle=load(edition);
-  const check=(title,fn)=>test(edition+' workspace / '+title,()=>fn(setup(bundle)));
+  const mode=process.env.EDUPULSE_3215_SOURCE?'corrected source':'signed APK';
+  const check=(title,fn)=>test(mode+' / '+edition+' workspace / '+title,()=>fn(setup(bundle)));
   const location={coords:{latitude:1.125678,longitude:2.345678,accuracy:8.2}};
   check('check-in requires a connected teacher and consent',({state,ctx,punch,requests,writes})=>{
     state.role='parent';punch();
