@@ -2,7 +2,7 @@
 
 **Distribution on hold · 16 December 2026 IST · version code 27**
 
-The [corrected source](https://github.com/themonotheistmw/edupulse-android/commit/40beb63e25ce705c5cc49a3cb21948ec30ad8c27) fixes the School sign-in footer, which still displayed 3.2.13 in the earlier pair. The page now reads the installed Android version, falling back to the release version outside Android. The regression check reproduced the mismatch and passed after the fix. The local 54-test suite and 22 simulated workspace checks passed on the corrected source. The build script reconstructed all three changed files byte for byte from the cached base. The [private rebuild and Android checks](https://github.com/themonotheistmw/edupulse-android/actions/runs/49630168748) were queued for the self-hosted runner. Verify their current status. Only a successful rebuild can supply new APK digests.
+The [corrected source](https://github.com/themonotheistmw/edupulse-android/commit/40beb63e25ce705c5cc49a3cb21948ec30ad8c27) fixes the School sign-in footer, which still displayed 3.2.13 in the earlier pair. The page now reads the installed Android version, falling back to the release version outside Android. The regression check reproduced the mismatch and passed after the fix. All 81 local checks passed on the corrected source. They include the original 54 checks, 22 simulated workspace checks and five additional roster tests. The build script reconstructed all three changed files byte for byte from the cached base. The [private rebuild and Android checks](https://github.com/themonotheistmw/edupulse-android/actions/runs/49630168748) were queued for the self-hosted runner. Verify their current status. Only a successful rebuild can supply new APK digests.
 
 ## Earlier signed pair
 
@@ -23,7 +23,28 @@ The [earlier Android recheck](https://github.com/themonotheistmw/edupulse-androi
 
 ## Deployment status
 
-The [staged backend](https://github.com/themonotheistmw/edupulse-android/commit/af69d9f7b3bcac638c457d76672bf3c83dad5c1c) contains only the account service changes. The free production Render service still runs d1f0ade. Its installation health endpoint returned 404 while QA returned 204. The production database contains a school entry and role data. Check live rules, inventory, roster synchronization and compatibility before any rollout. Preserve all records and accounts. Keep published downloads unchanged. Direct APKs target API 34. Google Play packaging and policy acceptance are separate and still open.
+The [staged backend](https://github.com/themonotheistmw/edupulse-android/commit/af69d9f7b3bcac638c457d76672bf3c83dad5c1c) contains only the account service changes. The free production Render service still runs d1f0ade. Its installation health endpoint returned 404 while QA returned 204. The live Firebase inventory and rules comparison below were read-only. Confirm Android acceptance and rollout compatibility before changing production. Preserve all records and accounts. Keep published downloads unchanged. Direct APKs target API 34. Google Play packaging and policy acceptance are separate and still open.
+
+## Firebase verification on 16 December 2026 IST
+
+Firebase showed one active school, three role records, one Founder entry and four Authentication accounts. The school has an unexpired licence, money schema 2 and a restricted teacher roster. The student and roster key sets matched. All seven fields in the existing roster record were permitted and none were financial. The school has existing data. Preserve it and do not perform a reset. No installation enforcement flag was visible on this existing school. Do not force enrollment or change access as part of verification.
+
+| Rules | SHA-256 of the complete text |
+| --- | --- |
+| [Live baseline, matched byte for byte to 3.2.13](https://github.com/themonotheistmw/edupulse-android/blob/e2112d8b2b5a67cc58133fec9b26a1d285ddeccb/firebase/database.rules.json) | `a6924fb43fb6c685e1c41da6e8bc18fd2622113598f8e767d9d45509d63da036` |
+| [Tested 3.2.15 rules](https://github.com/themonotheistmw/edupulse-android/blob/40beb63e25ce705c5cc49a3cb21948ec30ad8c27/firebase/database.rules.json) | `e1f1ed2b442afb005e92fd10d321cd24eeaf11db5141b4285d272a7b25f3b548` |
+
+The live rules differ in role and school permissions. The 3.2.15 file adds rules for academic receipts, session and promotion fields, receipt allocation, fee cancellations and recovery. Recheck the published fingerprint before any update. The archived live file is the recovery reference for this snapshot. No rules were published.
+
+### Roster compatibility on the free plan
+
+The [Firebase emulator checks](https://github.com/themonotheistmw/edupulse-android/actions/runs/49149389494/job/151209361090) ran the identical 3.2.15 rules and fee test files. The checks accepted paired updates and rejected unmatched edits, access from another school and financial fields in the teacher roster. The [five local roster tests](https://github.com/themonotheistmw/edupulse-android/blob/0078d1ce820e54abddc3745dfd8811a524ceb0c7/tools/roster-3215.cjs) verified both clients’ update maps and the service’s year-end projection with 1,500 synthetic profiles. This covers writes that update both paths together. A separate Cloud Functions trigger is unavailable on this Firebase Spark project. Keep flags for unverified migration, restore and asynchronous synchronization disabled.
+
+To repeat the 81 checks, run from the corrected source checkout with the two verification scripts from [the evidence branch](https://github.com/themonotheistmw/edupulse-android/tree/0078d1ce820e54abddc3745dfd8811a524ceb0c7/tools) copied into its tools directory.
+
+```bash
+EDUPULSE_3215_SOURCE=. node --test firebase/academic-repair-unit.test.cjs firebase/founder-services.test.cjs firebase/installation-license.test.cjs firebase/reset-reliability.test.cjs firebase/migration-preview.test.cjs firebase/interface.test.cjs firebase/bundled-auth-regression.test.cjs firebase/passcode-vault.test.cjs firebase/release-update.test.cjs tools/staff-role-guardrails.test.cjs tools/packaged-3215.cjs tools/roster-3215.cjs
+```
 
 ## Earlier APK digests for 5c62d40 only
 
