@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        api: [34]
+        api: [35]
     steps:
       - name: Validate both signed packages and launch in a fresh offline emulator
         shell: bash
