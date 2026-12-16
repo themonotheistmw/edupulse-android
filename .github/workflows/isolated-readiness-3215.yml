@@ -1,0 +1,317 @@
+name: EduPulse 3.2.15 isolated emulator readiness retry
+on:
+  push:
+    branches: [qa/3215-emulator-readiness]
+permissions:
+  contents: read
+jobs:
+  verify-login:
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        api: [34]
+    steps:
+      - name: Validate both signed packages and launch in a fresh offline emulator
+        shell: bash
+        env:
+          API: ${{ matrix.api }}
+          SOURCE: 40beb63e25ce705c5cc49a3cb21948ec30ad8c27
+          BUILT_FOLDER: 49630168748-1
+          SCHOOL_SHA: 3f952780288c880499ce63ae011cfed38082910f1eb6253a0e525e353bdcc3e5
+          FOUNDER_SHA: 6412db586ffde176b990512e3db281e4cddb140cad8fbdda5694818859b0fd93
+        run: |
+          set -euo pipefail
+          umask 077
+          sandbox=$(mktemp -d "$RUNNER_TEMP/qa-3215.XXXXXX")
+          trap 'rm -rf -- "$sandbox"' EXIT
+          APK_DIR="$sandbox/verified"
+          mkdir "$APK_DIR"
+          school="EduPulse-School-3.2.15.apk"
+          founder="EduPulse-Founder-3.2.15.apk"
+          [[ "$BUILT_FOLDER" =~ ^[0-9]+-[0-9]+$ && "$SCHOOL_SHA" =~ ^[0-9a-f]{64}$ && "$FOUNDER_SHA" =~ ^[0-9a-f]{64}$ ]]
+          test -s "$HOME/EduPulse-Builds/3.2.15/$BUILT_FOLDER/$school" || { echo "Missing locally signed School package"; exit 1; }
+          cp "$HOME/EduPulse-Builds/3.2.15/$BUILT_FOLDER/$school" "$APK_DIR/"
+          cp "$HOME/EduPulse-Builds/3.2.15/$BUILT_FOLDER/$founder" "$APK_DIR/"
+          echo "$SCHOOL_SHA  $school" > "$APK_DIR/School-SHA256.txt"
+          echo "$FOUNDER_SHA  $founder" > "$APK_DIR/Founder-SHA256.txt"
+          cp "$HOME/EduPulse-Builds/3.2.15/$BUILT_FOLDER/School-source.txt" "$APK_DIR/"
+          cp "$HOME/EduPulse-Builds/3.2.15/$BUILT_FOLDER/Founder-source.txt" "$APK_DIR/"
+          test -w /dev/kvm || { echo "KVM unavailable, stopping before boot"; exit 1; }
+          export ANDROID_HOME="$HOME/Android/Sdk"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_AVD_HOME="$sandbox/avd"
+          mkdir "$ANDROID_AVD_HOME"
+          trap 'rm -rf -- "$sandbox"' EXIT
+          export ANDROID_SERIAL=emulator-5582
+          tag=default
+          if [[ "$API" == 36 ]]; then tag=google_apis; fi
+          if [[ "$API" == 35 && ! -s "$ANDROID_HOME/system-images/android-35/default/x86_64/system.img" ]]; then
+            tag=google_apis
+            if [[ ! -s "$ANDROID_HOME/system-images/android-35/google_apis/x86_64/system.img" ]]; then
+              # Do not accept a new license.
+              test -s "$ANDROID_HOME/licenses/android-sdk-license"
+              test "$(df -Pk "$ANDROID_HOME" | awk 'END {print $4}')" -gt 12582912
+              timeout 900 sdkmanager --install 'system-images;android-35;google_apis;x86_64' </dev/null
+            fi
+          fi
+          test -s "$ANDROID_HOME/system-images/android-$API/$tag/x86_64/system.img"
+          if ss -ltnH | awk '{print $4}' | grep -Eq ':(5582|5583)$'; then echo 'Reserved emulator port busy'; exit 1; fi
+          for edition in School Founder; do
+            (cd "$APK_DIR" && sha256sum -c "$edition-SHA256.txt")
+            test "$(cat "$APK_DIR/$edition-source.txt")" = "$SOURCE"
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK_DIR/EduPulse-$edition-3.2.15.apk" | grep -F 'certificate SHA-256 digest: ed7ee812fe0b040304b114f915507fde6b09d8112630552dffc249fe3bd7885f'
+          done
+          avdmanager create avd -n edupulse3215 -k "system-images;android-$API;$tag;x86_64" <<<no
+          config="$ANDROID_AVD_HOME/edupulse3215.avd/config.ini"
+          sed -i '/^hw.lcd.\(width\|height\|density\) *=/d' "$config"
+          printf '%s\n' 'hw.lcd.width=480' 'hw.lcd.height=800' 'hw.lcd.density=160' >> "$config"
+          free -h
+          nice -n 7 emulator -avd edupulse3215 -port 5582 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -accel on -cores 2 -memory 1536 -camera-back none -camera-front none > "$ANDROID_AVD_HOME/emulator.log" 2>&1 &
+          pid=$!
+          cleanup() {
+            if [[ -s "$ANDROID_AVD_HOME/emulator.log" ]]; then
+              grep -E 'Boot completed|^ERROR|^FATAL|emulator version' "$ANDROID_AVD_HOME/emulator.log" | tail -10 || true
+            fi
+            if kill -0 "$pid" 2>/dev/null; then
+              timeout 10 adb -s "$ANDROID_SERIAL" emu kill >/dev/null 2>&1 || kill "$pid" 2>/dev/null || true
+            fi
+            wait "$pid" || true
+            rm -rf -- "$sandbox"
+          }
+          trap cleanup EXIT
+          trap 'echo "Command failed at script line $LINENO, status $?"' ERR
+          deadline=$((SECONDS+2400))
+          while [[ "$(timeout 12 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" != 1 ]]; do
+            kill -0 "$pid" || exit 1
+            if (( SECONDS >= deadline )); then echo "Emulator did not finish booting"; exit 1; fi
+            sleep 8
+          done
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$API"
+          echo "Android API $API booted after $SECONDS seconds"
+          check_emulator() {
+            local property
+            for property in ro.kernel.qemu ro.boot.qemu; do
+              if [[ "$(timeout 35 adb -s emulator-5582 shell getprop "$property" | tr -d '\r')" == 1 ]]; then return 0; fi
+            done
+            echo 'Refusing to run without a confirmed virtual device'
+            return 1
+          }
+          check_emulator
+          echo "Waiting for the package manager and display"
+          system_ready() {
+            timeout 25 adb shell service check package | grep -q ': found' &&
+            timeout 25 adb shell service check connectivity | grep -q ': found' &&
+            timeout 25 adb shell pm path com.android.settings | grep -q '^package:' &&
+            timeout 25 adb shell dumpsys user | grep -q RUNNING_UNLOCKED
+          }
+          stable=0
+          until ((stable >= 3)); do
+            check_emulator
+            if system_ready; then stable=$((stable+1)); else stable=0; fi
+            if ((SECONDS > deadline+600)); then echo 'Framework did not stabilize'; exit 1; fi
+            sleep 8
+          done
+          timeout 50 adb shell input keyevent 224 || true
+          timeout 50 adb shell wm dismiss-keyguard || timeout 50 adb shell input keyevent 82 || true
+          echo "Preparing the isolated device"
+          for attempt in {1..5}; do
+            timeout 40 adb shell cmd connectivity airplane-mode enable || true
+            if [[ "$(timeout 40 adb shell cmd connectivity airplane-mode | tr -d '\r' || true)" == enabled ]]; then break; fi
+            sleep 5
+          done
+          timeout 45 adb shell cmd wifi set-wifi-enabled disabled || timeout 45 adb shell svc wifi disable || true
+          # AOSP retains non-forwarding dummy routes even when all radios are disabled.
+          # Bring down any remaining real network interfaces on this disposable AVD only.
+          interface_routes() {
+            { adb -s emulator-5582 shell ip route show table all && adb -s emulator-5582 shell ip -6 route show table all; } | tr -d '\r' | awk '$1=="default"{print}'
+          }
+          forwarding() {
+            awk '$1=="default" && $0 !~ / dev (dummy[0-9]+|lo)( |$)/ {print}'
+          }
+          sleep 8
+          if adb shell cmd ethernet help 2>/dev/null | grep -q 'set-ethernet-enabled'; then
+            adb shell cmd ethernet set-ethernet-enabled false || true
+            sleep 3
+          fi
+          routes=$(interface_routes)
+          printf 'Default routes after airplane mode\n%s\n' "$routes"
+          if [[ -n "$(forwarding <<<"$routes")" ]]; then
+            adb -s emulator-5582 root
+            timeout 90 adb -s emulator-5582 wait-for-device
+            check_emulator
+            test "$(adb -s emulator-5582 shell id -u | tr -d '\r')" = 0
+          fi
+          offline=false
+          for attempt in {1..15}; do
+            mode=$(adb -s emulator-5582 shell cmd connectivity airplane-mode | tr -d '\r')
+            routes=$(interface_routes)
+            active=$(forwarding <<<"$routes")
+            if [[ "$mode" == enabled && -z "$active" ]]; then
+              offline=true
+              break
+            fi
+            for ifname in $(awk '{for(i=1;i<NF;i++)if($i=="dev")print $(i+1)}' <<<"$active" | sort -u); do
+              if [[ "$ifname" =~ ^(eth|wlan|rmnet_data|virt_wifi)[0-9]+$ ]]; then
+                adb -s emulator-5582 shell ip link set dev "$ifname" down || true
+              fi
+            done
+            sleep 2
+          done
+          if [[ "$offline" != true ]]; then echo "Could not isolate emulator"; echo "$routes"; exit 1; fi
+          verify_offline() {
+            local routes mode
+            mode=$(adb -s emulator-5582 shell cmd connectivity airplane-mode | tr -d '\r')
+            routes=$(interface_routes)
+            if [[ "$mode" != enabled || -n "$(forwarding <<<"$routes")" ]]; then echo 'Isolation lost'; exit 1; fi
+          }
+          verify_offline
+          echo "Emulator API $API offline"
+
+          # Let initial package scanning and unlock settle before timing either cold launch.
+          timeout 45 adb shell settings put system screen_off_timeout 1800000 || true
+          for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+            timeout 30 adb shell settings put global "$scale" 0
+          done
+          timeout 45 adb shell input keyevent KEYCODE_HOME
+          focus() {
+            timeout 40 adb shell dumpsys window | grep -E 'mCurrentFocus=Window' | head -1
+          }
+          home_ready=false
+          for attempt in {1..36}; do
+            win=$(focus || true)
+            echo "Waiting for usable home window: $win"
+            if [[ "$win" == *"Application Not Responding: com.android.launcher3"* ]]; then
+              check_emulator
+              timeout 45 adb shell am force-stop com.android.launcher3
+              timeout 45 adb shell input keyevent KEYCODE_HOME
+              sleep 10
+              continue
+            fi
+            if [[ "$win" == *"/"* && "$win" != *FallbackHome* && "$win" != *SystemUI* && "$win" != *"Not Responding"* ]] && system_ready && timeout 45 adb shell uiautomator dump /sdcard/edupulse-boot.xml >/dev/null; then
+              sleep 10
+              [[ "$(focus || true)" == "$win" ]] || continue
+              home_ready=true
+              break
+            fi
+            timeout 35 adb shell input keyevent KEYCODE_WAKEUP || true
+            timeout 35 adb shell wm dismiss-keyguard || true
+            if ((attempt % 4 == 0)); then timeout 35 adb shell input keyevent KEYCODE_HOME || true; fi
+            sleep 6
+          done
+          if ! $home_ready; then
+            timeout 35 adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | head -5 || true
+            timeout 35 adb shell getprop init.svc.bootanim || true
+            echo 'Android did not reach a usable foreground window'
+            exit 1
+          fi
+          verify_offline
+          adb shell settings put secure show_ime_with_hard_keyboard 1
+          cat > "$sandbox/keyboard.py" <<'KEYBOARD'
+          # Only interact with a fresh, offline emulator. Never enter an identifier or submit.
+          import subprocess as sp, time, sys, re, xml.etree.ElementTree as ET
+          pkg, edition, serial = sys.argv[1:]
+          assert serial == 'emulator-5582'
+          def adb(*args):
+              return sp.check_output(['adb','-s',serial,'shell',*args],timeout=50,text=True)
+          def ui():
+              path='/sdcard/ep-keyboard.xml'
+              adb('rm','-f',path)
+              adb('uiautomator','dump',path)
+              return [n for n in ET.fromstring(adb('cat',path)).iter('node') if n.get('package')==pkg]
+          def center(node):
+              left,top,right,bottom=map(int,re.findall(r'-?\d+',node.get('bounds','')))
+              assert 0<=left<right<=480 and 0<=top<bottom<=800
+              return str((left+right)//2),str((top+bottom)//2)
+          def find(match):
+              for attempt in range(5):
+                  nodes=ui()
+                  result=next((n for n in nodes if match(n)),None)
+                  if result is not None: return result
+                  if attempt==2 and any(n.get('scrollable')=='true' for n in nodes):
+                      adb('input','swipe','240','550','240','210','380')
+                  time.sleep(2)
+              raise RuntimeError('Expected login control missing for '+edition)
+          def labels(node):
+              return [node.get(k,'').strip().casefold() for k in ('text','content-desc','hint')]
+          if edition == 'School':
+              for button, label in [('Teacher','Teacher Name'),('Accounts','Accountant Name'),
+                                    ('Parent / Student','Admission Number'),('Admin','Administrator Name')]:
+                  control=find(lambda n:button.casefold() in labels(n))
+                  adb('input','tap',*center(control))
+                  find(lambda n:label.casefold() in labels(n))
+              print('All four School role transitions passed')
+          field=find(lambda n:n.get('class')=='android.widget.EditText' and n.get('password')!='true' and n.get('enabled')=='true')
+          adb('input','tap',*center(field))
+          for _ in range(12):
+              if re.search(r'\b(?:mInputShown|mIsInputViewShown|isInputViewShown)=true\b',adb('dumpsys','input_method')): break
+              time.sleep(1)
+          else: raise RuntimeError('No visible input method reported')
+          adb('input','text','QA3215')
+          find(lambda n:n.get('focused')=='true' and 'qa3215' in labels(n))
+          adb('input','keyevent','KEYCODE_BACK')
+          print(edition+' keyboard opened and the focused login field accepted a synthetic value')
+          KEYBOARD
+          failed=0
+          for edition in School Founder; do
+            pkg=com.monotheistmw.edupulse
+            if [[ "$edition" == Founder ]]; then pkg="$pkg.founder"; fi
+            echo "Installing $edition"
+            timeout 300 adb install --no-streaming "$APK_DIR/EduPulse-$edition-3.2.15.apk"
+            verify_offline
+            timeout 80 adb shell input keyevent 224 || true
+            timeout 80 adb shell wm dismiss-keyguard || true
+            verify_offline
+            started=$SECONDS
+            timeout 150 adb shell am start -W -n "$pkg/com.monotheistmw.edupulse.MainActivity" | tee "$ANDROID_AVD_HOME/$edition-start.txt" || failed=1
+            if ! grep -Fq 'Status: ok' "$ANDROID_AVD_HOME/$edition-start.txt"; then
+              echo "::error::$edition startup did not meet the Android launch requirement. Collecting UI diagnostics."
+              failed=1
+            fi
+            ready=false
+            for attempt in {1..20}; do
+              sleep 4
+              if ! timeout 25 adb shell pidof "$pkg" >/dev/null; then
+                if ((attempt <= 3)); then continue; fi
+                echo "$edition process not found"
+                break
+              fi
+              win=$(focus || true)
+              if [[ "$win" != *"$pkg/"* ]]; then echo "Waiting for $edition focus: $win"; continue; fi
+              adb shell rm -f /sdcard/edupulse-login.xml
+              if ! timeout 55 adb shell uiautomator dump /sdcard/edupulse-login.xml >/dev/null; then continue; fi
+              if ! adb shell cat /sdcard/edupulse-login.xml > "$ANDROID_AVD_HOME/$edition-ui.xml"; then continue; fi
+              if python3 - "$ANDROID_AVD_HOME/$edition-ui.xml" "$edition" "$pkg" <<'PY'
+          import sys,xml.etree.ElementTree as E
+          path,edition,pkg=sys.argv[1:]
+          labels={node.get(k,'').strip().casefold() for node in E.parse(path).iter('node') if node.get('package')==pkg for k in ('text','content-desc')}
+          required=['school code','administrator name','teacher','parent / student'] if edition=='School' else ['founder email']
+          missing=[x for x in required if x not in labels]
+          if missing:
+           print(edition, 'still waiting for', missing, 'label count', len(labels), 'login labels', sorted(v[:60] for v in labels if any(w in v for w in ['school','sign in','founder','teacher','administrator','parent','accountant','admission'])))
+           sys.exit(1)
+          print(edition+' login accessibility labels verified')
+          PY
+              then ready=true; break; fi
+            done
+            if [[ "$ready" != true ]]; then
+              echo "$edition login screen incomplete"
+              adb shell dumpsys window | grep -m2 -E 'mCurrentFocus|mFocusedApp' || true
+              failed=1
+            else
+              echo "$edition labels available $((SECONDS-started)) seconds from cold start"
+              verify_offline
+              if ! timeout 420 python3 "$sandbox/keyboard.py" "$pkg" "$edition" "$ANDROID_SERIAL"; then
+                echo "::error::$edition role or keyboard check failed"
+                failed=1
+              fi
+            fi
+            adb shell dumpsys meminfo "$pkg" | grep -E 'TOTAL PSS:|TOTAL RSS:' || true
+            adb shell dumpsys gfxinfo "$pkg" | grep -E 'Total frames rendered:|Janky frames:' || true
+            adb shell am force-stop "$pkg"
+            verify_offline
+          done
+          test "$failed" = 0 || { echo "One or both editions failed launch requirements"; exit 1; }
+          echo "PASS API $API exact signed offline login launch and keyboard; authenticated functionality is a separate gate."
