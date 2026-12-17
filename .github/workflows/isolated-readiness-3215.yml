@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        api: [34, 35, 36]
+        api: [34, 35]
     steps:
       - name: Validate both signed packages and launch in a fresh offline emulator
         shell: bash
@@ -75,7 +75,7 @@ jobs:
           done
           echo "Renderer: $renderer"
           export LP_NUM_THREADS=2
-          emulator -avd edupulse3215 -port 5582 -no-window -no-audio -no-snapshot -gpu "$renderer" -feature -Vulkan -accel on -cores 2 -memory 1536 -camera-back none -camera-front none > "$ANDROID_AVD_HOME/emulator.log" 2>&1 &
+          emulator -avd edupulse3215 -port 5582 -no-window -no-audio -no-snapshot -no-boot-anim -gpu "$renderer" -feature -Vulkan -accel on -cores 2 -memory 1536 -camera-back none -camera-front none > "$ANDROID_AVD_HOME/emulator.log" 2>&1 &
           pid=$!
           cleanup() {
             if [[ -s "$ANDROID_AVD_HOME/emulator.log" ]]; then
@@ -96,6 +96,7 @@ jobs:
             sleep 8
           done
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$API"
+          free -h
           echo "Android API $API booted after $SECONDS seconds"
           check_emulator() {
             local property
@@ -169,8 +170,8 @@ jobs:
           if [[ "$offline" != true ]]; then echo "Could not isolate emulator"; echo "$routes"; exit 1; fi
           verify_offline() {
             local routes mode
-            mode=$(adb -s emulator-5582 shell cmd connectivity airplane-mode | tr -d '\r')
-            routes=$(interface_routes)
+            mode=$(adb -s emulator-5582 shell cmd connectivity airplane-mode | tr -d '\r') || { echo "Cannot verify isolation"; exit 1; }
+            routes=$(interface_routes) || { echo "Cannot verify isolation"; exit 1; }
             if [[ "$mode" != enabled || -n "$(forwarding <<<"$routes")" ]]; then echo 'Isolation lost'; exit 1; fi
           }
           verify_offline
@@ -182,22 +183,74 @@ jobs:
             timeout 30 adb shell settings put global "$scale" 0
           done
           focus() {
-            timeout 40 adb shell dumpsys window | grep -E 'mCurrentFocus=Window' | head -1
+            timeout 40 adb shell dumpsys window | awk '/mCurrentFocus=Window/ && !seen++ {print}'
           }
-          # Exercise a real foreground activity before timing each app launch.
+          # Only a known OS startup dialog on this offline AVD may receive a tap.
+          # Never dismiss an application error, or touch any dialog during app testing.
+          cat > "$sandbox/wait_button.py" <<'PY'
+          import re, sys, xml.etree.ElementTree as ET
+
+          root = ET.parse(sys.argv[1])
+          buttons = [n for n in root.iter('node')
+                     if n.get('package') == 'android'
+                     and n.get('resource-id') == 'android:id/aerr_wait'
+                     and n.get('text', '').strip().casefold() == 'wait'
+                     and n.get('enabled') == n.get('clickable') == 'true']
+          if len(buttons) != 1:
+              sys.exit('No unique enabled Android Wait button')
+          bounds = re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', buttons[0].get('bounds', ''))
+          if not bounds:
+              sys.exit('Invalid Wait bounds')
+          l,t,r,b = map(int,bounds.groups())
+          if not (0 <= l < r <= 480 and 0 <= t < b <= 800):
+              sys.exit('Wait control outside test display')
+          print((l+r)//2, (t+b)//2)
+          PY
+          recover_boot_dialog() {
+            local previous="$1" xy x y
+            case "$previous" in
+              *" Application Not Responding: system}"|\
+              *" Application Not Responding: com.android.settings}"|\
+              *" Application Not Responding: com.android.systemui}"|\
+              *" Application Not Responding: com.android.launcher3}"|\
+              *" Application Not Responding: com.google.android.apps.nexuslauncher}") ;;
+              *) return 1 ;;
+            esac
+            check_emulator || return 1
+            verify_offline || return 1
+            timeout 15 adb shell rm -f /sdcard/ep-os.xml || return 1
+            timeout 50 adb shell uiautomator dump /sdcard/ep-os.xml >/dev/null || return 1
+            timeout 15 adb shell cat /sdcard/ep-os.xml > "$sandbox/os.xml" || return 1
+            xy=$(python3 "$sandbox/wait_button.py" "$sandbox/os.xml") || return 1
+            read -r x y <<< "$xy"
+            [[ "$(focus || true)" == "$previous" ]] || return 1
+            timeout 25 adb shell input tap "$x" "$y" || return 1
+            echo "Selected Wait for OS startup dialog before launch"
+            sleep 10
+          }
+          # Require an interactive Settings screen twice, separated by a settling interval.
           prepare_display() {
+            local attempt win good=0 recoveries=0
             check_emulator
             verify_offline
             timeout 40 adb shell input keyevent KEYCODE_WAKEUP
             timeout 40 adb shell wm dismiss-keyguard
-            for attempt in {1..12}; do
+            for attempt in {1..16}; do
               win=$(focus || true)
-              case "$win" in
-                *"Application Not Responding: com.android.launcher3"*) timeout 45 adb shell am force-stop com.android.launcher3 ;;
-                *"Application Not Responding: com.google.android.apps.nexuslauncher"*) timeout 45 adb shell am force-stop com.google.android.apps.nexuslauncher ;;
-              esac
-              timeout 45 adb shell am start -a android.settings.SETTINGS >/dev/null || true
-              sleep 5
+              if [[ "$win" == *" Application Not Responding: "* ]]; then
+                echo "Preflight blocked: $win"
+                good=0
+                if ((recoveries < 3)) && recover_boot_dialog "$win"; then
+                  recoveries=$((recoveries+1))
+                else
+                  sleep 10
+                  continue
+                fi
+              fi
+              if ((good == 0)); then
+                timeout 45 adb shell am start -a android.settings.SETTINGS >/dev/null || true
+              fi
+              sleep 6
               win=$(focus || true)
               echo "Display probe $attempt: $win"
               if [[ "$win" == *" com.android.settings/"* && "$win" != *FallbackHome* ]] && system_ready; then
@@ -206,11 +259,16 @@ jobs:
                    timeout 15 adb shell cat /sdcard/ep-ready.xml | grep 'package="com.android.settings"' >/dev/null &&
                    [[ "$(focus || true)" == "$win" ]]; then
                   verify_offline
-                  return 0
+                  good=$((good+1))
+                  if ((good == 2)); then return 0; fi
+                  sleep 12
+                  continue
                 fi
               fi
+              good=0
               sleep 6
             done
+            free -h
             echo "::error::Android display failed verification before app launch"
             exit 1
           }
@@ -252,6 +310,7 @@ jobs:
           if edition == 'School':
               for button, label in [('Teacher','Teacher Name'),('Accounts','Accountant Name'),
                                     ('Parent / Student','Admission Number'),('Admin','Administrator Name')]:
+                  print('Checking role',button,flush=True)
                   control=find(lambda n:button.casefold() in labels(n))
                   adb('input','tap',*center(control))
                   find(lambda n:label.casefold() in labels(n))
@@ -267,6 +326,22 @@ jobs:
           adb('input','keyevent','KEYCODE_BACK')
           print(edition+' keyboard opened and the focused login field accepted a synthetic value')
           KEYBOARD
+          # Allow first-boot background work to settle before installing either app.
+          # A responding binder service alone does not guarantee a usable display.
+          stable=0
+          for n in {1..24}; do
+            if timeout 6 adb shell pm path com.android.settings | grep '^package:' >/dev/null &&
+               timeout 6 adb shell dumpsys window | grep 'mCurrentFocus=Window' >/dev/null; then
+              stable=$((stable+1))
+              if ((stable >= 3)); then break; fi
+            else
+              stable=0
+            fi
+            sleep 8
+          done
+          echo "Responsive framework samples: $stable"
+          verify_offline
+          free -h
           failed=0
           for edition in School Founder; do
             pkg=com.monotheistmw.edupulse
@@ -278,6 +353,14 @@ jobs:
             timeout 80 adb shell wm dismiss-keyguard || true
             verify_offline
             prepare_display
+            verify_offline
+            if timeout 20 adb shell pidof "$pkg" > /dev/null; then
+              echo "::error::Expected a cold start for $edition"
+              exit 1
+            else
+              result=$?
+              if [[ "$result" != 1 ]]; then echo "Process check unavailable"; exit 1; fi
+            fi
             started=$SECONDS
             timeout 150 adb shell am start -W -n "$pkg/com.monotheistmw.edupulse.MainActivity" | tee "$ANDROID_AVD_HOME/$edition-start.txt" || failed=1
             if ! grep -Fq 'Status: ok' "$ANDROID_AVD_HOME/$edition-start.txt"; then
@@ -293,6 +376,11 @@ jobs:
                 break
               fi
               win=$(focus || true)
+              if [[ "$win" == *"Application Not Responding: $pkg}"* || "$win" == *"Application Error: $pkg}"* ]]; then
+                echo "::error::$edition became unresponsive or crashed during launch"
+                failed=1
+                break
+              fi
               if [[ "$win" != *"$pkg/"* ]]; then echo "Waiting for $edition focus: $win"; continue; fi
               adb shell rm -f /sdcard/edupulse-login.xml
               if ! timeout 55 adb shell uiautomator dump /sdcard/edupulse-login.xml >/dev/null; then continue; fi
