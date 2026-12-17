@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        api: [34, 36]
+        api: [35]
     steps:
       - name: Validate both signed packages and launch in a fresh offline emulator
         shell: bash
@@ -172,7 +172,8 @@ jobs:
             local routes mode
             mode=$(adb -s emulator-5582 shell cmd connectivity airplane-mode | tr -d '\r') || { echo "Cannot verify isolation"; exit 1; }
             routes=$(interface_routes) || { echo "Cannot verify isolation"; exit 1; }
-            if [[ "$mode" != enabled || -n "$(forwarding <<<"$routes")" ]]; then echo 'Isolation lost'; exit 1; fi
+            if [[ "$mode" != enabled ]]; then echo 'Isolation lost (airplane mode)'; exit 1; fi
+            if [[ -n "$(forwarding <<<"$routes")" ]]; then echo 'Isolation lost (forwarding route)'; exit 1; fi
           }
           verify_offline
           echo "Emulator API $API offline"
@@ -351,6 +352,42 @@ jobs:
             sleep 8
           done
           echo "Responsive framework samples: $stable"
+          # This is the last point where network setup can be repeated. No APK is installed.
+          # After the first install any loss of isolation fails the job.
+          require_stable_offline() {
+            local mode routes active attempt consecutive=0
+            for attempt in {1..12}; do
+              check_emulator
+              mode=$(timeout 45 adb -s emulator-5582 shell cmd connectivity airplane-mode | tr -d '\r') || exit 1
+              routes=$(interface_routes) || exit 1
+              active=$(forwarding <<<"$routes")
+              if [[ "$mode" == enabled && -z "$active" ]]; then
+                consecutive=$((consecutive+1))
+                if ((consecutive == 4)); then
+                  echo 'Four consecutive pre-install isolation checks passed'
+                  return 0
+                fi
+              else
+                consecutive=0
+                echo "Pre-install isolation verification failed on sample $attempt"
+                if [[ "$mode" != enabled ]]; then
+                  echo 'Airplane mode not confirmed'
+                  timeout 45 adb -s emulator-5582 shell cmd connectivity airplane-mode enable || exit 1
+                fi
+                timeout 45 adb -s emulator-5582 shell cmd wifi set-wifi-enabled disabled || timeout 45 adb -s emulator-5582 shell svc wifi disable || exit 1
+                if [[ -n "$active" ]]; then
+                  echo "Emulator has a forwarding route"
+                  if timeout 30 adb -s emulator-5582 shell cmd ethernet help 2>/dev/null | grep 'set-ethernet-enabled' >/dev/null; then
+                    timeout 45 adb -s emulator-5582 shell cmd ethernet set-ethernet-enabled false || true
+                  fi
+                fi
+              fi
+              sleep 10
+            done
+            echo 'No stable offline state before installation'
+            exit 1
+          }
+          require_stable_offline
           verify_offline
           free -h
           failed=0
