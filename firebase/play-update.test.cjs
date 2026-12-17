@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const banner={hidden:false,removed:false,removeAttribute(key){assert.equal(key,'href');this.removed=true;}};
+let added;
+const login={firstElementChild:{appendChild(link){added=link;}}};
+const ctx=vm.createContext({document:{getElementById:id=>id==='schoolRelease'?banner:id==='loginScreen'?login:null,createElement:()=>({})},fetch(){throw Error('Play must not fetch APK updates');}});
+vm.runInContext(fs.readFileSync('app/src/play/assets/release-update.js','utf8'),ctx);
+ctx.watchSchoolReleases('3.2.15');
+assert.equal(banner.hidden,true);assert.equal(banner.removed,true);
+assert.match(added.href,/^mailto:/);assert.match(added.textContent,/deletion/);
+assert.equal(ctx.newerSchoolRelease('3.2.16','3.2.15'),true);
+console.log('Play-specific update and privacy request checks passed');

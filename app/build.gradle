@@ -95,6 +95,19 @@ android {
         tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn prepareWorkspace }
     }
 
+    // Google Play must not direct users to outside APK updates. Keep the
+    // direct-download assets byte-for-byte unchanged in the ordinary edition.
+    if (playEdition) {
+        def playAssets = layout.buildDirectory.dir('generated/playAssets')
+        def preparePlayAssets = tasks.register('preparePlayAssets', Sync) {
+            from('src/main/assets') { exclude 'release-update.js' }
+            from('src/play/assets')
+            into playAssets
+        }
+        sourceSets.main.assets.srcDirs = [playAssets]
+        tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn preparePlayAssets }
+    }
+
     sourceSets.main.assets.srcDir('src/main/embedded')
     sourceSets.main.assets.srcDir(uiVendorAssets)
 
