@@ -12,16 +12,17 @@ const {execFileSync}=require('node:child_process');
 const vm=require('node:vm');
 
 const expected={
-  School:'7b94a7b6e087c34c3131769beefb9e55373d59e8b8f3c89c7e626d63ab58d898',
-  Founder:'0a027fab0e446360135aa76eb98921ed11943468dab7f80771686ee9d5e20149'
+  School:'3f952780288c880499ce63ae011cfed38082910f1eb6253a0e525e353bdcc3e5',
+  Founder:'6412db586ffde176b990512e3db281e4cddb140cad8fbdda5694818859b0fd93'
 };
-function load(edition){
-  const asset=edition==='Founder'?'assets/workspace/index.html':'assets/index.html';
+function load(edition,founderLogin=false){
+  const asset=edition==='Founder'&&!founderLogin?'assets/workspace/index.html':'assets/index.html';
   const root=process.env.EDUPULSE_3215_SOURCE;
   let html;
   if(root){
-    const bytes=readFileSync(resolve(root,'app/src/main/assets/index.html'));
-    assert.equal(createHash('sha256').update(bytes).digest('hex'),'d79b252b691c5962363564794f891c8dfc0d3425edbb321395b86bbcf4db4ae8');
+    const bytes=readFileSync(resolve(root,founderLogin?'founder/web/index.html':'app/src/main/assets/index.html'));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'),founderLogin?
+      'b73787238f130999a334e77ba2bd6bc28aae21cf55faee09b79abbfd09e9bd8f':'d79b252b691c5962363564794f891c8dfc0d3425edbb321395b86bbcf4db4ae8');
     html=bytes.toString('utf8');
   }else{
     const path=resolve(process.env.EDUPULSE_APK_DIR||'.','EduPulse-'+edition+'-3.2.15.apk');
@@ -30,22 +31,28 @@ function load(edition){
   }
   const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
     .map(m=>m[1]).filter(s=>s.trim()).map(s=>new vm.Script(s,{filename:edition+'/'+asset}));
-  return {scripts,asset};
+  return {scripts,asset,html,founderLogin};
 }
 
-function setup({scripts,asset}){
+function setup({scripts,asset,html,founderLogin}){
   const ids=new Map(),events=[],writes=[],images=[],prints=[],copies=[],drawn=[],requests=[];
   function element(){
     const classes=new Set();
     return {events:{},dataset:{},value:'',style:{},isConnected:true,focus(){},setSelectionRange(){},
       setAttribute(){},replaceChildren(){},querySelectorAll(){return [];},
       insertAdjacentHTML(where,html){this.innerHTML+=html;},
-      classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),contains:x=>classes.has(x),toggle(){}},
+      classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),contains:x=>classes.has(x),toggle(key,force){
+        const show=force===undefined?!classes.has(key):Boolean(force);
+        if(show)classes.add(key);else classes.delete(key);
+        return show;
+      }},
       addEventListener(kind,f){this.events[kind]=f;}};
   }
   function id(key){if(!ids.has(key))ids.set(key,element());return ids.get(key);}
+  const roles=[...html.matchAll(/<button\b[^>]*data-login-role="([^"]+)"[^>]*>([^<]+)<\/button>/gi)]
+    .map(([,loginRole,text])=>Object.assign(element(),{dataset:{loginRole},textContent:text.trim()}));
   let item=null;
-  const document={documentElement:element(),getElementById:id,querySelectorAll:()=>[],
+  const document={documentElement:element(),getElementById:id,querySelectorAll:s=>s==='.login-role-pill'?roles:[],
     querySelector:key=>key==='#docBody [data-payment-key]'?item:null,
     createElement:element};
   const painter={fillRect(){},strokeRect(){},createLinearGradient:()=>({addColorStop(){}}),
@@ -66,6 +73,7 @@ function setup({scripts,asset}){
   for(const script of scripts)script.runInContext(ctx);
   ctx.showToast=(msg,type)=>events.push({msg,type});
   const state=vm.runInContext('state',ctx);
+  if(founderLogin)return {id,auth,writes};
   Object.assign(state,{schoolId:'FIXTURE',displayName:'Sample Teacher',role:'teacher',connected:true,
     user:auth.currentUser,teacherSubView:'gps',diaryClass:'5th',diaryDate:'2026-12-16',
     stuClass:'ALL',stuSearch:'',stuPage:0});
@@ -89,13 +97,65 @@ function setup({scripts,asset}){
     };
     return {rows,item};
   }
-  return {id,main,ctx,navigator,state,events,writes,requests,drawn,copies,images,prints,punch,receipt,click};
+  return {id,auth,roles,main,ctx,navigator,state,events,writes,requests,drawn,copies,images,prints,punch,receipt,click};
 }
 
 for(const edition of Object.keys(expected)){
   const bundle=load(edition);
   const mode=process.env.EDUPULSE_3215_SOURCE?'corrected source':'signed APK';
   const check=(title,fn)=>test(mode+' / '+edition+' workspace / '+title,()=>fn(setup(bundle)));
+  if(edition==='School'){
+    check('all four role buttons switch the required ID field and route the intended login',
+      async({id,roles,auth,writes})=>{
+        const expectedLabels={admin:'Admin',teacher:'Teacher',accountant:'Accounts',parent:'Parent / Student'};
+        assert.equal(roles.length,4);
+        assert.deepEqual(Object.fromEntries(roles.map(r=>[r.dataset.loginRole,r.textContent])),expectedLabels);
+        const calls=[];
+        auth.signInWithEmailAndPassword=async(email,pin)=>{ calls.push([email,pin]); };
+        id('loginSchoolCode').value='QA-3215';
+        id('loginPasscode').value='fixture-only';
+        const submit=()=>id('formLogin').events.submit({preventDefault(){}});
+        for(const role of ['admin','teacher','accountant','parent','admin']){
+          if(calls.length)roles.find(r=>r.dataset.loginRole===role).events.click();
+          const parent=role==='parent';
+          assert.equal(id('loginTeacherGroup').classList.contains('hidden'),parent);
+          assert.equal(id('loginAdmGroup').classList.contains('hidden'),!parent);
+          assert.equal(id('loginTeacherName').required,!parent);
+          assert.equal(id('loginAdmNo').required,parent);
+          if(!parent)assert.equal(id('loginStaffNameLabel').textContent,
+            {admin:'Administrator Name',teacher:'Teacher Name',accountant:'Accountant Name'}[role]);
+          const active=id(parent?'loginAdmNo':'loginTeacherName');
+          const initial=calls.length;
+          active.value='';
+          await submit();
+          assert.equal(calls.length,initial);
+          assert.equal(id('loginError').classList.contains('hidden'),false);
+          active.value=parent?'QA-040':'Fixture Name';
+          await submit();
+          assert.equal(calls.length,initial+1);
+          assert.deepEqual(calls.at(-1),[role+'.qa3215.'+(parent?'qa040':'fixturename')+'@edupulse.app','fixture-only']);
+          assert.equal(id('btnSignIn').disabled,false);
+        }
+        assert.deepEqual(writes,[]);
+      });
+    check('offline sign-in is recoverable without submitting to production',async({id,auth,writes})=>{
+      id('loginSchoolCode').value='QA-3215';
+      id('loginTeacherName').value='Fixture';
+      id('loginPasscode').value='fixture-only';
+      let attempts=0;
+      auth.signInWithEmailAndPassword=async()=>{
+        attempts++;
+        assert.equal(id('btnSignIn').disabled,true);
+        throw Object.assign(Error('fixture failure'),{code:'auth/network-request-failed'});
+      };
+      await id('formLogin').events.submit({preventDefault(){}});
+      assert.equal(attempts,1);
+      assert.match(id('loginError').textContent,/check your internet connection and retry/i);
+      assert.equal(id('loginError').classList.contains('hidden'),false);
+      assert.equal(id('btnSignIn').disabled,false);
+      assert.deepEqual(writes,[]);
+    });
+  }
   const location={coords:{latitude:1.125678,longitude:2.345678,accuracy:8.2}};
   check('check-in requires a connected teacher and consent',({state,ctx,punch,requests,writes})=>{
     state.role='parent';punch();
@@ -187,3 +247,19 @@ for(const edition of Object.keys(expected)){
     assert.match(main.innerHTML,/No students found/);
   });
 }
+
+test('Founder sign-in submits the intended fields and unlocks after a failed attempt',async()=>{
+  const {id,auth,writes}=setup(load('Founder',true));
+  id('founderEmail').value='  qa@example.invalid  ';
+  id('founderPassword').value='fixture-only';
+  const calls=[];
+  auth.signInWithEmailAndPassword=async(email,password)=>{
+    calls.push([email,password,id('btnLoginSubmit').disabled]);
+    throw Error('Fixture unavailable');
+  };
+  await id('formFounderLogin').events.submit({preventDefault(){}});
+  assert.deepEqual(calls,[['qa@example.invalid','fixture-only',true]]);
+  assert.equal(id('loginErrorBox').classList.contains('hidden'),false);
+  assert.equal(id('btnLoginSubmit').disabled,false);
+  assert.deepEqual(writes,[]);
+});
