@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        api: [35]
+        api: [34, 35, 36]
     steps:
       - name: Validate both signed packages and launch in a fresh offline emulator
         shell: bash
@@ -69,7 +69,13 @@ jobs:
           sed -i '/^hw.lcd.\(width\|height\|density\) *=/d' "$config"
           printf '%s\n' 'hw.lcd.width=480' 'hw.lcd.height=800' 'hw.lcd.density=160' >> "$config"
           free -h
-          nice -n 7 emulator -avd edupulse3215 -port 5582 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -accel on -cores 2 -memory 1536 -camera-back none -camera-front none > "$ANDROID_AVD_HOME/emulator.log" 2>&1 &
+          renderer=swiftshader
+          for dev in /dev/dri/renderD*; do
+            if [[ -r "$dev" && -w "$dev" && -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then renderer=host; break; fi
+          done
+          echo "Renderer: $renderer"
+          export LP_NUM_THREADS=2
+          emulator -avd edupulse3215 -port 5582 -no-window -no-audio -no-snapshot -gpu "$renderer" -feature -Vulkan -accel on -cores 2 -memory 1536 -camera-back none -camera-front none > "$ANDROID_AVD_HOME/emulator.log" 2>&1 &
           pid=$!
           cleanup() {
             if [[ -s "$ANDROID_AVD_HOME/emulator.log" ]]; then
@@ -175,39 +181,39 @@ jobs:
           for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
             timeout 30 adb shell settings put global "$scale" 0
           done
-          timeout 45 adb shell input keyevent KEYCODE_HOME
           focus() {
             timeout 40 adb shell dumpsys window | grep -E 'mCurrentFocus=Window' | head -1
           }
-          home_ready=false
-          for attempt in {1..36}; do
-            win=$(focus || true)
-            echo "Waiting for usable home window: $win"
-            if [[ "$win" == *"Application Not Responding: com.android.launcher3"* ]]; then
-              check_emulator
-              timeout 45 adb shell am force-stop com.android.launcher3
-              timeout 45 adb shell input keyevent KEYCODE_HOME
-              sleep 10
-              continue
-            fi
-            if [[ "$win" == *"/"* && "$win" != *FallbackHome* && "$win" != *SystemUI* && "$win" != *"Not Responding"* ]] && system_ready && timeout 45 adb shell uiautomator dump /sdcard/edupulse-boot.xml >/dev/null; then
-              sleep 10
-              [[ "$(focus || true)" == "$win" ]] || continue
-              home_ready=true
-              break
-            fi
-            timeout 35 adb shell input keyevent KEYCODE_WAKEUP || true
-            timeout 35 adb shell wm dismiss-keyguard || true
-            if ((attempt % 4 == 0)); then timeout 35 adb shell input keyevent KEYCODE_HOME || true; fi
-            sleep 6
-          done
-          if ! $home_ready; then
-            timeout 35 adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | head -5 || true
-            timeout 35 adb shell getprop init.svc.bootanim || true
-            echo 'Android did not reach a usable foreground window'
+          # Exercise a real foreground activity before timing each app launch.
+          prepare_display() {
+            check_emulator
+            verify_offline
+            timeout 40 adb shell input keyevent KEYCODE_WAKEUP
+            timeout 40 adb shell wm dismiss-keyguard
+            for attempt in {1..12}; do
+              win=$(focus || true)
+              case "$win" in
+                *"Application Not Responding: com.android.launcher3"*) timeout 45 adb shell am force-stop com.android.launcher3 ;;
+                *"Application Not Responding: com.google.android.apps.nexuslauncher"*) timeout 45 adb shell am force-stop com.google.android.apps.nexuslauncher ;;
+              esac
+              timeout 45 adb shell am start -a android.settings.SETTINGS >/dev/null || true
+              sleep 5
+              win=$(focus || true)
+              echo "Display probe $attempt: $win"
+              if [[ "$win" == *" com.android.settings/"* && "$win" != *FallbackHome* ]] && system_ready; then
+                timeout 15 adb shell rm -f /sdcard/ep-ready.xml
+                if timeout 45 adb shell uiautomator dump /sdcard/ep-ready.xml >/dev/null &&
+                   timeout 15 adb shell cat /sdcard/ep-ready.xml | grep 'package="com.android.settings"' >/dev/null &&
+                   [[ "$(focus || true)" == "$win" ]]; then
+                  verify_offline
+                  return 0
+                fi
+              fi
+              sleep 6
+            done
+            echo "::error::Android display failed verification before app launch"
             exit 1
-          fi
-          verify_offline
+          }
           adb shell settings put secure show_ime_with_hard_keyboard 1
           cat > "$sandbox/keyboard.py" <<'KEYBOARD'
           # Only interact with a fresh, offline emulator. Never enter an identifier or submit.
@@ -218,9 +224,16 @@ jobs:
               return sp.check_output(['adb','-s',serial,'shell',*args],timeout=50,text=True)
           def ui():
               path='/sdcard/ep-keyboard.xml'
-              adb('rm','-f',path)
-              adb('uiautomator','dump',path)
-              return [n for n in ET.fromstring(adb('cat',path)).iter('node') if n.get('package')==pkg]
+              for attempt in range(4):
+                  try:
+                      adb('rm','-f',path)
+                      adb('uiautomator','dump',path)
+                      nodes=[n for n in ET.fromstring(adb('cat',path)).iter('node') if n.get('package')==pkg]
+                      if nodes: return nodes
+                  except (sp.CalledProcessError,sp.TimeoutExpired,ET.ParseError):
+                      pass
+                  time.sleep(2)
+              raise RuntimeError('Could not capture fresh UI for '+edition)
           def center(node):
               left,top,right,bottom=map(int,re.findall(r'-?\d+',node.get('bounds','')))
               assert 0<=left<right<=480 and 0<=top<bottom<=800
@@ -264,6 +277,7 @@ jobs:
             timeout 80 adb shell input keyevent 224 || true
             timeout 80 adb shell wm dismiss-keyguard || true
             verify_offline
+            prepare_display
             started=$SECONDS
             timeout 150 adb shell am start -W -n "$pkg/com.monotheistmw.edupulse.MainActivity" | tee "$ANDROID_AVD_HOME/$edition-start.txt" || failed=1
             if ! grep -Fq 'Status: ok' "$ANDROID_AVD_HOME/$edition-start.txt"; then
