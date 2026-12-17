@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        api: [34, 35]
+        api: [34, 36]
     steps:
       - name: Validate both signed packages and launch in a fresh offline emulator
         shell: bash
@@ -177,6 +177,10 @@ jobs:
           verify_offline
           echo "Emulator API $API offline"
 
+          # Disable only the disposable emulator's unused Bluetooth radio.
+          check_emulator
+          timeout 30 adb -s emulator-5582 shell svc bluetooth disable || echo "Virtual Bluetooth unavailable"
+          verify_offline
           # Let initial package scanning and unlock settle before timing either cold launch.
           timeout 45 adb shell settings put system screen_off_timeout 1800000 || true
           for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
@@ -186,29 +190,36 @@ jobs:
             timeout 40 adb shell dumpsys window | awk '/mCurrentFocus=Window/ && !seen++ {print}'
           }
           # Only a known OS startup dialog on this offline AVD may receive a tap.
-          # Never dismiss an application error, or touch any dialog during app testing.
+          # The Bluetooth service may crash on the virtual device during boot.
+          # Only close that OS dialog. Never dismiss an EduPulse error.
           cat > "$sandbox/wait_button.py" <<'PY'
           import re, sys, xml.etree.ElementTree as ET
 
+          action = sys.argv[2] if len(sys.argv) > 2 else 'wait'
+          resource, label = {'wait': ('android:id/aerr_wait','wait'),
+                             'bluetooth': ('android:id/aerr_close','close app')}[action]
           root = ET.parse(sys.argv[1])
           buttons = [n for n in root.iter('node')
                      if n.get('package') == 'android'
-                     and n.get('resource-id') == 'android:id/aerr_wait'
-                     and n.get('text', '').strip().casefold() == 'wait'
+                     and n.get('resource-id') == resource
+                     and n.get('text', '').strip().casefold() == label
                      and n.get('enabled') == n.get('clickable') == 'true']
           if len(buttons) != 1:
-              sys.exit('No unique enabled Android Wait button')
+              ids = sorted({n.get('resource-id','') for n in root.iter('node')
+                            if n.get('package') == 'android' and n.get('clickable') == 'true'})
+              sys.exit('No unique Android ' + label + ' button. System controls ' + repr(ids[:8]))
           bounds = re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', buttons[0].get('bounds', ''))
           if not bounds:
-              sys.exit('Invalid Wait bounds')
+              sys.exit('Invalid system control bounds')
           l,t,r,b = map(int,bounds.groups())
           if not (0 <= l < r <= 480 and 0 <= t < b <= 800):
-              sys.exit('Wait control outside test display')
+              sys.exit('System control outside test display')
           print((l+r)//2, (t+b)//2)
           PY
           recover_boot_dialog() {
-            local previous="$1" xy x y
+            local previous="$1" xy x y action=wait
             case "$previous" in
+              *" Application Error: com.android.bluetooth}") action=bluetooth ;;
               *" Application Not Responding: system}"|\
               *" Application Not Responding: com.android.settings}"|\
               *" Application Not Responding: com.android.systemui}"|\
@@ -221,11 +232,11 @@ jobs:
             timeout 15 adb shell rm -f /sdcard/ep-os.xml || return 1
             timeout 50 adb shell uiautomator dump /sdcard/ep-os.xml >/dev/null || return 1
             timeout 15 adb shell cat /sdcard/ep-os.xml > "$sandbox/os.xml" || return 1
-            xy=$(python3 "$sandbox/wait_button.py" "$sandbox/os.xml") || return 1
+            xy=$(python3 "$sandbox/wait_button.py" "$sandbox/os.xml" "$action") || return 1
             read -r x y <<< "$xy"
             [[ "$(focus || true)" == "$previous" ]] || return 1
             timeout 25 adb shell input tap "$x" "$y" || return 1
-            echo "Selected Wait for OS startup dialog before launch"
+            echo "Handled OS startup dialog before launch ($action)"
             sleep 10
           }
           # Require an interactive Settings screen twice, separated by a settling interval.
@@ -237,7 +248,7 @@ jobs:
             timeout 40 adb shell wm dismiss-keyguard
             for attempt in {1..16}; do
               win=$(focus || true)
-              if [[ "$win" == *" Application Not Responding: "* ]]; then
+              if [[ "$win" == *" Application Not Responding: "* || "$win" == *" Application Error: com.android.bluetooth}" ]]; then
                 echo "Preflight blocked: $win"
                 good=0
                 if ((recoveries < 3)) && recover_boot_dialog "$win"; then
@@ -415,5 +426,11 @@ jobs:
             adb shell am force-stop "$pkg"
             verify_offline
           done
+          # A dialog that has disappeared is still a failure if Android logged an app crash.
+          timeout 45 adb shell logcat -b events -d -s am_anr am_crash > "$sandbox/app-events.txt"
+          if grep -Eq 'com[.]monotheistmw[.]edupulse([.]founder)?([,:[:space:]]|$)' "$sandbox/app-events.txt"; then
+            echo "::error::Android recorded a crash or ANR for an EduPulse process"
+            failed=1
+          fi
           test "$failed" = 0 || { echo "One or both editions failed launch requirements"; exit 1; }
           echo "PASS API $API exact signed offline login launch and keyboard; authenticated functionality is a separate gate."
