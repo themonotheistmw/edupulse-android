@@ -4,17 +4,59 @@
 
 The [corrected source](https://github.com/themonotheistmw/edupulse-android/commit/40beb63e25ce705c5cc49a3cb21948ec30ad8c27) fixes the School sign-in footer that displayed 3.2.13. The [private build](https://github.com/themonotheistmw/edupulse-android/actions/runs/49630168748/job/152848769525) produced both direct-install APKs with the original signing certificate. Both target API 34. The Android jobs in that run failed independently of the successful build.
 
+## Release decision on 18 December 2026 IST
+
+Both signed apps passed all six Firebase Test Lab configurations. Keep build 49630168748 private. Do not replace the current distribution, install these packages over a working school installation or submit a Play release.
+
+**The production rules cannot support ordinary staff saving attendance and marks in this build.** The packaged client reads `academicReceipts/{actor}/{id}` before it submits a register or marks. The live rules have no match for this path and the broader schools grant is restricted to Founder accounts. The 3.2.15 candidate adds scoped access. This conclusion comes from the published rules and client code. No live write was attempted.
+
+### Cloud device results
+
+[School matrix](https://console.firebase.google.com/project/edupulse-mw/testlab/histories/bh.dea53085109dd4a0/matrices/7231960764992176728) and [Founder matrix](https://console.firebase.google.com/project/edupulse-mw/testlab/histories/bh.51a7d4e2979036d5/matrices/5735650803460045788) used the signed APKs from the same private build. The files supplied to Test Lab and the two saved installers have identical SHA-256 digests per edition.
+
+| Device | Android | School | Founder |
+| --- | --- | --- | --- |
+| Virtual Medium Phone, ARM | 14, API 34 | Passed | Passed |
+| Virtual Medium Phone, ARM | 15, API 35 | Passed | Passed |
+| Virtual Medium Phone, ARM | 16, API 36 | Passed | Passed |
+| Virtual Medium Phone, ARM, 16 KB pages | 16, API 36 | Passed | Passed |
+| Physical Samsung Galaxy A06 | 15, API 35 | Passed | Passed |
+| Physical Google Pixel 8 | 16, API 36 | Passed | Passed |
+
+The [additional automatic School run on a Pixel 5](https://console.firebase.google.com/project/edupulse-mw/testlab/histories/bh.dea53085109dd4a0/matrices/7548300528232016272) passed on Android 11, API 30. It is excluded from the 12 runs above.
+
+- Firebase Robo exercised startup and available sign-in controls. Coverage varied from two actions in seven seconds on the School Galaxy A06 to 73 actions on the School Pixel 8 and 51 on the Founder Pixel 8. Some passes reached the five-minute exploration limit. No production credentials were provided.
+- The Android 15 virtual [School log](https://console.firebase.google.com/project/edupulse-mw/testlab/histories/bh.dea53085109dd4a0/matrices/7231960764992176728/executions/bs.8d8256fee40dbe1d) and [Founder log](https://console.firebase.google.com/project/edupulse-mw/testlab/histories/bh.51a7d4e2979036d5/matrices/5735650803460045788/executions/bs.3fc4360d73230f58) both identify `com.google.android.apps.safetyhub` as the unresponsive process. Both tests passed.
+- The 16 KB virtual runs reported minor accessibility findings. School had five touch target and seven contrast findings. Founder had five touch target and six contrast findings. Screenshots and video were unavailable for attribution to specific controls. Device status, event logs and action counts were readable.
+
+### Private installer verification
+
+The original build archive SHA-256 is `b55d5493b5369935bae600e837bdac30475d05b78db94caa6160865ac7e25604`. Both APKs passed signing scheme v2 and v3 verification, signing certificate and content digest checks, ZIP integrity checks and packaged application asset comparisons. A changed byte caused verification to fail in each edition. Only the filenames changed for private delivery.
+
+The [expanded package suite](https://github.com/themonotheistmw/edupulse-android/blob/9640593a07d0122893321685cc3ed0b758539608/tools/packaged-3215.cjs) passed **47 of 47** checks on both the original filename pair and the saved pair with a 64 MiB Node old-space limit. This includes the previous 25 package checks and 22 new checks. Do not add 47 to the earlier 84. The new checks use simulated Firebase, storage, DOM and Android interfaces.
+
+- The four School roles and Founder opened their dashboards with synthetic identities. Tests cover disconnected sessions, teacher roster and parent read scope, sign-out cleanup, delayed callbacks, access removal, expired licences and paused schools.
+- Both attendance meetings and a homework diary synchronized once after reconnecting. Changed academic years and conflicts preserved the queued copies. Previously confirmed receipts did not cause duplicate writes.
+- Simulated installation approval, revocation, pending review, mismatched school claims, voluntary enrollment and service unavailability behaved as expected. The simulated signatures test client behavior only.
+- The 1,500-record pagination checks ran under the Node heap limit. Device memory pressure and rendering performance still need measurement.
+
+### Production comparison and outstanding acceptance
+
+On 18 December the active Render service still ran [d1f0ade](https://github.com/themonotheistmw/edupulse-android/commit/d1f0adefbd7e73f4941fc6558a77549da206e1d1). QA ran [09b8f97](https://github.com/themonotheistmw/edupulse-android/commit/09b8f9759d40a5f025166bc755faf9e2447e2bd7). All 18 reviewed service files matched between QA, the [staged revision](https://github.com/themonotheistmw/edupulse-android/commit/af69d9f7b3bcac638c457d76672bf3c83dad5c1c) and the candidate. The production service lacks the candidate's installation health route. The published Firebase rules still matched the 3.2.13 fingerprint listed below. Read-only inventory again showed one active licensed school, three school role records, one Founder, four Authentication accounts, money schema 2, a restricted teacher roster and matching student and roster keys. Preserve these accounts and records. No production deployment, reset, migration, rules publication or public download change was performed.
+
+Remaining work requires an isolated Android build connected to QA for authenticated sessions, keyboard handling, offline recovery, GPS, printing, WhatsApp handoff and memory pressure with a large roster. Validate migration, restore and licence behavior before a coordinated production rollout and post-deployment verification. The separately packaged School Play bundle still requires signing, policy review, Data safety and deletion verification. The direct-install 16 KB runs do not clear the Play bundle. Founder remains private.
+
 ## Current packages
 
 | Package | SHA-256 | Verification |
 | --- | --- | --- |
-| School APK | `3f952780288c880499ce63ae011cfed38082910f1eb6253a0e525e353bdcc3e5` | Signed, private |
-| Founder APK | `6412db586ffde176b990512e3db281e4cddb140cad8fbdda5694818859b0fd93` | Signed, private |
+| `EduPulse-School-3.2.15-build49630168748.apk` | `3f952780288c880499ce63ae011cfed38082910f1eb6253a0e525e353bdcc3e5` | Signed, private |
+| `EduPulse-Founder-3.2.15-build49630168748.apk` | `6412db586ffde176b990512e3db281e4cddb140cad8fbdda5694818859b0fd93` | Signed, private |
 | [School Play bundle](https://github.com/themonotheistmw/edupulse-android/actions/runs/50132974325/job/154584959054) | `2e378b76293ce839f768241ca488a30493321c311fe9b5d39bf5f9b2f457af0e` | Unsigned, private, target API 36 |
 
 The two direct-install APKs use the certificate with SHA-256 `ed7ee812fe0b040304b114f915507fde6b09d8112630552dffc249fe3bd7885f`. All three package digests matched their build outputs. The School interface in the APK, the Founder workspace and the Play bundle matched byte for byte. The [Play-only code](https://github.com/themonotheistmw/edupulse-android/commit/a1781b1b521cb84641294d6ae88fb632aecfca71) suppresses external updates and adds a privacy and deletion request link. Its packaged script passed the fixture check. Store submission, policy review and the operational deletion process remain open.
 
-## Verification on 18 December
+## Earlier checks and self-hosted attempts on 18 December
 
 | Check | Result |
 | --- | --- |
@@ -25,8 +67,8 @@ The two direct-install APKs use the certificate with SHA-256 `ed7ee812fe0b040304
 | [Android 15](https://github.com/themonotheistmw/edupulse-android/actions/runs/50132322348/job/154582697301) | Signatures and School installation passed. Android reported unresponsive System UI, Settings and system processes before app launch. |
 | [Android 16](https://github.com/themonotheistmw/edupulse-android/actions/runs/50132322348/job/154582696726) | Signatures and School installation passed. System UI stopped responding before launch. |
 | [Android 14 and 15 retries](https://github.com/themonotheistmw/edupulse-android/actions/runs/50141534320) | Android 14 reached the framework checks and then a Bluetooth system crash blocked launch. Android 15 lost offline isolation before installation. The [updated workflow](https://github.com/themonotheistmw/edupulse-android/commit/0c4e141b47988d0f377ec148678e656dc8611ce1) selects Wait only for specific OS dialogs on the isolated emulator before launch. It requires two fresh Settings checks, a successful cold launch, login controls and keyboard input. |
-| [Android 14 and 16 follow-up](https://github.com/themonotheistmw/edupulse-android/actions/runs/50148378811) | The emulator disables its Bluetooth radio during setup and checks for EduPulse crashes and unresponsive processes. See the linked jobs for live outcomes. |
-| [Android 15 follow-up](https://github.com/themonotheistmw/edupulse-android/actions/runs/50150972513) | Four consecutive offline checks must pass before installation. Loss of isolation after installation fails the job. See the linked job for its result. |
+| [Android 14 and 16 follow-up](https://github.com/themonotheistmw/edupulse-android/actions/runs/50148378811) | Both self-hosted checks failed before app launch. The later cloud runs above established launch coverage for both versions. |
+| [Android 15 follow-up](https://github.com/themonotheistmw/edupulse-android/actions/runs/50150972513) | The self-hosted check failed. No archived log establishing the cause was available. Both Android 15 cloud profiles later passed for both apps. |
 
 The application tests simulate Firebase, the document and device APIs. They do not establish Android acceptance. Verify authenticated Android 14, 15 and 16 operation, keyboard, GPS, printing, sharing, memory pressure and offline recovery before release. Keep the signed pair private. No production deployment or public download update was made during this review.
 
@@ -72,10 +114,10 @@ To repeat the 84 checks, run from the corrected source checkout with the two ver
 EDUPULSE_3215_SOURCE=. node --test firebase/academic-repair-unit.test.cjs firebase/founder-services.test.cjs firebase/installation-license.test.cjs firebase/reset-reliability.test.cjs firebase/migration-preview.test.cjs firebase/interface.test.cjs firebase/bundled-auth-regression.test.cjs firebase/passcode-vault.test.cjs firebase/release-update.test.cjs tools/staff-role-guardrails.test.cjs tools/packaged-3215.cjs tools/roster-3215.cjs
 ```
 
-To test the downloaded pair, extract both APKs into one folder and set `EDUPULSE_APK_DIR` to that folder before running the following command from the evidence branch.
+To repeat the 47 package checks, place the two labelled APKs or the original build pair in a single folder. Set `EDUPULSE_APK_DIR` to that folder and run from [the updated evidence revision](https://github.com/themonotheistmw/edupulse-android/tree/9640593a07d0122893321685cc3ed0b758539608). The script prefers the labelled APKs and verifies the exact digests before evaluation.
 
 ```bash
-env -u EDUPULSE_3215_SOURCE node --test tools/packaged-3215.cjs
+env -u EDUPULSE_3215_SOURCE node --max-old-space-size=64 --test tools/packaged-3215.cjs
 ```
 
 ## Earlier APK digests for 5c62d40 only
