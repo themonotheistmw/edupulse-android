@@ -77,12 +77,33 @@ s=s.replace('play_test = edition == "School" and os.environ.get("EDUPULSE_TEST_A
 p.write_text(s)
 compile(s,str(p),'exec')
 PY
-mkdir -p "$dir/bin" app/build/generated/uiVendorAssets/ui-vendor
-unzip -jo "$school" 'assets/ui-vendor/*' -d app/build/generated/uiVendorAssets/ui-vendor
+mkdir -p "$dir/bin" "$dir/pinned-ui"
+unzip -jo "$school" 'assets/ui-vendor/*' -d "$dir/pinned-ui"
+# Gradle may remove stale task outputs before prepareUiVendor. Rehydrate exact
+# previously signed bytes immediately before its original checksum verification.
+export EDUPULSE_QA_UI="$dir/pinned-ui"
+export EDUPULSE_QA_INIT="$dir/restore-ui.gradle"
+cat > "$EDUPULSE_QA_INIT" <<'GRADLE'
+gradle.beforeProject { proj ->
+    if (proj.path == ':app') {
+        proj.tasks.matching { t -> t.name == 'prepareUiVendor' }.configureEach { t ->
+            t.doFirst {
+                def targetDir = proj.layout.buildDirectory.dir('generated/uiVendorAssets/ui-vendor').get().asFile
+                targetDir.mkdirs()
+                def sourceDir = new File(System.getenv('EDUPULSE_QA_UI'))
+                sourceDir.listFiles().each { input ->
+                    new File(targetDir, input.name).bytes = input.bytes
+                }
+                println 'Restored signed-cache UI bytes for existing pinned hash verification.'
+            }
+        }
+    }
+}
+GRADLE
 cat > "$dir/bin/gradle" <<'WRAPPER'
 #!/usr/bin/env bash
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-exec "$HOME/Tools/gradle-8.13/bin/gradle" --offline --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx1536m "$@"
+exec "$HOME/Tools/gradle-8.13/bin/gradle" --offline --init-script "$EDUPULSE_QA_INIT" --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx1536m "$@"
 WRAPPER
 chmod 700 "$dir/bin/gradle"
 export PATH="$dir/bin:$PATH"
