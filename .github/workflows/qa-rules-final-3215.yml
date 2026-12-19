@@ -1,0 +1,40 @@
+name: EduPulse 3.2.15 final isolated security rules
+on:
+  push:
+    branches: [qa/3215-local-rules-final]
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify candidate rules and role isolation against disposable local emulators
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          SOURCE=e7fabae0017869a93c45e32f93a046bd4fc57342
+          test "$(git rev-parse "$SOURCE^{commit}")" = "$SOURCE"
+          work=$(mktemp -d "$RUNNER_TEMP/ep3215-rules.XXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          git archive "$SOURCE" | tar -xf - -C "$work"
+          cd "$work/firebase"
+          sha256sum database.rules.json
+          unset GOOGLE_APPLICATION_CREDENTIALS FIREBASE_TOKEN GCLOUD_PROJECT GOOGLE_CLOUD_PROJECT FIREBASE_CONFIG FIREBASE_DATABASE_URL FIREBASE_AUTH_EMULATOR_HOST FIREBASE_DATABASE_EMULATOR_HOST
+          export GCLOUD_PROJECT=demo-edupulse GOOGLE_CLOUD_PROJECT=demo-edupulse
+          export JAVA_HOME="$RUNNER_TOOL_CACHE/Java_Temurin-Hotspot_jdk/21.0.13-100000002.0.LTS/x64"
+          node_bin="$RUNNER_TOOL_CACHE/node/24.24.0/x64/bin"
+          test -x "$node_bin/node" && test -x "$JAVA_HOME/bin/java"
+          export PATH="$node_bin:$JAVA_HOME/bin:$PATH" npm_config_offline=true
+          for port in 9000 9099; do
+            if ss -ltnH | awk '{print $4}' | grep -Eq ":$port$"; then echo "Test port occupied"; exit 1; fi
+          done
+          node -e 'const fs=require("node:fs"); if(fs.existsSync("package.json")) throw Error("Unexpected manifest"); fs.writeFileSync("package.json",JSON.stringify({private:true,dependencies:{"firebase-admin":"14.5.1","firebase":"11.10.0","@firebase/rules-unit-testing":"4.0.1","firebase-tools":"14.27.0"},overrides:{"bare-fs":"4.8.4"}}))'
+          npm install --no-audit --no-fund --omit=optional
+          CI=true ./node_modules/.bin/firebase emulators:exec --project demo-edupulse --only auth,database 'node fees.test.cjs && node admin-deletion.test.cjs && node staff-role-change.test.cjs && node account-lifecycle.test.cjs && node academic-repair.test.cjs'
+          echo "PASS financial, role, deletion, account lifecycle and academic rules on exact release source"
