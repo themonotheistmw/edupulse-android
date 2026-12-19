@@ -1,8 +1,38 @@
 # EduPulse School and Founder 3.2.15
 
-**Distribution on hold · 18 December 2026 IST · version code 27**
+**Distribution on hold · 19 December 2026 IST · version code 27**
 
 The [corrected source](https://github.com/themonotheistmw/edupulse-android/commit/40beb63e25ce705c5cc49a3cb21948ec30ad8c27) fixes the School sign-in footer that displayed 3.2.13. The [private build](https://github.com/themonotheistmw/edupulse-android/actions/runs/49630168748/job/152848769525) produced both direct-install APKs with the original signing certificate. Both target API 34. The Android jobs in that run failed independently of the successful build.
+
+## 19 December 2026 IST · private verification update
+
+**Keep public distribution and production deployment on hold.** The original signed pair remains unchanged. Android Build Tools 36.0.0 verified APK v2/v3 signatures and zipalign -P 16 for both. The School login footer on this QA branch now matches the signed build. There was no change to the release binaries.
+
+### Additional Android evidence
+
+The [five-device QA run](https://console.firebase.google.com/project/edupulse-pin-reset-qa/testlab/histories/bh.8f1311764943e698/matrices/4692684874992996273) used [an isolated WebView harness](https://github.com/themonotheistmw/edupulse-android/tree/e760f04c732aeb7dfb28449fe21177b9b0253a20/tools/android-qa-3215) with no network permissions. Its SHA-256 was `61d9f7ab090cef4382f2c4334a7c86fe74af44e75924e7af64dcedf49041f699`. It loads the two verified app interfaces, with synthetic in-memory authentication, database and share callbacks. Each device log contained two School and two Founder pass markers with no internal error or failure markers. The initial Pixel 5 harness incorrectly injected test scripts into print templates. Its crawler pass is excluded. The corrected builder checks all 23 scripts before packaging.
+
+| Device log | Android | Width in CSS pixels | Roster page 2 elapsed | Keyboard observed |
+| --- | --- | ---: | --- | --- |
+| [ARM phone](https://console.firebase.google.com/project/edupulse-pin-reset-qa/testlab/histories/bh.8f1311764943e698/matrices/4692684874992996273/executions/bs.2f75dc6fb9fe130f/logs) | 14 | 412 | 212–213 ms | Both runs |
+| [ARM phone](https://console.firebase.google.com/project/edupulse-pin-reset-qa/testlab/histories/bh.8f1311764943e698/matrices/4692684874992996273/executions/bs.83118dfd80f685ed/logs) | 15 | 412 | 224–245 ms | One of two |
+| [ARM phone](https://console.firebase.google.com/project/edupulse-pin-reset-qa/testlab/histories/bh.8f1311764943e698/matrices/4692684874992996273/executions/bs.4f16dc74b1ff5dcf/logs) | 16 | 412 | 211–214 ms | Both runs |
+| [Samsung Galaxy A06](https://console.firebase.google.com/project/edupulse-pin-reset-qa/testlab/histories/bh.8f1311764943e698/matrices/4692684874992996273/executions/bs.d7633488121c335d/logs) | 15 | 384 | 432–537 ms | One of two |
+| [Google Pixel 8](https://console.firebase.google.com/project/edupulse-pin-reset-qa/testlab/histories/bh.8f1311764943e698/matrices/4692684874992996273/executions/bs.20606cd8c0eebb6c/logs) | 16 | 411 | 238–242 ms | Both runs |
+
+The page timings include a fixed 200 ms wait and are indicative only. No horizontal overflow was measured on the sampled screens. All four School dashboards, Founder overview, logout, 1,500-student pagination, parent scope, two offline attendance meetings with 50 students each, homework reconnect and PNG generation were exercised. No external message was sent. Focus and keyboard visibility do not establish reliable text entry. Check Android 15 on the release activity. Real Firebase sign-in, GPS, native printing, external sharing, renderer recovery under memory pressure and Play acceptance remain open.
+
+### Migration and restoration
+
+The expanded suite passed 107 checks, none skipped, including the 47 packaged-interface cases. The [new recovery test](https://github.com/themonotheistmw/edupulse-android/blob/e760f04c732aeb7dfb28449fe21177b9b0253a20/firebase/founder-services.test.cjs) exercised money and roster migration, encrypted export, decrypt and missing-school restore for 1,500 synthetic records using in-memory service adapters. It verified both attendance indexes, original receipts, exact paise amounts, restricted teacher profiles, history retention and rejection of orphan role links and repeated restore. Restored access remained paused, expired, enrollment closed and previously approved installations removed. This does not verify the hosted recovery endpoint or enable any service flags.
+
+### Firebase Rules Playground
+
+The proposed rules were copied from the corrected private GitHub source and checked against the complete candidate digest below before simulation. Only simulated requests were made. Both drafts were discarded and the exact original QA fingerprint was rechecked after each session. The [QA rollback snapshot](https://github.com/themonotheistmw/edupulse-android/blob/83c8e5b1c08e962e65573c410bd5384a9e923583/docs/qa-rollback/edupulse-pin-reset-qa-936968a5.rules.json) has SHA-256 `936968a52ec7368183320855dd201b3ec7bdead0fce52d87b978f0e81c1d5103`. It differs from the candidate at receipt allocation, numbers, cancellations, recovery and other role conditions.
+
+- Of 13 baseline scenarios, anonymous payment reads were denied. A fictional authenticated identity could read its own role. The other seven reads and four sample writes were denied as expected.
+- Eighteen additional reads simulated the existing QA teacher and administrator identities. Both could read their own academic receipts and neither could read another account's receipts. The teacher could read school name, attendance, marks and the roster flag. Full profiles, payment records, payroll and cross-school roster reads were denied. The administrator could read own-school profiles and payments but neither at another school.
+- Both roster reads were denied. At inspection the QA-01 school contained only name, status and audit logs. The candidate requires an enabled roster for the assigned teacher. Verify this positive case with a synthetic pupil and restricted roster before rollout. No production records belong in this fixture.
 
 ## Release decision on 18 December 2026 IST
 
