@@ -1,6 +1,19 @@
 # EduPulse School and Founder 3.2.15
 
-**Distribution on hold · 19 December 2026 IST · version code 27**
+**Production backends updated · direct-install build 49630168748 · version code 27 · 19 December 2026 IST**
+
+## Production rollout on 19 December 2026
+
+This entry supersedes the earlier deployment holds and service snapshots below. The owner authorized both backend updates and requested the signed pair for direct distribution. The School APK is the package for school users. The Founder APK is for the owner only. No public release, download-site change or Play submission was made.
+
+- Render [production deployment](https://dashboard.render.com/web/srv-dc97e949v7es739fn0ng/deploys/dep-dcj28qmc6qcc73a3fkn0) went live at 12:00:33 IST on [af69d9f](https://github.com/themonotheistmw/edupulse-android/commit/af69d9f7b3bcac638c457d76672bf3c83dad5c1c). All 18 account-service files matched the checked QA source. The existing free plan and manual deployment setting were retained. Both /health and /installationHealth returned HTTP 204. GET requests to beginInstallation, finishInstallation, resetSchoolPin, migrateSchool and restoreMissingSchool returned the expected HTTP 405. These responses confirm routing only. Previous live revision [d1f0ade](https://github.com/themonotheistmw/edupulse-android/commit/d1f0adefbd7e73f4941fc6558a77549da206e1d1).
+- The [production Realtime Database rules](https://console.firebase.google.com/project/edupulse-mw/database/edupulse-mw-default-rtdb/rules) were compared with the archived baseline before publication. After reload all 274,400 bytes matched [the tested file](https://github.com/themonotheistmw/edupulse-android/blob/40beb63e25ce705c5cc49a3cb21948ec30ad8c27/firebase/database.rules.json), SHA-256 `e1f1ed2b442afb005e92fd10d321cd24eeaf11db5141b4285d272a7b25f3b548`. Previous rules [e2112d8](https://github.com/themonotheistmw/edupulse-android/blob/e2112d8b2b5a67cc58133fec9b26a1d285ddeccb/firebase/database.rules.json), SHA-256 `a6924fb43fb6c685e1c41da6e8bc18fd2622113598f8e767d9d45509d63da036`. Any rollback must account for new-format transactions.
+- All 14 post-publication Rules Playground reads behaved as expected. Teacher access covered the restricted roster, own academic receipts, attendance and marks. Payments and full profiles were denied. Administrator access covered payments, students, own academic receipts and the receipt counter. Parents could read the school name but could not read school-wide profiles, payments or teacher rosters.
+- Regression checks passed 107/107, including 47 interface checks separately rerun on the delivery files. Android signatures and package digests matched. No accounts, student records, licences or fee data were edited. No migration, restore or enrollment flags were changed.
+
+**Rollout guidance.** Keep offline work synced and update all fee-entry devices before taking payments. Old clients lack the new receipt indexes and can have writes rejected. Use an in-place update on existing devices. Confirm sign-in and the first normal saves before broad rollout. The read-only checks did not perform any live financial or academic transaction. Native GPS, printing, external sharing, keyboard consistency and Play approval remain unverified.
+
+## Earlier verification history
 
 The [corrected source](https://github.com/themonotheistmw/edupulse-android/commit/40beb63e25ce705c5cc49a3cb21948ec30ad8c27) fixes the School sign-in footer that displayed 3.2.13. The [private build](https://github.com/themonotheistmw/edupulse-android/actions/runs/49630168748/job/152848769525) produced both direct-install APKs with the original signing certificate. Both target API 34. The Android jobs in that run failed independently of the successful build.
 
