@@ -101,3 +101,49 @@ test('encrypted backup round trip and invalid password or modified ciphertext re
  const bytes=Buffer.from(e.ciphertext,'base64');bytes[0]^=1;
  await assert.rejects(decryptSchoolBackup({...e,ciphertext:bytes.toString('base64')},phrase),/damaged backup/);
 });
+
+test('Large school recovery preserves registers and money, blocks stale roles and isolates the teacher roster',async()=>{
+ const {encryptSchoolBackup,decryptSchoolBackup}=require('../founder/web/school-export.js');
+ const {restoreMissingSchool}=require('./account-service/school-restore.cjs');
+ const x=fixture(),school={code:'A',name:'Synthetic A',academicSession:'2026',status:'Active',receiptCounter:1600,
+   pendingInstallations:{future:{enabled:false}},licensedInstallations:{old:{enabled:true}},
+   students:{},payments:{},attendance:{Morning:{},Afternoon:{}},attendanceByStudent:{},auditLogs:{history:{action:'OPEN'}}};
+ for(let i=0;i<1500;i++){
+  const id='s'+i;
+  school.students[id]={id,admNo:'A'+i,name:'Example '+i,className:'5th',feeBalance:(120050+i)/100,totalPaid:11.25,monthlyFee:100,transportFee:0};
+  school.payments[id]={p:{type:'PAYMENT',receiptNo:'R-'+(101+i),amountPaise:1125}};
+  school.attendance.Morning[id]='P';school.attendance.Afternoon[id]=i%2?'P':'A';
+  school.attendanceByStudent[id]={Morning:'P',Afternoon:school.attendance.Afternoon[id]};
+ }
+ x.set(x.school,school);
+ for(const kind of ['money','roster']){
+  await migrateSchool({...x,token:'fixture',rosterSyncVerified:true,body:{schoolId:'A',hash:fingerprint(x.get(x.school)),kind}});
+ }
+ const migrated=x.get(x.school),backup={formatVersion:1,schoolCode:'A',school:migrated,exportedAt:new Date(x.clock()).toISOString()};
+ const phrase='only-for-generated-data';
+ const encrypted=await encryptSchoolBackup(backup,phrase);
+ const restored=await decryptSchoolBackup(encrypted,phrase);
+ assert.deepEqual(restored,backup);
+ const y=fixture(),request={...y,token:'fixture',body:{backup:restored}};
+ y.set(y.school,null);
+ await assert.rejects(restoreMissingSchool(request),{status:409});
+ assert.equal(y.get(y.school),null);
+ y.set('user_roles',{other:{schoolId:'OTHER',role:'admin'}});
+ await restoreMissingSchool(request);
+ const output=y.get(y.school);
+ assert.equal(output.status,'Paused');assert.ok(output.licenseExpiresAt<y.clock());
+ assert.equal(output.installationEnforced,true);assert.equal(output.installationEnrollmentOpen,false);
+ for(const k of ['pendingInstallations','licensedInstallations'])assert.equal(output[k],undefined);
+ for(const k of ['payments','students','receiptCounter','attendance','attendanceByStudent','academicSession'])assert.deepEqual(output[k],migrated[k]);
+ assert.equal(output.auditLogs.history.action,'OPEN');
+ assert.equal(Object.keys(output.teacherRoster).length,1500);
+ for(let i=0;i<1500;i++){
+  const id='s'+i;
+  assert.equal(output.students[id].feeBalancePaise,120050+i);
+  assert.equal(output.students[id].totalPaidPaise,1125);
+  assert.deepEqual(output.teacherRoster[id],{id,admNo:'A'+i,name:'Example '+i,className:'5th'});
+ }
+ await assert.rejects(restoreMissingSchool(request),{status:409});
+ assert.deepEqual(y.get(y.school),output);
+ assert.deepEqual(y.get('user_roles'),{other:{schoolId:'OTHER',role:'admin'}});
+});

@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.edupulse.isolatedcheck" android:versionName="3.2.15-qa" android:versionCode="27">
+ <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36"/>
+ <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="EduPulse Offline QA" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+  <activity android:name=".Check" android:screenOrientation="portrait" android:exported="true" android:windowSoftInputMode="adjustResize">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity>
+ </application>
+</manifest>
