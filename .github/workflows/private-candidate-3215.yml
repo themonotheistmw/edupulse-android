@@ -1,7 +1,7 @@
 name: Private EduPulse 3.2.15 cumulative verification and signing
 on:
   push:
-    branches: [repair/3.2.15-final]
+    branches: [repair/3215-pin-response-guard]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
           java-version: '21'
       - name: Local interface and account service tests
         run: |
-          node --test firebase/academic-repair-unit.test.cjs firebase/founder-services.test.cjs firebase/installation-license.test.cjs firebase/reset-reliability.test.cjs firebase/migration-preview.test.cjs firebase/interface.test.cjs firebase/bundled-auth-regression.test.cjs firebase/passcode-vault.test.cjs firebase/release-update.test.cjs tools/staff-role-guardrails.test.cjs
+          node --test tools/pin-response.test.cjs firebase/academic-repair-unit.test.cjs firebase/founder-services.test.cjs firebase/installation-license.test.cjs firebase/reset-reliability.test.cjs firebase/migration-preview.test.cjs firebase/interface.test.cjs firebase/bundled-auth-regression.test.cjs firebase/passcode-vault.test.cjs firebase/release-update.test.cjs tools/staff-role-guardrails.test.cjs
           node --check firebase/account-service/school-restore.cjs
           node --check firebase/account-service/index.cjs
           node --check firebase/account-service/server.cjs
@@ -75,6 +75,10 @@ jobs:
           "${gradle[@]}" --offline :app:clean
           mkdir -p app/build/generated/uiVendorAssets/ui-vendor
           if [[ -d "$HOME/Tools/edupulse-vendor-cache" ]]; then cp -R "$HOME/Tools/edupulse-vendor-cache/." app/build/generated/uiVendorAssets/ui-vendor/; fi
+          cached="$HOME/EduPulse-Builds/3.2.15/49630168748-1/EduPulse-School-3.2.15.apk"
+          if [[ -f "$cached" ]] && echo "3f952780288c880499ce63ae011cfed38082910f1eb6253a0e525e353bdcc3e5  $cached" | sha256sum -c -; then
+            unzip -jo "$cached" 'assets/ui-vendor/*' -d app/build/generated/uiVendorAssets/ui-vendor
+          fi
           "${gradle[@]}" :app:prepareUiVendor
           "${gradle[@]}" :app:assembleRelease
       - name: Verify bundled executable UI assets in both editions
@@ -129,6 +133,7 @@ jobs:
           "$sdk/apksigner" verify --verbose --print-certs "$out" > certificate.txt
           grep -F "certificate SHA-256 digest: $EXPECTED_CERT" certificate.txt
           grep -F "Verified using v2 scheme (APK Signature Scheme v2): true" certificate.txt
+          grep -F "Verified using v3 scheme (APK Signature Scheme v3): true" certificate.txt
           sha256sum "$out" > "$EDITION-SHA256.txt"
           git rev-parse HEAD > "$EDITION-source.txt"
           cp manifest.txt "$EDITION-manifest.txt"
