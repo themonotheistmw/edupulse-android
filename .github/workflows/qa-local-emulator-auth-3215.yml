@@ -1,0 +1,84 @@
+name: EduPulse 3.2.15 isolated Android 14 to 16 authenticated acceptance
+on:
+  push:
+    branches: [qa/3215-local-emulator-auth]
+permissions:
+  contents: read
+jobs:
+  virtual-device:
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        api: [34, 35, 36]
+    env:
+      API: ${{ matrix.api }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 4
+          persist-credentials: false
+      - name: Start a disposable virtual device and run loopback-only acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export ANDROID_HOME="$HOME/Android/Sdk"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          test -w /dev/kvm
+          if ss -ltnH | awk '{print $4}' | grep -Eq ':(5582|5583)$'; then echo 'Reserved emulator port occupied'; exit 1; fi
+          sandbox=$(mktemp -d "$RUNNER_TEMP/ep3215-virtual.XXXXXX")
+          export ANDROID_AVD_HOME="$sandbox/avd"
+          mkdir "$ANDROID_AVD_HOME"
+          export ANDROID_SERIAL=emulator-5582
+          pid=
+          cleanup() {
+            if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+              timeout 10 adb -s "$ANDROID_SERIAL" emu kill >/dev/null 2>&1 || kill "$pid" 2>/dev/null || true
+              wait "$pid" || true
+            fi
+            rm -rf -- "$sandbox"
+          }
+          trap cleanup EXIT
+          tag=default
+          if [[ ! -s "$ANDROID_HOME/system-images/android-$API/$tag/x86_64/system.img" ]]; then tag=google_apis; fi
+          test -s "$ANDROID_HOME/system-images/android-$API/$tag/x86_64/system.img" || { echo 'Required Android system image is not installed'; exit 1; }
+          avdmanager create avd -n ep3215auth -k "system-images;android-$API;$tag;x86_64" <<<no
+          config="$ANDROID_AVD_HOME/ep3215auth.avd/config.ini"
+          sed -i '/^hw.lcd.\(width\|height\|density\) *=/d' "$config"
+          printf '%s\n' 'hw.lcd.width=480' 'hw.lcd.height=800' 'hw.lcd.density=160' >> "$config"
+          export LP_NUM_THREADS=2
+          emulator -avd ep3215auth -port 5582 -no-window -no-audio -no-snapshot -gpu swiftshader -feature -Vulkan -accel on -cores 2 -memory 1536 -camera-back none -camera-front none > "$sandbox/emulator.log" 2>&1 &
+          pid=$!
+          deadline=$((SECONDS+2100))
+          while [[ "$(timeout 15 adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" != 1 ]]; do
+            kill -0 "$pid"
+            if (( SECONDS >= deadline )); then echo 'Virtual device boot timeout'; exit 1; fi
+            sleep 8
+          done
+          test "$(adb -s "$ANDROID_SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')" = "$API"
+          test "$(adb -s "$ANDROID_SERIAL" shell getprop ro.kernel.qemu | tr -d '\r')" = 1 || test "$(adb -s "$ANDROID_SERIAL" shell getprop ro.boot.qemu | tr -d '\r')" = 1
+          stable=0
+          deadline=$((SECONDS+300))
+          while (( stable < 3 )); do
+            if timeout 20 adb -s "$ANDROID_SERIAL" shell service check package | grep -q ': found' &&
+               timeout 20 adb -s "$ANDROID_SERIAL" shell pm path com.android.settings | grep -q '^package:'; then stable=$((stable+1)); else stable=0; fi
+            if (( SECONDS >= deadline )); then echo 'Virtual device framework unavailable'; exit 1; fi
+            sleep 5
+          done
+          timeout 30 adb -s "$ANDROID_SERIAL" shell input keyevent 224 || true
+          timeout 30 adb -s "$ANDROID_SERIAL" shell wm dismiss-keyguard || true
+          # Adapt only device selection in the previously reviewed QA runner script.
+          python3 - "$sandbox/test.sh" <<'PY'
+          import pathlib,sys
+          s=pathlib.Path('tools/qa-local-auth-3215.sh').read_text()
+          assert s.count('adb -d')==3
+          s=s.replace('adb -d','adb -s emulator-5582')
+          s=s.replace('test -n "$ANDROID_SERIAL" && [[ "$ANDROID_SERIAL" != emulator-* ]]','test "$ANDROID_SERIAL" = emulator-5582')
+          s=s.replace('Connected authorized Android API','Disposable virtual Android API')
+          pathlib.Path(sys.argv[1]).write_text(s)
+          PY
+          bash -n "$sandbox/test.sh"
+          bash "$sandbox/test.sh"
