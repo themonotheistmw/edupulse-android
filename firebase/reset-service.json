@@ -1,0 +1,8 @@
+{
+  "functions": [
+    {
+      "source": "account-service",
+      "codebase": "school-accounts"
+    }
+  ]
+}

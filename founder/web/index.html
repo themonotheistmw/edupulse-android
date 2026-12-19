@@ -60,12 +60,12 @@
 
         <div>
           <label for="founderEmail" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Founder Email</label>
-          <input id="founderEmail" type="email" required autocomplete="username" placeholder="Enter founder email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
+          <input id="founderEmail" type="email" required autocomplete="username" aria-label="Enter founder email" placeholder="Enter founder email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
         <div>
           <label for="founderPassword" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Password</label>
-          <input id="founderPassword" type="password" required autocomplete="current-password" placeholder="Enter password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
+          <input id="founderPassword" type="password" required autocomplete="current-password" aria-label="Enter password" placeholder="Enter password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]" />
         </div>
 
         <button id="btnLoginSubmit" type="submit" class="w-full py-3 rounded-xl oxford-btn font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition">
@@ -198,7 +198,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="stuAdmNo" class="block text-xs font-semibold text-slate-500 mb-1">Admission No *</label>
-            <input id="stuAdmNo" type="text" placeholder="Admission number (if assigned)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuAdmNo" type="text" aria-label="Admission number (if assigned)" placeholder="Admission number (if assigned)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuClass" class="block text-xs font-semibold text-slate-500 mb-1">Class *</label>
@@ -206,15 +206,15 @@
           </div>
           <div class="sm:col-span-2">
             <label for="stuName" class="block text-xs font-semibold text-slate-500 mb-1">Student Full Name *</label>
-            <input id="stuName" type="text" required placeholder="Enter student name" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuName" type="text" required aria-label="Enter student name" placeholder="Enter student name" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuGuardian" class="block text-xs font-semibold text-slate-500 mb-1">Guardian Name *</label>
-            <input id="stuGuardian" type="text" required placeholder="Enter guardian name" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuGuardian" type="text" required aria-label="Enter guardian name" placeholder="Enter guardian name" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuPhone" class="block text-xs font-semibold text-slate-500 mb-1">Guardian Phone</label>
-            <input id="stuPhone" type="tel" placeholder="Enter phone number" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="stuPhone" type="tel" aria-label="Enter phone number" placeholder="Enter phone number" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label for="stuMonthlyFee" class="block text-xs font-semibold text-slate-500 mb-1">Monthly Fee (₹)</label>
@@ -247,11 +247,11 @@
         <input type="hidden" id="payStudentId" />
         <div>
           <label for="payAmount" class="block text-xs font-semibold text-slate-500 mb-1">Amount Received (₹) *</label>
-          <input id="payAmount" type="number" min="1" step="1" required placeholder="Amount in whole rupees" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold" />
+          <input id="payAmount" type="number" min="1" step="1" required aria-label="Amount in whole rupees" placeholder="Amount in whole rupees" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold" />
         </div>
         <div>
           <label for="payNotes" class="block text-xs font-semibold text-slate-500 mb-1">Notes / Mode</label>
-          <input id="payNotes" type="text" placeholder="Cash / UPI / Bank transfer" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+          <input id="payNotes" type="text" aria-label="Cash / UPI / Bank transfer" placeholder="Cash / UPI / Bank transfer" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
         </div>
         <p class="text-[11px] text-slate-500 bg-slate-50 dark:bg-slate-800 p-2.5 rounded-xl">
           Writes an immutable ledger entry in integer paise with an atomic sequential receipt number. Existing receipts are never overwritten.
@@ -443,6 +443,19 @@
       if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
     }
 
+    window.handleAndroidBack = function () {
+      const dialog = document.querySelector('dialog[open]');
+      if (dialog) { dialog.close(); return true; }
+      for (const id of ['modalConfirm', 'modalStudent', 'modalPayment']) {
+        if (!document.getElementById(id).classList.contains('hidden')) {
+          closeModal(id);
+          if (id === 'modalConfirm') state.confirmCb = null;
+          return true;
+        }
+      }
+      return false;
+    };
+
     function confirmAction(title, message, cb) {
       document.getElementById('confirmTitle').textContent = title;
       document.getElementById('confirmMessage').textContent = message;
@@ -462,14 +475,22 @@
       try { localStorage.setItem('edupulse_founder_theme', isDark ? 'dark' : 'light'); } catch {}
     }
 
-    let sheetSyncTimer = null;
+    const sheetSyncTimers = new Map();
     function scheduleAutoSheetSync(schoolCode) {
       const code = schoolCode || state.selectedSchoolCode;
       const sc = state.schools[code];
       const cfg = sc?.sheetsSyncConfig;
       if (!cfg || !cfg.enabled || !cfg.webhookUrl || !cfg.secret) return;
-      clearTimeout(sheetSyncTimer);
-      sheetSyncTimer = setTimeout(() => pushSchoolToGoogleSheet(code, sc, cfg), 2500);
+      clearTimeout(sheetSyncTimers.get(code));
+      const uid = state.user?.uid;
+      sheetSyncTimers.set(code, setTimeout(() => {
+        sheetSyncTimers.delete(code);
+        const latest = state.schools[code];
+        const settings = latest?.sheetsSyncConfig;
+        if (uid && state.user?.uid === uid && settings?.enabled && settings.webhookUrl && settings.secret) {
+          pushSchoolToGoogleSheet(code, latest, settings);
+        }
+      }, 2500));
     }
 
     async function pushSchoolToGoogleSheet(code, sc, cfg) {
@@ -516,7 +537,9 @@
           details,
           recordedAt: serverTimestamp()
         });
-      } catch {}
+      } catch {
+        showToast('The change was saved, but its history entry failed. Do not repeat the change.', 'error');
+      }
       scheduleAutoSheetSync(schoolCode);
     }
 
@@ -682,9 +705,9 @@
               <p class="text-xs text-slate-500">Creates an isolated database branch under <code class="font-mono">/schools_platform_v1/schools/{schoolCode}</code>.</p>
             </div>
             <form id="formCreateSchool" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <input id="newScCode" type="text" required placeholder="School Code" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm uppercase font-mono" />
-              <input id="newScName" type="text" required placeholder="School Full Name" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <input id="newScMeta" type="text" required placeholder="Location &amp; Academic Session" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <input id="newScCode" type="text" required aria-label="School Code" placeholder="School Code" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm uppercase font-mono" />
+              <input id="newScName" type="text" required aria-label="School Full Name" placeholder="School Full Name" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <input id="newScMeta" type="text" required aria-label="Location &amp; Academic Session" placeholder="Location &amp; Academic Session" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
               <button type="submit" class="px-4 py-2.5 rounded-xl oxford-btn text-sm font-semibold">+ Create School</button>
             </form>
           </div>
@@ -732,9 +755,10 @@
         if (!code || state.schools[code]) { showToast('Enter a unique school code.', 'error'); return; }
         setSyncState('syncing');
         try {
-          await set(ref(db, `schools_platform_v1/schools/${code}`), {
+          const created = await runTransaction(ref(db, `schools_platform_v1/schools/${code}`), current => current === null ? {
             code, name, meta, status: 'Active', schemaVersion: 2, receiptCounter: 100, createdAt: serverTimestamp()
-          });
+          } : undefined);
+          if (!created.committed) throw Error('This school code is already in use.');
           await writeAudit(code, 'CREATE_SCHOOL', code, { name });
           showToast(`Created school ${code}`);
           e.target.reset();
@@ -914,7 +938,7 @@
         <div class="space-y-4">
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2 flex-1">
-              <input id="stuSearchInput" type="text" value="${esc(state.studentSearch)}" placeholder="Search student, admission no, or guardian..." class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <input id="stuSearchInput" type="text" value="${esc(state.studentSearch)}" aria-label="Search student, admission no, or guardian..." placeholder="Search student, admission no, or guardian..." class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
               <select id="stuClsFilter" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
                 <option value="ALL">All Classes (${students.length})</option>
                 ${CLASSES.map((c) => `<option value="${c}" ${state.studentClassFilter === c ? 'selected' : ''}>${c}</option>`).join('')}
@@ -1144,7 +1168,7 @@
             <p class="text-xs font-bold">${teacherLogins.length} Teacher login(s) · ${names.length} teacher name(s)</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               ${CLASSES.map(cls => `<label class="text-xs font-semibold">Class ${esc(cls)}
-                <select data-founder-register="${esc(cls)}" class="mt-1 w-full p-2 rounded-lg border bg-slate-50 dark:bg-slate-800">
+                <select data-founder-register="${esc(cls)}" data-initial="${esc(teacherLogins.some(([uid]) => uid === registerMap[cls]) ? registerMap[cls] : '')}" class="mt-1 w-full p-2 rounded-lg border bg-slate-50 dark:bg-slate-800">
                   <option value="">Unassigned · Principal only</option>
                   ${teacherLogins.map(([uid,r]) => `<option value="${esc(uid)}" ${registerMap[cls] === uid ? 'selected' : ''}>${esc(r.displayName || r.loginEmail || 'Teacher')}</option>`).join('')}
                 </select>
@@ -1155,11 +1179,11 @@
           </section>
           <datalist id="teacherNameOptions">${names.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>
           <form id="formAddTt" class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <input id="ttTeacher" list="teacherNameOptions" type="text" required placeholder="Teacher full name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="ttTeacher" list="teacherNameOptions" type="text" required aria-label="Teacher full name" placeholder="Teacher full name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
             <select id="ttClass" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">${CLASSES.map((c) => `<option value="${c}">${c}</option>`).join('')}</select>
             <select id="ttDay" aria-label="Day" class="border rounded p-2">${['Mon','Tue','Wed','Thu','Fri','Sat'].map(day => `<option>${day}</option>`).join('')}</select>
             <select id="ttPeriod" aria-label="Period" class="border rounded p-2">${[1,2,3,4,5,6,7,8].map(p => `<option>P${p}</option>`).join('')}</select>
-            <input id="ttSubject" type="text" required placeholder="Subject / Period" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            <input id="ttSubject" type="text" required aria-label="Subject / Period" placeholder="Subject / Period" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
             <button type="submit" class="px-4 py-2 rounded-xl oxford-btn text-sm font-semibold">Save period</button>
           </form>
 
@@ -1191,7 +1215,8 @@
       `;
 
       document.getElementById('btnSaveRegisters')?.addEventListener('click', async () => {
-        const selections = [...body.querySelectorAll('[data-founder-register]')];
+        const selections = [...body.querySelectorAll('[data-founder-register]')].filter(el => el.value !== el.dataset.initial);
+        if (!selections.length) { showToast('No register changes to save.', 'info'); return; }
         const assignments = Object.fromEntries(selections.filter(el => el.value).map(el => [el.dataset.founderRegister, el.value]));
         if (selections.some(el => el.value && !teacherLogins.some(([uid]) => uid === el.value))) {
           showToast('Invalid Teacher login selected. Refresh and try again.', 'error'); return;
@@ -1202,13 +1227,14 @@
           const target = ref(db, 'schools_platform_v1/schools/' + code + '/classTeachers');
           const result = await runTransaction(target, current => {
             const next = {...(current || {})};
+            if (selections.some(el => (next[el.dataset.founderRegister] || '') !== (registerMap[el.dataset.founderRegister] || ''))) return;
             selections.forEach(el => {
               if (el.value) next[el.dataset.founderRegister] = el.value;
               else delete next[el.dataset.founderRegister];
             });
             return next;
           });
-          if (!result.committed) throw Error('Register assignments were not saved.');
+          if (!result.committed) throw Error('Register assignments changed. Refresh and review them before saving.');
           await writeAudit(code, 'ASSIGN_CLASS_REGISTERS', code, {assignedClasses:Object.keys(assignments)});
           showToast('Register assignments saved and synchronized.');
         } catch(error) { showSyncError(error.message); }
@@ -1223,6 +1249,11 @@
         const entry = {teacher: document.getElementById('ttTeacher').value.trim(), subject: document.getElementById('ttSubject').value.trim()};
         const path = [cls, day, period].join('/');
         const previous = timetable.find(t => t._key === path);
+        const matches = toArray(state.schools[code]?.staff).filter(person => person.status !== 'Archived' &&
+          /teacher/i.test(person.roleTitle || '') && person.name === entry.teacher);
+        if (previous?.teacherId && previous.teacher === entry.teacher) entry.teacherId = previous.teacherId;
+        else if (matches.length === 1) entry.teacherId = matches[0]._key;
+        else if (matches.length > 1) { showToast('Choose this teacher by staff profile in the School timetable.', 'error'); return; }
         if (previous && !window.confirm(`Replace ${previous.subject || 'subject'} for ${cls}, ${day} ${period}?`)) return;
         setSyncState('syncing');
         try {
@@ -1237,6 +1268,7 @@
 
       body.querySelectorAll('[data-del-tt]').forEach((b) => b.addEventListener('click', async () => {
         const key = b.dataset.delTt;
+        if (!window.confirm('Remove this timetable entry: ' + key + '?')) return;
         setSyncState('syncing');
         try {
           await remove(ref(db, `schools_platform_v1/schools/${code}/timetable/${key}`));
@@ -1282,7 +1314,7 @@
       }));
     }
 
-    async function issueSchoolLogin(email, password, roleRecord) {
+    async function issueSchoolLogin(email, password, roleRecord, recoverExisting = false) {
       const issuingUid = state.user?.uid;
       if (!issuingUid || auth.currentUser?.uid !== issuingUid) {
         throw Error('Founder session changed. Sign in again before creating a school login.');
@@ -1301,6 +1333,27 @@
       });
       const response = await request('signUp', { email, password, returnSecureToken:true });
       const account = await response.json();
+      if (account.error?.message === 'EMAIL_EXISTS' && recoverExisting) {
+        const verified = await request('signInWithPassword', {email, password, returnSecureToken:true});
+        const identity = await verified.json();
+        if (!verified.ok || !identity.localId || identity.email?.toLowerCase() !== email.toLowerCase()) {
+          throw Error('Username already exists. Enter its current PIN to recover access.');
+        }
+        if (identity.localId === issuingUid || auth.currentUser?.uid !== issuingUid) throw Error('Account changed. Sign in again.');
+        const target = ref(db, 'user_roles/' + identity.localId);
+        const current = (await get(target)).val();
+        if (current) {
+          if (current.schoolId === roleRecord.schoolId && current.role === roleRecord.role &&
+              (current.role !== 'parent' || current.studentId === roleRecord.studentId)) return identity.localId;
+          throw Error('This username already has a different assignment. Review the existing account.');
+        }
+        if (!window.confirm('Restore the existing login ' + email + ' for ' + roleRecord.schoolId + '?')) {
+          throw Error('Recovery cancelled.');
+        }
+        const saved = await runTransaction(target, value => value === null ? roleRecord : undefined);
+        if (!saved.committed) throw Error('Another assignment was saved. Refresh and review this account.');
+        return identity.localId;
+      }
       if (!response.ok || !account.localId || !account.idToken) {
         const error = new Error(account.error?.message || 'Account creation could not be confirmed.');
         if (account.error?.message === 'EMAIL_EXISTS') error.code = 'auth/email-already-in-use';
@@ -1324,9 +1377,26 @@
       const phrase=window.prompt('Founder Vault passphrase (10+ characters). Keep it private; required after reopening the app:');
       if (phrase === null) return false;
       try {
-        const vault=await FounderPasscodeVault.unlock(db,state.user.uid,phrase);
+        const owner=state.user?.uid;
+        if (!owner) return false;
+        const vault=await FounderPasscodeVault.unlock(db,owner,phrase);
+        const entries=await vault.list();
+        if (auth.currentUser?.uid !== owner || state.user?.uid !== owner) return false;
         state.credentialVault=vault;
-        state.issuedPasscodes=await vault.list();
+        state.issuedPasscodes=entries;
+        const changed=ref(db,'founder_credential_vault_v2/'+owner+'/entries');
+        const forget=snapshot=>{
+          if (state.credentialVault !== vault) return;
+          const removed=Object.keys(state.issuedPasscodes).filter(uid=>!snapshot.hasChild(uid));
+          if (!removed.length) return;
+          for (const uid of removed) {
+            delete state.issuedPasscodes[uid];
+            state.revealedUids.delete(uid);
+          }
+          if (state.activeTab === 'roles' && !state.isBulkGenerating) renderActiveView();
+        };
+        changed.on('value',forget);
+        state.unsubs.push(()=>changed.off('value',forget));
         return true;
       } catch(error) { showToast(error.message,'error'); return false; }
     }
@@ -1354,8 +1424,8 @@
                 <option value="teacher">Teacher</option>
                 <option value="parent">Student / Parent</option>
               </select>
-              <input id="roleIdentifier" type="text" placeholder="Teacher Name or Admission No" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <input id="rolePasscode" type="password" inputmode="numeric" minlength="6" required placeholder="6+ digit passcode" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono" />
+              <input id="roleIdentifier" type="text" aria-label="Teacher Name or Admission No" placeholder="Teacher Name or Admission No" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <input id="rolePasscode" type="password" inputmode="numeric" minlength="6" required aria-label="6+ digit passcode" placeholder="6+ digit passcode" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono" />
               <button id="btnCreateLogin" type="submit" class="px-4 py-2.5 rounded-xl oxford-btn text-sm font-semibold">Create Login</button>
             </form>
             <p id="roleHintLine" class="text-[11px] text-slate-500">Enter a unique Admin name to appoint an administrator. This creates a named login; existing legacy Admin usernames are not reused. For Accountant or Teacher, enter their exact Name. For Student/Parent, enter exact Admission No.</p>
@@ -1477,7 +1547,7 @@
             const authEmail = buildAuthEmail('parent', schoolId, String(s.admNo).trim());
             try {
               const newUid = await issueSchoolLogin(authEmail, passcode, { role:'parent', schoolId, studentId:s._key, admNo:String(s.admNo).trim(), assignedAt:serverTimestamp() });
-              if (state.user?.uid === issuingUid) { state.issuedPasscodes[newUid] = { passcode }; await state.credentialVault.save(newUid,passcode); }
+              if (state.user?.uid === issuingUid) { await state.credentialVault.save(newUid,passcode); if (state.user?.uid === issuingUid) state.issuedPasscodes[newUid] = { passcode }; }
               created++;
              } catch (error) {
               if (error.code === 'auth/email-already-in-use') skipped++;
@@ -1584,7 +1654,7 @@
         const passcode = document.getElementById('rolePasscode').value.trim();
         const btn = document.getElementById('btnCreateLogin');
 
-        if (!schoolId || !/^\\d{6,12}$/.test(passcode)) {
+        if (!schoolId || !/^[0-9]{6,12}$/.test(passcode)) {
           showToast('Enter a numeric PIN containing 6–12 digits.', 'error');
           return;
         }
@@ -1621,8 +1691,8 @@
             payload.displayName = identifier;
           }
 
-          const newUid = await issueSchoolLogin(authEmail, passcode, payload);
-          if (state.user?.uid === issuingUid) { state.issuedPasscodes[newUid] = { passcode }; await state.credentialVault.save(newUid,passcode); }
+          const newUid = await issueSchoolLogin(authEmail, passcode, payload, true);
+          if (state.user?.uid === issuingUid) { await state.credentialVault.save(newUid,passcode); if (state.user?.uid === issuingUid) state.issuedPasscodes[newUid] = { passcode }; }
           await writeAudit(schoolId, 'CREATE_LOGIN', newUid, { role, identifier: identifier || 'admin' });
           e.target.reset();
           showToast(`Login created! Ready to sign in on the School App.`);
@@ -1759,8 +1829,8 @@
           <form id="sessionClose" class="p-5 space-y-3 oxford-card rounded-xl">
             <h3 class="font-bold">Review academic year</h3>
             <p>Select a school above, then review its roster before submitting the year-end plan. Your Firebase operator applies it with tools/apply-session-close.cjs. Fee balances carry forward.</p>
-            <label>Ending session <input name="ending" required placeholder="2026-27"></label>
-            <label>New session <input name="next" required placeholder="2027-28"></label>
+            <label>Ending session <input name="ending" required aria-label="2026-27" placeholder="2026-27"></label>
+            <label>New session <input name="next" required aria-label="2027-28" placeholder="2027-28"></label>
             <label>Last class offered <select name="last">${CLASSES.map(c => `<option ${c === (state.schools[state.selectedSchoolCode]?.terminalClass || '8th') ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
             <button class="oxford-btn p-2" type="submit">Preview pupils</button>
             <div id="sessionRoster"></div>
@@ -1774,8 +1844,8 @@
               <select id="sheetCfgSchool" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold">
                 ${Object.keys(state.schools).map((c) => `<option value="${esc(c)}" ${c === state.selectedSchoolCode ? 'selected' : ''}>${esc(c)}</option>`).join('')}
               </select>
-              <input id="sheetWebhookUrl" type="url" required placeholder="Apps Script Web App URL" value="${esc(state.schools[state.selectedSchoolCode]?.sheetsSyncConfig?.webhookUrl || '')}" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-              <input id="sheetSecretKey" type="password" required placeholder="Private Sync Secret Key" value="${esc(state.schools[state.selectedSchoolCode]?.sheetsSyncConfig?.secret || '')}" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono" />
+              <input id="sheetWebhookUrl" type="url" required aria-label="Apps Script Web App URL" placeholder="Apps Script Web App URL" value="${esc(state.schools[state.selectedSchoolCode]?.sheetsSyncConfig?.webhookUrl || '')}" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+              <input id="sheetSecretKey" type="password" required aria-label="Private Sync Secret Key" placeholder="Private Sync Secret Key" value="${esc(state.schools[state.selectedSchoolCode]?.sheetsSyncConfig?.secret || '')}" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono" />
               <button type="submit" class="px-4 py-2.5 rounded-xl oxford-btn text-xs font-bold">Enable Auto-Sync</button>
             </form>
           </div>
@@ -1784,7 +1854,7 @@
             <h3 class="text-base font-bold">Minimum Android APK Version Gate</h3>
             <p class="text-xs text-slate-500">Displays an update reminder in older School apps.</p>
             <form id="formAppVersion" class="flex items-center gap-3">
-              <input id="minAppVerInput" type="text" required value="${esc(state.appConfig.minAppVersion || '3.2.0')}" placeholder="e.g. 3.2.0" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono" />
+              <input id="minAppVerInput" type="text" required value="${esc(state.appConfig.minAppVersion || '3.2.0')}" aria-label="e.g. 3.2.0" placeholder="e.g. 3.2.0" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono" />
               <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-semibold">Save</button>
             </form>
           </div>

@@ -31,6 +31,8 @@ android {
         tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn prepareWorkspace }
     }
 
+    sourceSets.main.assets.srcDir('src/main/embedded')
+
     signingConfigs {
         release {
             def ksFile = System.getenv("KEYSTORE_FILE")

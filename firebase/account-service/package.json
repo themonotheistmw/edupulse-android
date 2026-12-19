@@ -1,0 +1,16 @@
+{
+  "name": "edupulse-school-account-service",
+  "private": true,
+  "main": "index.cjs",
+  "engines": {
+    "node": ">=24.12.0 <25"
+  },
+  "dependencies": {
+    "express": "5.3.0",
+    "firebase-admin": "14.5.1",
+    "firebase-functions": "7.4.0"
+  },
+  "scripts": {
+    "start": "node server.cjs"
+  }
+}

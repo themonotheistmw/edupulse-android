@@ -31,7 +31,7 @@ const FounderPasscodeVault = (() => {
       if(value!=='EduPulse Founder Vault v2') throw Error('Vault could not be verified.');
     } else {
       const check=await seal(key,'EduPulse Founder Vault v2');
-      const tx=await root.transaction(v=>v ?? {salt:base64(salt),check,entries:{}},undefined,false);
+      const tx=await root.transaction(v=>v === null ? {salt:base64(salt),check,entries:{}} : undefined,undefined,false);
       if(!tx.committed) throw Error('Vault setup changed. Unlock again.');
     }
     return {

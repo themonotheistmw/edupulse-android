@@ -7,8 +7,8 @@ async function test(file,school,workspace=false){
  for(const m of shell.matchAll(/\bid="([^"]+)"/g))ids.set(m[1],make());
  for(const m of shell.matchAll(/data-login-role="([^"]+)"/g)){const e=make();e.dataset.loginRole=m[1];roles.push(e);}
  const document={getElementById:k=>ids.get(k)||null,documentElement:make(),querySelectorAll:k=>k==='.login-role-pill'?roles:[]};
- let attempt,authChange,signOuts=0; const fixture=new Map();
- const auth={signOut:async()=>{signOuts++;await authChange(null);},onAuthStateChanged:fn=>{authChange=fn;return fn(null)},signInWithEmailAndPassword:async(e,p)=>{attempt=[e,p];throw Error('test login failure')}};
+ let attempt,authChange,signOuts=0,loginErrorCode; const fixture=new Map();
+ const auth={signOut:async()=>{signOuts++;await authChange(null);},onAuthStateChanged:fn=>{authChange=fn;return fn(null)},signInWithEmailAndPassword:async(e,p)=>{attempt=[e,p];throw Object.assign(Error('test login failure'),{code:loginErrorCode})}};
  const listeners = new Map(), reads = [];
  const firebase={apps:[],initializeApp:()=>({}),auth:()=>auth,database:()=>({ref:path=>({
    on:(event,fn)=>{listeners.set(path,fn);return fn;},off:()=>listeners.delete(path),
@@ -38,6 +38,85 @@ async function test(file,school,workspace=false){
  }
  if(school){
   assert(roles.length===4);
+  assert.equal(ids.get('loginStaffNameLabel').textContent, 'Administrator Name');
+  assert.equal(ids.get('loginTeacherName').required, true);
+  assert.equal(ids.get('loginAdmNo').required, false);
+  const teacherRows = make(), teacherStatus = make();
+  teacherRows.querySelectorAll = () => [];
+  ids.set('teacherListRows', teacherRows);
+  ids.set('teacherListStatus', teacherStatus);
+  const schoolDb = vm.runInContext('db',ctx);
+  const originalRef = schoolDb.ref;
+  let staffRoles = {};
+  schoolDb.ref = () => ({
+   orderByChild() { return this; }, equalTo() { return this; },
+   async once() { if (!staffRoles) throw Error('offline'); return {val:()=>staffRoles}; }
+  });
+  ctx.panel = {};
+  vm.runInContext("state.adminSubView='teachers';state.school.staff={a:{name:'Example',roleTitle:'Teacher'}}",ctx);
+  await vm.runInContext('renderAdminHome(panel)',ctx);
+  assert.match(teacherRows.innerHTML,/Register: Not assigned/);
+  staffRoles = {one:{displayName:'Example',role:'teacher',loginEmail:'one@example.test'},
+               two:{displayName:'Example',role:'teacher',loginEmail:'two@example.test'}};
+  await vm.runInContext('renderAdminHome(panel)',ctx);
+  assert.match(teacherRows.innerHTML,/one@example.test/);
+  assert.match(teacherRows.innerHTML,/two@example.test/);
+  vm.runInContext("state.school.timetable={Nursery:{Mon:{P1:{subject:'Math',teacher:'Example',teacherId:'a'},P2:{subject:'Ambiguous',teacher:'Example'}}}}",ctx);
+  await vm.runInContext('renderAdminHome(panel)',ctx);
+  assert.equal((teacherRows.innerHTML.match(/Subjects: Math/g)||[]).length,1);
+  assert.doesNotMatch(teacherRows.innerHTML,/Subjects: Ambiguous/);
+  const archive = {dataset:{archiveProfile:'a'}};
+  teacherRows.querySelectorAll = () => [archive];
+  let archived;
+  const queryRoles = schoolDb.ref;
+  schoolDb.ref = path => path === 'user_roles' ? queryRoles() : {
+    transaction:async fn=>{archived=fn({name:'Example',roleTitle:'Teacher',baseSalary:10});return {committed:true};}
+  };
+  ctx.confirm = () => true;
+  vm.runInContext("showToast=()=>{}",ctx);
+  await vm.runInContext('renderAdminHome(panel)',ctx);
+  await archive.onclick();
+  assert.equal(archived.status,'Archived');
+  assert.equal(archived.baseSalary,10);
+  schoolDb.ref = queryRoles;
+  vm.runInContext('state.school.staff={}',ctx);
+  staffRoles = null;
+  await vm.runInContext('renderAdminHome(panel)',ctx);
+  assert.match(teacherRows.innerHTML,/Login accounts are unavailable/);
+  staffRoles = {};
+  await vm.runInContext('renderAdminHome(panel)',ctx);
+  assert.match(teacherRows.innerHTML,/No teachers added yet/);
+  let savedChanges;
+  vm.runInContext("showToast=()=>{}",ctx);
+  schoolDb.ref = () => ({update:async values=>{savedChanges={...values}}});
+  const originalQuery = document.querySelectorAll;
+  document.querySelectorAll = () => [
+    {value:'old',dataset:{ctCls:'1st',original:'old'}},
+    {value:'new',dataset:{ctCls:'2nd',original:'old'}},
+    {value:'',dataset:{ctCls:'3rd',original:'old'}}
+  ];
+  await ids.get('formClassTeachers').events.submit({preventDefault(){}});
+  assert.deepEqual(savedChanges,{'2nd':'new','3rd':null});
+  document.querySelectorAll = originalQuery;
+  const account = {schoolId:'TEST-01', role:'teacher', displayName:'Sample', loginEmail:'teacher.test01.sample@edupulse.app'};
+  const switchButton = {dataset:{staffUid:'staff'},disabled:false};
+  const list = {isConnected:true, querySelectorAll:()=>[switchButton]};
+  let changedRole;
+  schoolDb.ref = path => path === 'user_roles' ? {
+    orderByChild(){return this;}, equalTo(){return this;},
+    async once(){return {val:()=>({staff:account}),child:()=>({val:()=>account})};}
+  } : {once:async()=>({val:()=>false}),child:field=>({set:async value=>{changedRole={path,field,value};}})};
+  ctx.staffPanel = {querySelector:()=>list};
+  vm.runInContext("state.schoolId='TEST-01';",ctx);
+  await vm.runInContext("renderAdminLoginsModule(staffPanel,'')",ctx);
+  assert.match(list.innerHTML,/teacher.test01.sample@edupulse.app/);
+  ctx.confirm = () => false;
+  await switchButton.onclick();
+  assert.equal(changedRole,undefined);
+  ctx.confirm = () => true;
+  await switchButton.onclick();
+  assert.deepEqual(changedRole,{path:'user_roles/staff',field:'role',value:'accountant'});
+  schoolDb.ref = originalRef;
   for(const b of roles){
    const role=b.dataset.loginRole;
    b.events.click();
@@ -53,6 +132,27 @@ async function test(file,school,workspace=false){
   ids.get('loginTeacherName').value='teacher.test01.original@edupulse.app';
   await ids.get('formLogin').events.submit({preventDefault(){}});
   assert.deepEqual(attempt,['teacher.test01.original@edupulse.app','123456']);
+  // Exact named and legacy administrator logins must remain supported.
+  for (const email of ['admin.test01.named@edupulse.app','admin.test01@edupulse.app']) {
+   ids.get('loginTeacherName').value=email;
+   await ids.get('formLogin').events.submit({preventDefault(){}});
+   assert.deepEqual(attempt,[email,'123456']);
+  }
+  // A mistyped or foreign school email must never be silently rewritten.
+  for (const email of ['admin.other01.named@edupulse.app','admin.test01.named@example.test']) {
+   attempt=undefined;
+   ids.get('loginTeacherName').value=email;
+   await ids.get('formLogin').events.submit({preventDefault(){}});
+   assert.equal(attempt,undefined);
+   assert.match(ids.get('loginError').textContent,/assigned login email/);
+  }
+  ids.get('loginTeacherName').value='admin.test01.named@edupulse.app';
+  for (const [code,message] of [['auth/network-request-failed',/internet connection/],['auth/too-many-requests',/Too many sign-in attempts/]]) {
+   loginErrorCode=code;
+   await ids.get('formLogin').events.submit({preventDefault(){}});
+   assert.match(ids.get('loginError').textContent,message);
+  }
+  loginErrorCode=undefined;
   assert(ids.get('stuClass').innerHTML.includes('Nursery'));assert(ids.get('stuClass').innerHTML.includes('8th'));
   fixture.set('user_roles/test',{schoolId:'TEST-01',role:'parent'});await authChange({uid:'test'});
   assert.equal(signOuts,1);

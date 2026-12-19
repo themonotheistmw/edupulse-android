@@ -53,6 +53,9 @@ public class MainActivity extends Activity {
     private static final int LOCATION_PERMISSION_REQUEST = 1002;
     private static final int MAX_SAVE_BYTES = 10 * 1024 * 1024; // 10 MB cap
     private static final String ASSET_ORIGIN = "https://appassets.androidplatform.net";
+    private static final String SDK_BASE = "https://www.gstatic.com/firebasejs/10.12.2/";
+    private static final Set<String> BUNDLED_SDK_FILES = new HashSet<>(Arrays.asList(
+            "firebase-app-compat.js", "firebase-auth-compat.js", "firebase-database-compat.js"));
     private static final String START_URL = ASSET_ORIGIN + "/assets/index.html";
 
     private static final Set<String> ALLOWED_EXTERNAL_SCHEMES = new HashSet<>(Arrays.asList(
@@ -143,6 +146,18 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 if (request == null || request.getUrl() == null) return null;
+                String url = request.getUrl().toString();
+                if (url.startsWith(SDK_BASE)) {
+                    String name = url.substring(SDK_BASE.length());
+                    if (BUNDLED_SDK_FILES.contains(name)) {
+                        try {
+                            return new WebResourceResponse("application/javascript", "UTF-8",
+                                    getAssets().open("firebase-sdk/" + name));
+                        } catch (IOException missing) {
+                            return null;
+                        }
+                    }
+                }
                 return assetLoader.shouldInterceptRequest(request.getUrl());
             }
 
