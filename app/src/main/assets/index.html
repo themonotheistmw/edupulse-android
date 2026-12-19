@@ -2516,7 +2516,66 @@
       document.getElementById('btnAccBack')?.addEventListener('click', () => { state.accountantSubView = 'hub'; renderAccountantHome(main); refreshIcons(); });
     }
 
+    const pendingSchoolResets = new Set();
+    async function pinServiceRequest(path, options, timeoutMs) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch('https://edupulse-pin-reset.onrender.com/' + path,
+          {...options, redirect:'error', cache:'no-store', signal:controller.signal});
+      } finally { clearTimeout(timer); }
+    }
+
+    async function submitSchoolReset(form, schoolId, actor, epoch) {
+      const user = auth.currentUser;
+      const uid = form.dataset.resetLogin;
+      const button = form.querySelector('button');
+      const output = form.querySelector('[role=status]');
+      const current = () => user && auth.currentUser === user && user.uid === actor &&
+        state.user?.uid === actor && state.schoolId === schoolId &&
+        schoolSubscriptionEpoch === epoch && form.isConnected && form.dataset.resetLogin === uid;
+      if (!current()) { output.textContent = 'Session changed. Reopen School logins.'; return; }
+      if (pendingSchoolResets.has(uid)) { output.textContent = 'A PIN request is already in progress. Please wait.'; return; }
+      pendingSchoolResets.add(uid);
+      const pin = form.elements.nextPin.value;
+      const own = form.elements.own.value;
+      const uncertain = 'PIN change unconfirmed. Check the new PIN by signing in before requesting another change.';
+      let stage = 'health';
+      button.disabled = form.elements.own.disabled = form.elements.nextPin.disabled = true;
+      try {
+        output.textContent = 'Connecting to the PIN service. Startup can take up to 90 seconds. Keep this screen open.';
+        const health = await pinServiceRequest('installationHealth', {credentials:'omit'}, 90000);
+        if (health.status !== 204) throw new Error('Service unavailable');
+        if (!current()) return;
+        stage = 'auth';
+        output.textContent = 'Verifying your sign-in…';
+        await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, own));
+        if (!current()) return;
+        const token = await user.getIdToken(true);
+        if (!current()) return;
+        stage = 'sent';
+        output.textContent = 'Waiting for confirmation. Do not submit again.';
+        const response = await pinServiceRequest('resetSchoolPin', {
+          method:'POST', headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+          body:JSON.stringify({uid,schoolId,pin})
+        }, 60000);
+        if (!current()) return;
+        if (response.status === 204) output.textContent = 'PIN changed. Give the new PIN privately to the account holder.';
+        else if ([401,403].includes(response.status)) output.textContent = 'Reset not authorized. Verify the account and school access.';
+        else if ([409,429].includes(response.status)) output.textContent = 'A reset may be pending or recently completed. Verify the current PIN before retrying. Contact the Founder if unsure.';
+        else output.textContent = uncertain;
+      } catch {
+        if (current()) output.textContent = stage === 'health' ? 'Service unavailable. No PIN change sent. Check your connection and try again.' :
+          stage === 'auth' ? 'Sign-in verification failed. No PIN change sent. Check your password and connection.' : uncertain;
+      } finally {
+        pendingSchoolResets.delete(uid);
+        form.reset();
+        button.disabled = form.elements.own.disabled = form.elements.nextPin.disabled = false;
+      }
+    }
+
     async function renderAdminLoginsModule(main, backBar, notice = '') {
+      const actorAtOpen = state.user?.uid, epochAtOpen = schoolSubscriptionEpoch;
       const schoolId = state.schoolId;
       main.innerHTML = `${backBar}<section data-logins-session="${schoolSubscriptionEpoch}" data-school="${esc(schoolId)}" data-actor="${esc(state.user?.uid)}" class="p-4 oxford-card rounded-xl space-y-3">
         <h2 class="font-bold">School logins</h2>
@@ -2592,39 +2651,9 @@
           </div>`;
         }).join('') || 'No staff or family logins are registered for this school.';
         list.querySelectorAll('form[data-reset-login]').forEach(form => {
-          form.onsubmit = async event => {
+          form.onsubmit = event => {
             event.preventDefault();
-            const user = auth.currentUser;
-            const output = form.querySelector('[role=status]');
-            const button = form.querySelector('button');
-            button.disabled = true;
-            try {
-              const credential = firebase.auth.EmailAuthProvider.credential(user.email, form.elements.own.value);
-              await user.reauthenticateWithCredential(credential);
-              const token = await user.getIdToken(true);
-              const response = await fetch('https://edupulse-pin-reset.onrender.com/resetSchoolPin', {
-                method:'POST', redirect:'error', headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-                body:JSON.stringify({uid:form.dataset.resetLogin,schoolId,pin:form.elements.nextPin.value})
-              });
-              if (response.status === 404) {
-                output.textContent = 'The PIN reset service is not available. Contact your Founder; no successful PIN change was confirmed.';
-                return;
-              }
-              if (response.status === 429 || response.status === 409) {
-                output.textContent = 'A reset is pending, recently completed or requires recovery. Verify the current PIN before retrying. Contact the Founder if the result is unclear.';
-                return;
-              }
-              if (response.status === 401 || response.status === 403) {
-                output.textContent = 'Reset not authorized. Sign in again and verify the account and school access.';
-                return;
-              }
-              if (response.status !== 204) {
-                output.textContent = 'Reset could not be confirmed. Check the connection and try signing in with the new PIN before retrying.';
-                return;
-              }
-              output.textContent = 'PIN changed. Give the new PIN privately to the account holder.';
-            } catch (error) { output.textContent = 'PIN change could not be confirmed. Check your password and connection before retrying.'; }
-            finally { form.reset(); button.disabled = false; }
+            return submitSchoolReset(form, schoolId, actorAtOpen, epochAtOpen);
           };
         });
         list.querySelectorAll('[data-revoke-login]').forEach(button => {
