@@ -1,0 +1,19 @@
+name: EduPulse 3.2.15 private local authenticated acceptance
+on:
+  push:
+    branches: [qa/3215-local-auth-acceptance]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-handset:
+    runs-on: [self-hosted, Linux, X64, edupulse-release]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Run authenticated School and Founder acceptance on authorized USB phone
+        shell: bash
+        run: bash tools/qa-local-auth-3215.sh
