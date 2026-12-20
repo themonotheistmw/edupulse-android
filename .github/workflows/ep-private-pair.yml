@@ -1,0 +1,61 @@
+name: Private EduPulse cloud signing
+on:
+  push:
+    branches: [qa/private-cloud-pair-1220]
+permissions:
+  contents: read
+jobs:
+  pair:
+    runs-on: [self-hosted, ep-private-1220-733ff8]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify pinned inputs and run regressions
+        run: |
+          set -euo pipefail
+          echo '712a2f30d81e8e1469b4d0f056a241aaceb74c19b8d460ecbdbba43e861f602f  app/src/main/assets/index.html' | sha256sum -c -
+          mkdir private-stage
+          for f in EduPulse-School-3.2.15-UNSIGNED.apk EduPulse-Founder-3.2.15-UNSIGNED.apk verify.cjs; do
+            unzip -p /tmp/epinputs.zip "$f" > "private-stage/$f"
+          done
+          (cd private-stage
+          echo '9bfe81ba483b6f5c8f47afde73d6df6d0c526ba5f04260fde8004aa3d08e78c5  EduPulse-School-3.2.15-UNSIGNED.apk' | sha256sum -c -
+          echo '9ee7ee7971594ad913de8e18cebbce8d54bec086d6f0c194dc3ad8b60f4ed5c4  EduPulse-Founder-3.2.15-UNSIGNED.apk' | sha256sum -c -
+          echo 'fb221364ace0b9ffc6c53fb3bceb9a5c487e09abd45026c87104e4a5d666a898  verify.cjs' | sha256sum -c -
+          node --test verify.cjs)
+          node --test tools/pin-response.test.cjs tools/staff-role-guardrails.test.cjs firebase/{academic-repair-unit,founder-services,installation-license,reset-reliability,migration-preview,interface,bundled-auth-regression,passcode-vault,release-update}.test.cjs
+      - name: Sign and verify both APKs
+        env:
+          STORE: ${{ secrets.EDUPULSE_REINSTALL_KEY_BASE64 }}
+          PASSWORD: ${{ secrets.EDUPULSE_REINSTALL_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/ep.XXXXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$STORE" | base64 -d > "$key"
+          unset STORE
+          cert=ed7ee812fe0b040304b114f915507fde6b09d8112630552dffc249fe3bd7885f
+          test "$(keytool -exportcert -keystore "$key" -alias edupulse -storepass:env PASSWORD | sha256sum | cut -d' ' -f1)" = "$cert"
+          mkdir signed
+          for ed in School Founder; do
+            apk="EduPulse-$ed-3.2.15"
+            out="signed/$apk-$GITHUB_RUN_ID.apk"
+            zipalign -c 4 "private-stage/$apk-UNSIGNED.apk"
+            apksigner sign --ks "$key" --ks-key-alias edupulse --ks-pass env:PASSWORD --v2-signing-enabled true --v3-signing-enabled true --out "$out" "private-stage/$apk-UNSIGNED.apk"
+            apksigner verify --verbose --print-certs "$out" > "signed/$ed.txt"
+            grep -F "certificate SHA-256 digest: $cert" "signed/$ed.txt"
+            grep -E 'Verified using v2 scheme .*true' "signed/$ed.txt"
+            grep -E 'Verified using v3 scheme .*true' "signed/$ed.txt"
+            zipalign -c 4 "$out"
+          done
+          (cd signed && sha256sum *.apk > SHA256SUMS)
+          cp -r signed /tmp/ep-verified-$GITHUB_RUN_ID
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EduPulse-private-verified
+          path: signed/
+          retention-days: 3
+          if-no-files-found: error
