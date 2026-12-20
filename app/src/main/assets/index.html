@@ -2517,6 +2517,15 @@
     }
 
     const pendingSchoolResets = new Set();
+    async function boundedPinVerification(operation) {
+      let timer;
+      try {
+        return await Promise.race([operation, new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Sign-in verification timed out')), 30000);
+        })]);
+      } finally { clearTimeout(timer); }
+    }
+
     async function pinServiceRequest(path, options, timeoutMs) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -2534,7 +2543,7 @@
       const current = () => user && auth.currentUser === user && user.uid === actor &&
         state.user?.uid === actor && state.schoolId === schoolId &&
         schoolSubscriptionEpoch === epoch && form.isConnected && form.dataset.resetLogin === uid;
-      if (!current()) { output.textContent = 'Session changed. Reopen School logins.'; return; }
+      if (!current()) { form.reset(); output.textContent = 'Session changed. Reopen School logins.'; return; }
       if (pendingSchoolResets.has(uid)) { output.textContent = 'A PIN request is already in progress. Please wait.'; return; }
       pendingSchoolResets.add(uid);
       const pin = form.elements.nextPin.value;
@@ -2549,9 +2558,9 @@
         if (!current()) return;
         stage = 'auth';
         output.textContent = 'Verifying your sign-in…';
-        await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, own));
+        await boundedPinVerification(user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, own)));
         if (!current()) return;
-        const token = await user.getIdToken(true);
+        const token = await boundedPinVerification(user.getIdToken(true));
         if (!current()) return;
         stage = 'sent';
         output.textContent = 'Waiting for confirmation. Do not submit again.';
