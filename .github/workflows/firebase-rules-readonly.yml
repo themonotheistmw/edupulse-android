@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 8
     steps:
       - name: Check out EduPulse
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Authenticate to Google Cloud using restricted GitHub OIDC
         uses: google-github-actions/auth@v3
