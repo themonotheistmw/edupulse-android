@@ -246,7 +246,7 @@ jobs:
           mkdir "$helper"
           cd "$helper"
           git init -q
-          pin=ea165f8d65b6e75b540449e92b4886f43607fa02
+          pin=cf430e030ddbb5b0abf93d22962f4752f3646cd9
           timeout 300 git -c http.version=HTTP/1.1 fetch --no-tags --depth=1 https://github.com/actions/upload-artifact.git "$pin"
           test "$(git rev-parse FETCH_HEAD)" = "$pin"
           git checkout -q --detach "$pin"
