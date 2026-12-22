@@ -1,10 +1,10 @@
 # EduPulse by Monotheist MW
 
-**Current private build 50592705474 · EduPulse 3.2.15 (27)**
+**Final version: EduPulse 3.2.15 (27) · build 50592705474**
 
 [Signed build record](https://github.com/themonotheistmw/edupulse-android/actions/runs/50592705474) · [Source revision](https://github.com/themonotheistmw/edupulse-android/tree/2a4cb86f586a896ac7c0857bf48baf8142c09a28)
 
-Use the build number to identify this pair. Earlier builds also used version code 27. Keep Founder owner-only. Public School distribution remains on hold pending device acceptance.
+Use the build number to identify this pair. Earlier builds also used version code 27. Keep Founder owner-only. The owner has designated 3.2.15 as final. Device acceptance results are not yet recorded here.
 
 | APK | SHA-256 |
 |---|---|
