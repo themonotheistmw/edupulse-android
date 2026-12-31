@@ -42,7 +42,7 @@ jobs:
           echo "Candidate source digests only — review and pin before integrating into APKs." >> "$GITHUB_STEP_SUMMARY"
           cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - name: Store public dependency audit inputs only
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: edupulse-ui-vendor-provenance
           path: ${{ runner.temp }}/ui-vendor/

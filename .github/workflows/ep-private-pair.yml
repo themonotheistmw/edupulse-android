@@ -9,7 +9,7 @@ jobs:
     runs-on: [self-hosted, ep-private-1220-733ff8]
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Verify pinned inputs and run regressions
@@ -53,7 +53,7 @@ jobs:
           done
           (cd signed && sha256sum *.apk > SHA256SUMS)
           cp -r signed /tmp/ep-verified-$GITHUB_RUN_ID
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: EduPulse-private-verified
           path: signed/
